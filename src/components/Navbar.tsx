@@ -1,9 +1,9 @@
 import React from 'react';
 import { type ProjectData } from '../types';
-import { ChevronDown, Columns3, Download, FileCode, FolderGit2, FolderMinus, FolderOpen, LayoutList, ListPlus, Moon, PanelRight, PanelsTopLeft, Play, Plus, Search, Settings, SquareKanban, Sun } from 'lucide-react';
+import { ChevronDown, Columns3, Download, FileCode, FolderGit2, FolderMinus, FolderOpen, LayoutList, Moon, PanelRight, PanelsTopLeft, Plus, RefreshCw, Search, Settings, SquareKanban, Sun } from 'lucide-react';
 import type { ProjectViewSettings } from '../lib/projectView';
 import { Button, IconButton, Icon, Kbd, MenuButton, type MenuItem } from './ui';
-import { MOD, SHIFT } from '../lib/shortcuts';
+import { MOD } from '../lib/shortcuts';
 import ergoIcon from '../assets/ergo_icon_2.png';
 
 interface NavbarProps {
@@ -16,12 +16,9 @@ interface NavbarProps {
   onOpenFolderPicker?: () => void;
   onOpenRawMarkdownModal: () => void;
   onExportProject?: () => void;
-  /** ⌘K: search tasks or run a command. */
+  onGitSync?: () => void;
+  /** ⌘K: unified task & command panel (search, select, run, Ask Ergo). */
   onOpenPalette: () => void;
-  /** ⇧⌘D: Draft tasks. */
-  onOpenDraft: () => void;
-  /** The Run screen: the selected task, every task of a list, or the next N in order. */
-  onOpenRun: () => void;
   isDetailOpen: boolean;
   onToggleDetail: () => void;
   isSettingsOpen: boolean;
@@ -37,8 +34,8 @@ interface NavbarProps {
 }
 
 /**
- * The top bar (TopBar in the design): brand, project switcher, search / ⌘K, Run, Draft tasks, detail-pane toggle and
- * settings. Nothing else — save state, bridge and agent live in the status bar.
+ * The top bar (TopBar in the design): brand, project switcher, unified search/run/command trigger (⌘K),
+ * view switcher, detail-pane toggle, theme toggle, and settings.
  */
 export const Navbar: React.FC<NavbarProps> = ({
   projects,
@@ -49,9 +46,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenFolderPicker,
   onOpenRawMarkdownModal,
   onExportProject,
+  onGitSync,
   onOpenPalette,
-  onOpenDraft,
-  onOpenRun,
   isDetailOpen,
   onToggleDetail,
   isSettingsOpen,
@@ -78,6 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { separator: true },
     { label: 'View TODO.md as markdown', icon: FileCode, onSelect: onOpenRawMarkdownModal },
     ...(onExportProject ? [{ label: 'Export project', icon: Download, onSelect: onExportProject }] : []),
+    ...(onGitSync ? [{ label: 'Sync with Git', icon: RefreshCw, onSelect: onGitSync }] : []),
     ...(onRemoveProject && activeProject
       ? [
           { separator: true } as const,
@@ -143,12 +140,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       </button>
       <span className="eg-spacer" />
 
-      <Button variant="secondary" icon={Play} onClick={onOpenRun} className="eg-topbar-run" title="Run the selected task, a whole list, or the next few tasks">
-        <span className="eg-hide-sm">Run</span>
-      </Button>
-      <Button variant="ghost" icon={ListPlus} kbd={[SHIFT, MOD, 'D']} onClick={onOpenDraft} className="eg-topbar-draft">
-        <span className="eg-hide-sm">Draft tasks</span>
-      </Button>
       {view && onChangeView && (
         <MenuButton
           align="end"

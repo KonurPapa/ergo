@@ -39,8 +39,15 @@
  * 11 — Live Web Preview: /api/preview/session (a token for one folder), GET /api/preview/s/<token>/<path> (that
  *      folder's files, sandboxed, with a console relay injected into HTML) and /api/preview/ports (dev servers on
  *      common ports). Optional: with an older bridge the task pane has no Preview tab.
+ * 12 — Encrypted secrets vault (/api/secrets), ephemeral Git worktrees (/api/git/worktree/create|merge|cleanup),
+ *      hunk-level diff revert (/api/git/revert-hunk), commit & PR (/api/git/commit-pr, /api/git/workspace-sync),
+ *      daemon cron scheduler (/api/schedules), localhost dev-server console proxy (/api/preview/proxy/<port>/...),
+ *      PKCE OAuth (/api/mcp/oauth/pkce/*), local document extraction (/api/docs/extract), and Ollama tags (/api/ollama/tags).
  */
-export const BRIDGE_PROTOCOL = 11;
+export const BRIDGE_PROTOCOL = 12;
+
+/** First protocol with encrypted secrets vault, worktrees, daemon cron, dev-server proxy, PKCE OAuth, and doc extraction. */
+export const PROTOCOL_12_FEATURES = 12;
 
 /** First protocol whose bridge serves the Live Web Preview (preview.ts). */
 export const PREVIEW_PROTOCOL = 11;

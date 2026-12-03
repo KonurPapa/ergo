@@ -3,7 +3,7 @@
  * can reach this computer without anyone opening a terminal. The bridge runs in a utility process (bridge-process.ts)
  * that is restarted whenever it exits.
  */
-import { app, dialog, Menu, Notification, Tray, nativeImage, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { app, dialog, Menu, Notification, safeStorage, Tray, nativeImage, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -113,7 +113,7 @@ function startBridge() {
   bridge = child;
   child.stdout?.on('data', (chunk) => log(String(chunk)));
   child.stderr?.on('data', (chunk) => log(String(chunk)));
-  child.on('message', (message: { type?: string; port?: number; message?: string; sessions?: number; id?: number; defaultPath?: string }) => {
+  child.on('message', (message: { type?: string; port?: number; message?: string; sessions?: number; id?: number; defaultPath?: string; value?: string }) => {
     if (message.type === 'listening' && message.port) {
       child.postMessage({ type: 'update-state', state: update });
       bridgeReady(message.port);
@@ -129,6 +129,22 @@ function startBridge() {
         .showOpenDialog({ title: 'Reference files in this task', defaultPath: message.defaultPath, properties: ['openFile', 'multiSelections'] })
         .then((r) => child.postMessage({ type: 'pick-files-result', id, paths: r.canceled ? [] : r.filePaths }))
         .catch((err) => child.postMessage({ type: 'pick-files-result', id, error: err instanceof Error ? err.message : String(err) }));
+    }
+    if ((message.type === 'encrypt-secret' || message.type === 'decrypt-secret') && typeof message.id === 'number') {
+      const id = message.id;
+      try {
+        if (!safeStorage.isEncryptionAvailable()) {
+          child.postMessage({ type: 'crypto-result', id, value: null });
+        } else if (message.type === 'encrypt-secret') {
+          const buf = safeStorage.encryptString(String(message.value || ''));
+          child.postMessage({ type: 'crypto-result', id, value: buf.toString('base64') });
+        } else {
+          const plain = safeStorage.decryptString(Buffer.from(String(message.value || ''), 'base64'));
+          child.postMessage({ type: 'crypto-result', id, value: plain });
+        }
+      } catch (err) {
+        child.postMessage({ type: 'crypto-result', id, error: err instanceof Error ? err.message : String(err) });
+      }
     }
     if (message.type === 'busy' && pendingBusyQuery) {
       const resolve = pendingBusyQuery;

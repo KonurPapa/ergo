@@ -70,6 +70,33 @@ function withHardBreakLines(text: string, lines: string[], i: number): string {
   return parts.map((t, k) => (k < parts.length - 1 ? t.trimEnd().slice(0, -1).trimEnd() : t)).join(' ');
 }
 
+/** Parses non-destructive inline metadata tokens (!urgent/!high/!low, @owner, due:YYYY-MM-DD, #tag) from a task title. */
+export function parseInlineTaskMetadata(title: string): {
+  priority?: 'urgent' | 'high' | 'low';
+  owner?: string;
+  dueDate?: string;
+  tags?: string[];
+} {
+  const prioMatch = /(?:^|\s)!(urgent|high|low)\b/i.exec(title);
+  const priority = prioMatch ? (prioMatch[1].toLowerCase() as 'urgent' | 'high' | 'low') : undefined;
+  const dueMatch = /\bdue:(\d{4}-\d{2}-\d{2})\b/i.exec(title);
+  const dueDate = dueMatch ? dueMatch[1] : undefined;
+  const ownerMatch = /(?:^|\s)@([A-Za-z0-9_-]{2,24})(?=$|\s|[,.;:!?])/.exec(title);
+  const owner = ownerMatch ? ownerMatch[1] : undefined;
+  const tags: string[] = [];
+  const tagRe = /(?:^|\s)#([A-Za-z0-9_-]{2,24})(?=$|\s|[,.;:!?])/g;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(title)) !== null) {
+    if (!tags.includes(m[1])) tags.push(m[1]);
+  }
+  return {
+    ...(priority ? { priority } : {}),
+    ...(owner ? { owner } : {}),
+    ...(dueDate ? { dueDate } : {}),
+    ...(tags.length > 0 ? { tags } : {}),
+  };
+}
+
 /**
  * Internal helper to parse a block of task markdown lines into TaskItem array
  */
@@ -201,6 +228,7 @@ function parseTaskItemsBlock(markdown: string, startIdOffset: number = 0, isArch
 
       // Clean title and unescape
       const cleanedTitle = cleanAndUnescapeMarkdown(rawTitle);
+      const inlineMeta = parseInlineTaskMetadata(cleanedTitle);
 
       const nextId = startIdOffset + items.length + 1;
       currentTask = {
@@ -220,7 +248,8 @@ function parseTaskItemsBlock(markdown: string, startIdOffset: number = 0, isArch
         mcpRequired: extractMcpTags(cleanedTitle),
         isArchived,
         sourceLine: i,
-        anchorId: numberedSplit.id ?? undefined
+        anchorId: numberedSplit.id ?? undefined,
+        ...inlineMeta
       };
       items.push(currentTask);
       continue;
@@ -251,6 +280,7 @@ function parseTaskItemsBlock(markdown: string, startIdOffset: number = 0, isArch
       const isHumanReview = isUnescapedHumanReview(rawTitle);
 
       const cleanedTitle = cleanAndUnescapeMarkdown(rawTitle);
+      const inlineMeta = parseInlineTaskMetadata(cleanedTitle);
 
       const nextId = startIdOffset + items.length + 1;
       currentTask = {
@@ -270,7 +300,8 @@ function parseTaskItemsBlock(markdown: string, startIdOffset: number = 0, isArch
         mcpRequired: extractMcpTags(cleanedTitle),
         isArchived,
         sourceLine: i,
-        anchorId: bulletSplit.id ?? undefined
+        anchorId: bulletSplit.id ?? undefined,
+        ...inlineMeta
       };
       items.push(currentTask);
       continue;

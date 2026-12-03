@@ -41,12 +41,29 @@ export class SteeringQueue {
   private readonly activeWorkers = new Set<string>();
   private managerDone = false;
   private closed = false;
+  private paused = false;
   private seq = 0;
+  private readonly pauseWaiters = new Set<() => void>();
+  private readonly listeners = new Set<() => void>();
+  private readonly deliveredHistory: SteeringDelivery[] = [];
 
   private readonly onDelivered?: (delivery: SteeringDelivery) => void;
 
   constructor(onDelivered?: (delivery: SteeringDelivery) => void) {
     this.onDelivered = onDelivered;
+  }
+
+  private notify(): void {
+    this.listeners.forEach((cb) => {
+      try {
+        cb();
+      } catch {}
+    });
+  }
+
+  subscribe(cb: () => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
   }
 
   attach(runId: string): void {
@@ -55,6 +72,51 @@ export class SteeringQueue {
 
   isOpen(): boolean {
     return !this.closed;
+  }
+
+  isPaused(): boolean {
+    return this.paused && !this.closed;
+  }
+
+  pause(): void {
+    if (this.closed || this.paused) return;
+    this.paused = true;
+    this.notify();
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    const waiters = [...this.pauseWaiters];
+    this.pauseWaiters.clear();
+    waiters.forEach((w) => w());
+    this.notify();
+  }
+
+  async waitIfPaused(signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) throw new DOMException('Agent terminated by user.', 'AbortError');
+    if (!this.paused || this.closed) return;
+    await new Promise<void>((resolve, reject) => {
+      const wake = () => {
+        cleanup();
+        if (signal?.aborted) reject(new DOMException('Agent terminated by user.', 'AbortError'));
+        else resolve();
+      };
+      const onAbort = () => {
+        cleanup();
+        reject(new DOMException('Agent terminated by user.', 'AbortError'));
+      };
+      const cleanup = () => {
+        this.pauseWaiters.delete(wake);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      this.pauseWaiters.add(wake);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  history(): SteeringDelivery[] {
+    return [...this.deliveredHistory];
   }
 
   /** Queue a message for the running agents. Null once the run has ended (send it as a follow-up instead). */
@@ -68,6 +130,7 @@ export class SteeringQueue {
       queuedAt: new Date().toISOString(),
     };
     this.items.push(item);
+    this.notify();
     return item;
   }
 
@@ -108,12 +171,15 @@ export class SteeringQueue {
     if (taken.length === 0) return [];
     this.items = this.items.filter((it) => !taken.includes(it));
     for (const item of taken) {
+      const delivery: SteeringDelivery = { item, role, ...(pieceId ? { pieceId } : {}), runId: this.runId };
+      this.deliveredHistory.push(delivery);
       try {
-        this.onDelivered?.({ item, role, ...(pieceId ? { pieceId } : {}), runId: this.runId });
+        this.onDelivered?.(delivery);
       } catch (err) {
         console.warn('[Ergo steering] delivery callback failed:', err);
       }
     }
+    this.notify();
     return taken;
   }
 
@@ -130,8 +196,13 @@ export class SteeringQueue {
   /** The run ended: stop accepting messages and return the ones no agent took (they continue the run as a follow-up). */
   close(): SteeringItem[] {
     this.closed = true;
+    this.paused = false;
+    const waiters = [...this.pauseWaiters];
+    this.pauseWaiters.clear();
+    waiters.forEach((w) => w());
     const left = this.items;
     this.items = [];
+    this.notify();
     return left;
   }
 }

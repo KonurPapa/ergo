@@ -7,12 +7,12 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AnyExtension } from '@tiptap/core';
-import { Check, Edit2, ListChecks, MoreHorizontal, PanelRightOpen, Play, Plus, Square, Trash2 } from 'lucide-react';
+import { Calendar, Check, Edit2, Flame, ListChecks, MoreHorizontal, PanelRightOpen, Play, Plus, Square, Tag, Trash2, User } from 'lucide-react';
 import type { AgentContextItem, HumanInputPrompt, SpawnedSession, SwimLaneDoc, TaskItem } from '../types';
 import { parseSwimLaneMarkdown } from '../lib/parser';
 import { appendTask, moveTaskWithinLane, setTaskDone } from '../lib/laneTaskOps';
 import { resolveHeaderColor } from '../lib/headerColors';
-import { Button, IconButton, Input, MenuButton, RunState, askConfirm, askText, cx } from './ui';
+import { Badge, Button, IconButton, Input, MenuButton, RunState, askConfirm, askText, cx } from './ui';
 import { isAgentWorking } from './AgentSessionTabs';
 import { useAgentActivity, useTick } from '../hooks/useAgentActivity';
 import { formatElapsed } from '../lib/agentDisplay';
@@ -143,6 +143,26 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   };
 
   const tasksByLane = useMemo(() => new Map(lanes.map((l) => [l.id, parseSwimLaneMarkdown(l).items])), [lanes]);
+
+  useEffect(() => {
+    const onFocusTask = (e: Event) => {
+      const taskId = (e as CustomEvent).detail?.taskId;
+      if (taskId == null) return;
+      const targetId = String(taskId);
+      requestAnimationFrame(() => {
+        const cards = document.querySelectorAll<HTMLElement>('.eg-kcard[data-task-id]');
+        for (const el of cards) {
+          if (el.dataset.taskId === targetId) {
+            el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+            el.focus();
+            break;
+          }
+        }
+      });
+    };
+    window.addEventListener('ergo:focus-task', onFocusTask);
+    return () => window.removeEventListener('ergo:focus-task', onFocusTask);
+  }, []);
 
   const ctx = useMemo(() => {
     const live = new Map<string, SpawnedSession>();
@@ -559,6 +579,7 @@ const KanbanCard: React.FC<KanbanCardProps> = ({
     <div
       className={cx('eg-kcard', task.isDone && 'is-done', selected && 'is-selected', run?.kind === 'review' && 'is-review', isDragging && 'is-dragging')}
       data-card-anchor={task.anchorId}
+      data-task-id={String(task.id)}
       role="button"
       tabIndex={0}
       draggable
@@ -595,8 +616,8 @@ const KanbanCard: React.FC<KanbanCardProps> = ({
         <span className="eg-kcard-title">{task.title}</span>
       </div>
 
-      {(hasCategory || task.subtasks.length > 0 || run) && (
-        <div className="eg-kcard-meta">
+      {(hasCategory || task.subtasks.length > 0 || run || task.priority || task.owner || task.dueDate || (task.tags && task.tags.length > 0)) && (
+        <div className="eg-kcard-meta" style={{ flexWrap: 'wrap', gap: 6 }}>
           {hasCategory && (
             <span className="eg-kcard-tag" title={`Under “${task.category}”`}>
               <span className="eg-kcard-swatch" style={{ background: color }} aria-hidden="true" />
@@ -608,6 +629,30 @@ const KanbanCard: React.FC<KanbanCardProps> = ({
               <span className="eg-kcard-cat">{task.category}</span>
             </span>
           )}
+          {task.priority && (
+            <Badge
+              icon={Flame}
+              tone={task.priority === 'urgent' ? 'danger' : task.priority === 'high' ? 'warning' : 'neutral'}
+              title={`Priority: ${task.priority}`}
+            >
+              {task.priority}
+            </Badge>
+          )}
+          {task.dueDate && (
+            <Badge icon={Calendar} title={`Due ${task.dueDate}`}>
+              {task.dueDate}
+            </Badge>
+          )}
+          {task.owner && (
+            <Badge icon={User} title={`Assigned to @${task.owner}`}>
+              @{task.owner}
+            </Badge>
+          )}
+          {task.tags?.slice(0, 2).map((tg) => (
+            <Badge key={tg} icon={Tag} outline>
+              {tg}
+            </Badge>
+          ))}
           {task.subtasks.length > 0 && (
             <span className={cx('eg-kcard-subs', subDone === task.subtasks.length && 'is-complete')} title={`${subDone} of ${task.subtasks.length} subtasks done`}>
               <ListChecks size={12} strokeWidth={1.75} aria-hidden="true" />

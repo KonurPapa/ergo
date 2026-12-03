@@ -19,8 +19,10 @@
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { isBlockedSecretPath } from '../../../bridge/secretsVault.ts';
+import { buildAstSections, extractNotebookText, indexWords, shortSha, type AstSection } from './astChunker.ts';
+import type { IndexPreset } from '../../types/index.ts';
 
 // ─── Tunables ─────────────────────────────────────────────────────────────────
 
@@ -51,10 +53,24 @@ const SAVE_DEBOUNCE_MS = 5_000;
 /** Safety-net rescan (stat comparison only) in case the watcher missed something. */
 const RESCAN_INTERVAL_MS = 10 * 60_000;
 
-/** Source files. Docs and data (md, json, yaml) are left out: they crowded real code out of the results. */
+/** Source files. Presets (`code`, `configs`, `docs`, `gamedev`, `notebooks`, `research`) determine what each root indexes. */
 const CODE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|pyi|css|scss|sass|less|html|htm|vue|svelte|astro|java|kt|kts|scala|go|rs|rb|php|cs|fs|swift|m|mm|c|h|cc|cpp|cxx|hpp|hh|sql|sh|bash|zsh|ps1|lua|dart|ex|exs|erl|hrl|clj|cljs|r|jl|gradle|tf|proto|graphql|gql|prisma|zig|nim|elm|hs|ml|mli|sol)$/i;
+const CONFIG_EXT = /\.(json|jsonc|yaml|yml|toml|xml|ini|cfg|conf|dockerignore)$/i;
+const CONFIG_BASENAME = /^(?:Dockerfile|Makefile|CMakeLists\.txt|Justfile)$/i;
+const DOCS_EXT = /\.(md|mdx|txt|rst|adoc)$/i;
+const GAMEDEV_EXT = /\.(gd|tscn|tres|shader|gdshader|glsl|hlsl|wgsl|unity|prefab|asset)$/i;
+const NOTEBOOKS_EXT = /\.ipynb$/i;
+const RESEARCH_EXT = /\.(tex|bib|rmd|qmd|csv)$/i;
+export const DEFAULT_INDEX_PRESETS: IndexPreset[] = ['code', 'configs', 'docs'];
 export const SKIP_DIR = /(^|\/)(node_modules|\.git|dist|build|out|\.next|\.nuxt|\.output|coverage|vendor|target|__pycache__|\.venv|venv|env|\.ergo|\.cache|\.turbo|\.svelte-kit|\.parcel-cache|\.gradle|Pods|DerivedData|bower_components)(\/|$)/;
 const SKIP_FILE = /(\.min\.(js|css)|\.map|\.bundle\.js|\.chunk\.js|-lock\.\w+|\.lock)$/i;
+
+export interface CodeIndexRootConfig {
+  path: string;
+  indexPresets?: IndexPreset[];
+  customExtensions?: string[];
+  excludePatterns?: string[];
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -75,13 +91,7 @@ export interface CodeIndexStatus {
 
 export type CodeEmbedFn = (texts: string[], priority: 'query' | 'background') => Promise<Float32Array[]>;
 
-interface Section {
-  start: number;
-  end: number;
-  hash: string;
-  tf: Map<string, number>;
-  len: number;
-}
+type Section = AstSection;
 
 interface FileEntry {
   rel: string;
@@ -95,22 +105,8 @@ interface FileEntry {
 
 // ─── Text helpers ─────────────────────────────────────────────────────────────
 
-function words(s: string): string[] {
-  return s
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[^A-Za-z0-9]+/g, ' ')
-    .toLowerCase()
-    .split(' ')
-    .filter((w) => w.length > 1);
-}
-
-const STOP = new Set(
-  'the a an and or to of in on for is it this that be we i you with as at by from are was if not but so do can should need want make when then there have has into all any some our my your what how which also just like use using where find code file files'.split(' ')
-);
-
-function sha(s: string): string {
-  return crypto.createHash('sha1').update(s).digest('hex').slice(0, 20);
-}
+const words = indexWords;
+const sha = shortSha;
 
 const SYMBOL_RE = /^(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function\*?\s+([A-Za-z_$][\w$]*)|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\(|function|React\.|memo\(|forwardRef\(|[A-Za-z_$][\w$]*\s*=>)|class\s+([A-Za-z_$][\w$]*)|interface\s+([A-Za-z_$][\w$]*)|type\s+([A-Za-z_$][\w$]*)\s*=|enum\s+([A-Za-z_$][\w$]*))|^(?:async\s+)?def\s+([A-Za-z_]\w*)|^class\s+([A-Za-z_]\w*)|^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)|^(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)|^(?:pub\s+)?(?:struct|enum|trait|impl)\s+([A-Za-z_]\w*)/;
 
@@ -134,18 +130,13 @@ function extractSymbols(lines: string[]): FileEntry['symbols'] {
   return out;
 }
 
+// Retain STOP constant for BM25 query filtering
+const STOP = new Set(
+  'the a an and or to of in on for is it this that be we i you with as at by from are was if not but so do can should need want make when then there have has into all any some our my your what how which also just like use using where find code file files'.split(' ')
+);
+
 function buildSections(rel: string, lines: string[]): Section[] {
-  const out: Section[] = [];
-  for (let i = 0; i < lines.length; i += CHUNK_LINES) {
-    const body = lines.slice(i, i + CHUNK_LINES).join('\n');
-    if (!body.trim()) continue;
-    const text = `${rel}\n${body}`;
-    const tf = new Map<string, number>();
-    const ws = words(text);
-    for (const w of ws) tf.set(w, (tf.get(w) || 0) + 1);
-    out.push({ start: i + 1, end: Math.min(lines.length, i + CHUNK_LINES), hash: sha(text), tf, len: ws.length });
-  }
-  return out;
+  return buildAstSections(rel, lines);
 }
 
 /** The text a section's embedding is computed from (path line + its code). */
@@ -159,8 +150,88 @@ function run(cmd: string, args: string[], cwd: string): Promise<string | null> {
   });
 }
 
-function isIndexable(rel: string): boolean {
-  return CODE_EXT.test(rel) && !SKIP_DIR.test(rel) && !SKIP_FILE.test(rel);
+/** Compiles gitignore-style glob patterns (`.ergoignore` or per-root excludePatterns) into matchers. */
+export function compileIgnorePatterns(patterns: string[]): Array<(rel: string) => boolean> {
+  const matchers: Array<(rel: string) => boolean> = [];
+  for (const rawLine of patterns) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || line.startsWith('!')) continue;
+    let pat = line.replace(/\\/g, '/').replace(/^\/+/, '');
+    const dirOnly = pat.endsWith('/');
+    if (dirOnly) pat = pat.slice(0, -1);
+    if (!pat) continue;
+    const hasSlash = pat.includes('/');
+    const escaped = pat
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*\*/g, '__GLOBSTAR__')
+      .replace(/\*/g, '[^/]*')
+      .replace(/\?/g, '[^/]')
+      .replace(/__GLOBSTAR__/g, '.*');
+    const prefix = hasSlash ? '^' : '(?:^|.*/)';
+    const suffix = dirOnly ? '(?:/.*)?$' : '(?:/.*)?$';
+    try {
+      const re = new RegExp(`${prefix}${escaped}${suffix}`);
+      matchers.push((rel) => re.test(rel.replace(/\\/g, '/').replace(/^\/+/, '')));
+    } catch {
+      // ignore invalid regex fragments
+    }
+  }
+  return matchers;
+}
+
+export function loadErgoIgnorePatterns(rootDir: string): string[] {
+  try {
+    const raw = fsSync.readFileSync(path.join(rootDir, '.ergoignore'), 'utf8');
+    return raw.split(/\r?\n/);
+  } catch {
+    return [];
+  }
+}
+
+export function matchesIndexConfig(
+  rel: string,
+  opts?: { presets?: IndexPreset[]; customExtensions?: string[]; ignoreMatchers?: Array<(rel: string) => boolean> }
+): boolean {
+  const norm = rel.replace(/\\/g, '/').replace(/^\/+/, '');
+  // Secret files are ALWAYS blocked even if customExtensions explicitly mentions `.env` etc.
+  if (isBlockedSecretPath(norm)) return false;
+  if (SKIP_DIR.test(norm) || SKIP_FILE.test(norm)) return false;
+  if (opts?.ignoreMatchers?.some((fn) => fn(norm))) return false;
+
+  const base = path.posix.basename(norm);
+  const presets = opts?.presets?.length ? opts.presets : DEFAULT_INDEX_PRESETS;
+  let extMatched = false;
+
+  for (const preset of presets) {
+    if (preset === 'code' && CODE_EXT.test(norm)) { extMatched = true; break; }
+    if (preset === 'configs' && (CONFIG_EXT.test(norm) || CONFIG_BASENAME.test(base))) { extMatched = true; break; }
+    if (preset === 'docs' && DOCS_EXT.test(norm)) { extMatched = true; break; }
+    if (preset === 'gamedev' && GAMEDEV_EXT.test(norm)) { extMatched = true; break; }
+    if (preset === 'notebooks' && NOTEBOOKS_EXT.test(norm)) { extMatched = true; break; }
+    if (preset === 'research' && RESEARCH_EXT.test(norm)) { extMatched = true; break; }
+  }
+
+  if (!extMatched && opts?.customExtensions?.length) {
+    const lowerNorm = norm.toLowerCase();
+    for (const rawExt of opts.customExtensions) {
+      const ext = rawExt.trim().toLowerCase();
+      if (!ext) continue;
+      const dotted = ext.startsWith('.') ? ext : `.${ext}`;
+      if (lowerNorm.endsWith(dotted)) {
+        extMatched = true;
+        break;
+      }
+    }
+  }
+
+  return extMatched;
+}
+
+function isIndexable(
+  rel: string,
+  opts?: { presets?: IndexPreset[]; customExtensions?: string[]; ignoreMatchers?: Array<(rel: string) => boolean> }
+): boolean {
+  return matchesIndexConfig(rel, opts);
 }
 
 // ─── One indexed folder ───────────────────────────────────────────────────────
@@ -190,12 +261,61 @@ export class CodeIndex {
   private df = new Map<string, number>();
   private avgLen = 1;
   private sectionCount = 0;
+  private indexPresets?: IndexPreset[];
+  private customExtensions?: string[];
+  private excludePatterns?: string[];
+  private ignoreMatchers: Array<(rel: string) => boolean> = [];
 
-  constructor(opts: { root: string; storeFile: string; embed: CodeEmbedFn; log: (msg: string, err?: unknown) => void }) {
+  constructor(opts: {
+    root: string;
+    storeFile: string;
+    embed: CodeEmbedFn;
+    log: (msg: string, err?: unknown) => void;
+    indexPresets?: IndexPreset[];
+    customExtensions?: string[];
+    excludePatterns?: string[];
+  }) {
     this.root = opts.root;
     this.storeFile = opts.storeFile;
     this.embed = opts.embed;
     this.log = opts.log;
+    this.indexPresets = opts.indexPresets;
+    this.customExtensions = opts.customExtensions;
+    this.excludePatterns = opts.excludePatterns;
+    this.refreshIgnoreMatchers();
+  }
+
+  private refreshIgnoreMatchers(): void {
+    const filePatterns = loadErgoIgnorePatterns(this.root);
+    const rootPatterns = Array.isArray(this.excludePatterns) ? this.excludePatterns : [];
+    this.ignoreMatchers = compileIgnorePatterns([...filePatterns, ...rootPatterns]);
+  }
+
+  private filterOpts() {
+    return {
+      presets: this.indexPresets,
+      customExtensions: this.customExtensions,
+      ignoreMatchers: this.ignoreMatchers,
+    };
+  }
+
+  updateConfig(cfg: Omit<CodeIndexRootConfig, 'path'>): void {
+    const nextSig = JSON.stringify({
+      indexPresets: cfg.indexPresets ?? null,
+      customExtensions: cfg.customExtensions ?? null,
+      excludePatterns: cfg.excludePatterns ?? null,
+    });
+    const prevSig = JSON.stringify({
+      indexPresets: this.indexPresets ?? null,
+      customExtensions: this.customExtensions ?? null,
+      excludePatterns: this.excludePatterns ?? null,
+    });
+    if (nextSig === prevSig) return;
+    this.indexPresets = cfg.indexPresets;
+    this.customExtensions = cfg.customExtensions;
+    this.excludePatterns = cfg.excludePatterns;
+    this.refreshIgnoreMatchers();
+    void this.rescan();
   }
 
   /** Loads saved vectors, scans the folder, starts watching and embedding. Resolves once the scan is done. */
@@ -315,10 +435,12 @@ export class CodeIndex {
       };
       await walk('', 0);
     }
+    this.refreshIgnoreMatchers();
     const out: Array<{ rel: string; size: number; mtimeMs: number }> = [];
     let total = 0;
+    const opts = this.filterOpts();
     for (const rel of rels) {
-      if (!isIndexable(rel)) continue;
+      if (!isIndexable(rel, opts)) continue;
       const st = await fs.stat(path.join(this.root, rel)).catch(() => null);
       if (!st || !st.isFile() || st.size > MAX_FILE_BYTES) continue;
       total += st.size;
@@ -360,7 +482,8 @@ export class CodeIndex {
       this.removeFile(rel); // binary
       return;
     }
-    const text = bytes.toString('utf8');
+    const rawText = bytes.toString('utf8');
+    const text = rel.toLowerCase().endsWith('.ipynb') ? extractNotebookText(rawText) : rawText;
     const lines = text.split('\n');
     const entry: FileEntry = { rel, size: after.size, mtimeMs: after.mtimeMs, lines, sections: buildSections(rel, lines), symbols: extractSymbols(lines) };
     this.files.set(rel, entry); // one synchronous swap: searches see the old or the new file, never a mix
@@ -414,11 +537,12 @@ export class CodeIndex {
       this.watcher = fsSync.watch(this.root, { recursive: true, persistent: false }, (_event, filename) => {
         if (!filename) return;
         const rel = filename.toString().split(path.sep).join('/');
-        if (rel === '.git/HEAD' || rel.endsWith('/.gitignore') || rel === '.gitignore') {
+        if (rel === '.git/HEAD' || rel.endsWith('/.gitignore') || rel === '.gitignore' || rel === '.ergoignore' || rel.endsWith('/.ergoignore')) {
+          this.refreshIgnoreMatchers();
           void this.rescan(); // branch switch / pull / ignore rules: compare everything
           return;
         }
-        if (!isIndexable(rel)) return;
+        if (!isIndexable(rel, this.filterOpts())) return;
         if (!this.files.has(rel) && this.isGit) {
           // A new file: index it unless git ignores it.
           void run('git', ['check-ignore', '-q', rel], this.root).then((ignored) => {
@@ -656,9 +780,16 @@ export class CodeIndexManager {
     this.log = log;
   }
 
-  /** Indexes exactly these folders (absolute paths): new ones start in the background, removed ones are dropped. */
-  sync(roots: string[]): void {
-    const want = new Set(roots.map((r) => path.resolve(r)).filter((r) => fsSync.existsSync(r) && fsSync.statSync(r).isDirectory()));
+  /** Indexes exactly these folders (absolute paths or root configs): new ones start in the background, removed ones are dropped. */
+  sync(roots: Array<string | CodeIndexRootConfig>): void {
+    const want = new Map<string, CodeIndexRootConfig>();
+    for (const item of roots) {
+      const cfg: CodeIndexRootConfig = typeof item === 'string' ? { path: item } : item;
+      const abs = path.resolve(cfg.path);
+      if (fsSync.existsSync(abs) && fsSync.statSync(abs).isDirectory()) {
+        want.set(abs, { ...cfg, path: abs });
+      }
+    }
     for (const [root, idx] of this.indexes) {
       if (!want.has(root)) {
         idx.dispose(true);
@@ -666,9 +797,21 @@ export class CodeIndexManager {
         this.log(`Code index dropped: ${root}`);
       }
     }
-    for (const root of want) {
-      if (this.indexes.has(root)) continue;
-      const idx = new CodeIndex({ root, storeFile: path.join(this.dir, `${sha(root)}.json`), embed: this.embed, log: this.log });
+    for (const [root, cfg] of want.entries()) {
+      const existing = this.indexes.get(root);
+      if (existing) {
+        existing.updateConfig(cfg);
+        continue;
+      }
+      const idx = new CodeIndex({
+        root,
+        storeFile: path.join(this.dir, `${sha(root)}.json`),
+        embed: this.embed,
+        log: this.log,
+        indexPresets: cfg.indexPresets,
+        customExtensions: cfg.customExtensions,
+        excludePatterns: cfg.excludePatterns,
+      });
       this.indexes.set(root, idx);
       this.log(`Code index starting: ${root}`);
       void idx.start();

@@ -49,13 +49,17 @@ import { BiblePreview, StepUsageBadge } from './ExecutionStepExtras';
 import { AgentRoleBadge } from './AgentSessionTabs';
 import { FileLinkText } from './FileLink';
 import { InlineDiffView, VisualDiffModal } from './VisualDiffModal';
-import { isPreviewableFile } from '../lib/preview';
+import { ImageLightbox } from './ImageLightbox';
+import type { TaskImage } from '../lib/taskImages';
+import { isPreviewableFile, openPreviewSession, previewFileUrl, type PreviewSession } from '../lib/preview';
 import { askConfirm, Badge, Button, EmptyState, Icon, IconButton, StatusDot } from './ui';
 
 const STATUS_ICON = { added: FilePlus, deleted: FileMinus, modified: FileDiff, changed: FileDiff } as const;
 
 const MAJOR_CLI_ACTIVITY_RE =
   /^(?:Edit|MultiEdit|Write|WriteFile|Update|Create|Replace|Bash|Shell|Command|Sub-agent|NotebookEdit|Applied patch|Edited|Wrote|Created|Deleted|Updated|Ran)\b/i;
+
+const IMAGE_ARTIFACT_RE = /\.(png|jpe?g|webp|gif|svg)$/i;
 
 function splitPath(p: string): { dir: string; name: string } {
   const i = p.lastIndexOf('/');
@@ -166,6 +170,27 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
     toTree?: string;
     revertTargetTree?: string;
   }>({ open: false });
+
+  // Inline screenshot/image artifact preview session & lightbox
+  const [previewSession, setPreviewSession] = useState<PreviewSession | null>(null);
+  const [lightbox, setLightbox] = useState<{ images: TaskImage[]; index: number } | null>(null);
+
+  useEffect(() => {
+    const targetRoot = runRoot || runChanges?.root;
+    const hasImages =
+      (runChanges?.files || []).some((f) => f.status !== 'deleted' && IMAGE_ARTIFACT_RE.test(f.path)) ||
+      checkpoints.some((c) => (c.files || []).some((f) => f.status !== 'deleted' && IMAGE_ARTIFACT_RE.test(f.path)));
+    if (!targetRoot || !hasImages) return;
+    let cancelled = false;
+    void openPreviewSession(targetRoot)
+      .then((s) => {
+        if (!cancelled) setPreviewSession(s);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [runRoot, runChanges?.root, runChanges?.files, checkpoints]);
 
   // Scroll & auto-follow current checkpoint state
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -854,6 +879,45 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
                                     );
                                   })}
                                 </ul>
+                                {previewSession && node.files.some((f) => f.status !== 'deleted' && IMAGE_ARTIFACT_RE.test(f.path)) && (
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                                    {(() => {
+                                      const imgFiles = node.files.filter((f) => f.status !== 'deleted' && IMAGE_ARTIFACT_RE.test(f.path));
+                                      const gallery: TaskImage[] = imgFiles.map((f) => ({
+                                        src: previewFileUrl(previewSession, f.path),
+                                        alt: f.path,
+                                      }));
+                                      return gallery.map((img, i) => (
+                                        <button
+                                          key={img.alt}
+                                          type="button"
+                                          onClick={() => setLightbox({ images: gallery, index: i })}
+                                          title={`View ${img.alt}`}
+                                          style={{
+                                            border: '1px solid var(--eg-border-subtle)',
+                                            borderRadius: 6,
+                                            padding: 2,
+                                            background: 'var(--eg-bg-subtle)',
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            gap: 3,
+                                          }}
+                                        >
+                                          <img
+                                            src={img.src}
+                                            alt={img.alt}
+                                            style={{ maxHeight: 64, maxWidth: 112, objectFit: 'cover', borderRadius: 4, display: 'block' }}
+                                          />
+                                          <span className="eg-mono" style={{ fontSize: 10, color: 'var(--ink-subtle)', maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            {splitPath(img.alt).name}
+                                          </span>
+                                        </button>
+                                      ));
+                                    })()}
+                                  </div>
+                                )}
                               </div>
                             )}
 
@@ -977,6 +1041,15 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
             onReverted?.();
             void loadGitState();
           }}
+        />
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          index={lightbox.index}
+          onIndex={(idx) => setLightbox((prev) => (prev ? { ...prev, index: idx } : null))}
+          onClose={() => setLightbox(null)}
         />
       )}
     </div>

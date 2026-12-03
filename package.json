@@ -27,15 +27,21 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "highlight.js": "^11.12.0",
+    "jszip": "^3.10.2",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.31.0",
+    "mammoth": "^1.13.0",
+    "mermaid": "^12.4.0",
     "node-pty": "^1.1.0",
+    "pdf-parse": "^2.4.5",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "tiptap-markdown": "^0.9.0",
-    "ws": "^8.21.3"
+    "web-tree-sitter": "^0.27.2",
+    "ws": "^8.21.3",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
@@ -44,6 +50,7 @@
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^4.7.0",
     "oxlint": "^0.15.15",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "vite": "^5.4.21"
   }

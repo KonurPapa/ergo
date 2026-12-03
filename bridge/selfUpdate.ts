@@ -13,6 +13,9 @@ export interface BridgeHost {
   requestUpdate(): void;
   /** The OS file dialog (Electron's, from the main process): chosen absolute paths, [] when cancelled. */
   pickFiles?(opts: { defaultPath?: string }): Promise<string[]>;
+  /** OS keychain-backed encryption via Electron safeStorage (base64 cipher string). */
+  encryptSecret?(plain: string): Promise<string | null>;
+  decryptSecret?(cipherBase64: string): Promise<string | null>;
 }
 
 let host: BridgeHost | null = null;
@@ -60,4 +63,16 @@ export function requestBridgeUpdate(): boolean {
 /** The desktop app's own file dialog; null when this bridge has none (it runs from a checkout: bridge/plugins.ts falls back to the OS's dialog commands). */
 export function hostFilePicker(): BridgeHost['pickFiles'] | null {
   return host?.pickFiles ? host.pickFiles.bind(host) : null;
+}
+
+/** Electron safeStorage encryption hooks when running inside the Desktop Bridge. */
+export function hostSecretsCrypto(): {
+  encryptSecret: NonNullable<BridgeHost['encryptSecret']>;
+  decryptSecret: NonNullable<BridgeHost['decryptSecret']>;
+} | null {
+  if (!host?.encryptSecret || !host?.decryptSecret) return null;
+  return {
+    encryptSecret: host.encryptSecret.bind(host),
+    decryptSecret: host.decryptSecret.bind(host),
+  };
 }

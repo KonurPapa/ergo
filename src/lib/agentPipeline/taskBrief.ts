@@ -51,6 +51,7 @@ export function buildTaskBriefPrompts(input: TaskBriefPromptInput): { system: st
         ]
       : []),
     `TASK RATING:\nEnd your answer with exactly one line rating how demanding the task is: TASK_RATING: kind=<coding|writing|research|ops|data|other>; complexity=<1-5>; reasoning=<1-5>\nScales — ${TASK_RATING_SCALES}`,
+    'DIAGRAMS: When architecture, data flow, or state transitions are helpful, you may include a concise ```mermaid fenced code block.',
     `OUTPUT: only the brief${related ? ', the RELATED_TASK_IDS line' : ''} and the TASK_RATING line. No code fences around the brief.`,
   ].join('\n\n');
 

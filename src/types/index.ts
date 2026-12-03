@@ -34,6 +34,11 @@ export interface TaskItem {
   sourceLine?: number; // 0-based line of this task in the markdown it was parsed from
   /** The line's hidden `<!-- ergo:… -->` anchor (taskAnchors.ts); the task id is built from it. */
   anchorId?: string;
+  /** Optional inline metadata parsed non-destructively from task text (!urgent/!high/!low, @owner, due:YYYY-MM-DD, #tag). */
+  priority?: 'urgent' | 'high' | 'low';
+  owner?: string;
+  dueDate?: string;
+  tags?: string[];
 }
 
 export interface SwimLaneDoc {
@@ -172,12 +177,17 @@ export interface MCPTool {
   inputSchema?: Record<string, any>;
 }
 
+export type IndexPreset = 'code' | 'configs' | 'docs' | 'gamedev' | 'notebooks' | 'research';
+
 export interface McpRootBoundary {
   id: string;
   path: string;
   name: string;
   isDefault?: boolean;
   addedAt?: string;
+  indexPresets?: IndexPreset[];
+  customExtensions?: string[];
+  excludePatterns?: string[];
 }
 
 export interface McpToolCallRequest {
@@ -232,12 +242,18 @@ export interface WorkspaceSkill {
 }
 
 export type WorkspaceMcpAction =
+  | 'workspace_list_tasks'
+  | 'workspace_get_task'
   | 'workspace_create_task'
+  | 'workspace_create_tasks_bulk'
   | 'workspace_update_task'
   | 'workspace_delete_task'
   | 'workspace_create_subtask'
   | 'workspace_update_subtask'
   | 'workspace_delete_subtask'
+  | 'workspace_reorder_tasks'
+  | 'workspace_archive_task'
+  | 'workspace_set_task_mcp_tools'
   | 'workspace_list_swim_lanes'
   | 'workspace_create_swim_lane'
   | 'workspace_update_swim_lane'
@@ -247,12 +263,25 @@ export type WorkspaceMcpAction =
   | 'workspace_read_mcp_server'
   | 'workspace_read_mcp_tools'
   | 'workspace_execute_ai_task'
+  | 'workspace_stop_ai_task'
   | 'workspace_run_tasks_sequence'
   | 'workspace_run_tasks_parallel'
+  | 'workspace_list_scheduled_tasks'
   | 'workspace_schedule_task'
   | 'workspace_cancel_scheduled_task'
+  | 'workspace_list_ai_briefs'
   | 'workspace_create_ai_brief'
-  | 'workspace_update_ai_brief';
+  | 'workspace_update_ai_brief'
+  | 'workspace_list_skills'
+  | 'workspace_create_skill'
+  | 'workspace_update_skill'
+  | 'workspace_delete_skill'
+  | 'workspace_list_rules'
+  | 'workspace_set_rules'
+  | 'workspace_get_project_info'
+  | 'workspace_set_project_view'
+  | 'workspace_switch_project'
+  | 'workspace_search_memory';
 
 
 export type AIProviderId = 'openai' | 'anthropic' | 'gemini' | 'grok' | 'cursor' | 'ollama' | 'cli_subscription' | 'none' | 'mock';
@@ -956,6 +985,18 @@ export interface AgentPipelineOptions {
   maxToolRoundsPerAgent: number;
   /** Run the Cleaner (lint/format) pass for coding tasks. */
   enableCleaner: boolean;
+  /** Optional hard spend cap per task run in USD (0 or undefined = unlimited). */
+  maxTaskCostUsd?: number;
+  /** Optional hard spend cap per batch run in USD (0 or undefined = unlimited). */
+  maxBatchCostUsd?: number;
+  /** Ask for confirmation before verifier-retry escalation steps up model tiers. */
+  confirmBeforeEscalation?: boolean;
+  /** Granular run_command allow regexes (auto-approve even in Ask/AcceptEdits). */
+  commandAllowPatterns?: string[];
+  /** Granular run_command deny regexes (always blocked, even in Full access). */
+  commandDenyPatterns?: string[];
+  /** Timeout for run_command shell calls in milliseconds. */
+  commandTimeoutMs?: number;
 }
 
 export type PuzzlePieceKind = 'setup' | 'build' | 'verify' | 'edge';

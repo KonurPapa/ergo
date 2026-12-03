@@ -6,6 +6,7 @@
  * Results are kept in memory for 10 minutes; the bridge caches on disk for longer.
  */
 import { bridgeClient } from '../bridgeClient';
+import { isAirGapMode } from '../airGap';
 import { PRICE_SNAPSHOT } from './priceSnapshot';
 import type { ModelCatalog, ModelCatalogRequest, ModelCatalogResponse } from './types';
 
@@ -41,6 +42,7 @@ export interface GetModelCatalogOptions {
 }
 
 export async function getModelCatalog(opts: GetModelCatalogOptions = {}): Promise<ModelCatalog> {
+  if (isAirGapMode()) return PRICE_SNAPSHOT;
   const key = (opts.artificialAnalysisKey ?? configuredKey).trim();
   if (!opts.refresh) {
     if (cache && cache.key === key && Date.now() - cache.at < cache.ttl) return cache.catalog;

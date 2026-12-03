@@ -12,7 +12,7 @@
  */
 import { type MCPServer } from '../../types';
 import { type JsonSchema, type ToolDefinition } from './contracts';
-import { WORKSPACE_MCP_SERVER } from '../workspaceMcp';
+import { WORKSPACE_MCP_SERVER, isReadOnlyWorkspaceToolName } from '../workspaceMcp';
 import { ASK_HUMAN_DESCRIPTION } from '../humanFacingOutput';
 
 const str = (description: string): JsonSchema => ({ type: 'string', description });
@@ -236,7 +236,7 @@ export function buildToolDefinitions(connectedMcps: MCPServer[], requiredMcps: s
       },
       serverId: WORKSPACE_MCP_SERVER.id,
       serverName: WORKSPACE_MCP_SERVER.name,
-      readOnly: tool.name.startsWith('workspace_list') || tool.name.startsWith('workspace_read'),
+      readOnly: isReadOnlyWorkspaceToolName(tool.name),
       autoApprove: Boolean(tool.autoApprove ?? true),
       endpoint: undefined,
       authHeader: undefined

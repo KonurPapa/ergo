@@ -120,6 +120,10 @@
 /* ── New project: view, number of lists, layout ── */
 .dlg-view-grid { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr); gap: var(--space-3); align-items: end; }
 
+@media (max-width: 768px) {
+  .eg-board { padding: var(--space-3); scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+  .eg-kcol { scroll-snap-align: start; min-width: 280px; }
+}
 @media (max-width: 640px) {
   .eg-board { padding: var(--space-3); }
   .eg-kcol { flex-basis: 85vw; }

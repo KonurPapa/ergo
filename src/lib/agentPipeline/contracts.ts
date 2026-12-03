@@ -44,7 +44,13 @@ export const DEFAULT_AGENT_PIPELINE_OPTIONS: AgentPipelineOptions = {
   maxConcurrentAgents: 3,
   maxVerifierRetries: 2,
   maxToolRoundsPerAgent: 10,
-  enableCleaner: true
+  enableCleaner: true,
+  maxTaskCostUsd: 0,
+  maxBatchCostUsd: 0,
+  confirmBeforeEscalation: false,
+  commandAllowPatterns: [],
+  commandDenyPatterns: [],
+  commandTimeoutMs: 120_000,
 };
 
 /**
@@ -61,6 +67,12 @@ export function mergeAgentPipelineOptions(
   if (typeof patch.maxVerifierRetries === 'number' && Number.isFinite(patch.maxVerifierRetries)) next.maxVerifierRetries = patch.maxVerifierRetries;
   if (typeof patch.maxToolRoundsPerAgent === 'number' && Number.isFinite(patch.maxToolRoundsPerAgent)) next.maxToolRoundsPerAgent = patch.maxToolRoundsPerAgent;
   if (typeof patch.enableCleaner === 'boolean') next.enableCleaner = patch.enableCleaner;
+  if (typeof patch.maxTaskCostUsd === 'number' && Number.isFinite(patch.maxTaskCostUsd) && patch.maxTaskCostUsd >= 0) next.maxTaskCostUsd = patch.maxTaskCostUsd;
+  if (typeof patch.maxBatchCostUsd === 'number' && Number.isFinite(patch.maxBatchCostUsd) && patch.maxBatchCostUsd >= 0) next.maxBatchCostUsd = patch.maxBatchCostUsd;
+  if (typeof patch.confirmBeforeEscalation === 'boolean') next.confirmBeforeEscalation = patch.confirmBeforeEscalation;
+  if (Array.isArray(patch.commandAllowPatterns)) next.commandAllowPatterns = patch.commandAllowPatterns.filter((s) => typeof s === 'string' && s.trim());
+  if (Array.isArray(patch.commandDenyPatterns)) next.commandDenyPatterns = patch.commandDenyPatterns.filter((s) => typeof s === 'string' && s.trim());
+  if (typeof patch.commandTimeoutMs === 'number' && Number.isFinite(patch.commandTimeoutMs) && patch.commandTimeoutMs > 0) next.commandTimeoutMs = patch.commandTimeoutMs;
   if (patch.permissionLevel && ['plan', 'ask', 'acceptEdits', 'bypass'].includes(patch.permissionLevel)) next.permissionLevel = patch.permissionLevel;
   if (patch.effortLevel && ['low', 'medium', 'high', 'xhigh', 'max'].includes(patch.effortLevel)) next.effortLevel = patch.effortLevel;
   if (patch.modelSelection === 'auto' || patch.modelSelection === 'manual') next.modelSelection = patch.modelSelection;
@@ -165,6 +177,12 @@ export interface ToolScope {
 
 // ─── Provider tool loop ─────────────────────────────────────────────────────
 
+export interface PromptImageAttachment {
+  mimeType: string;
+  base64Data: string;
+  name?: string;
+}
+
 export interface ToolLoopRequest {
   provider: AIProviderId;
   model: string;
@@ -203,6 +221,8 @@ export interface ToolLoopRequest {
   tools: ToolDefinition[];
   /** First user turn (piece contract, event log excerpt, etc.). */
   initialUserMessage: string;
+  /** Optional images attached to the first user turn (multimodal API providers). */
+  initialUserImages?: PromptImageAttachment[];
   maxRounds: number;
   maxTokens?: number;
   signal?: AbortSignal;
@@ -227,6 +247,8 @@ export interface ToolLoopRequest {
    * appended to the END of the conversation as a user turn (tools and earlier turns stay byte-identical).
    */
   drainSteering?: () => string[];
+  /** Checked before each round (Pause & Steer gate + Spend Cap circuit breaker). Return false to stop the loop cleanly. */
+  beforeRound?: () => Promise<boolean>;
 }
 
 export type ToolLoopStopReason = 'end' | 'max_rounds' | 'aborted' | 'no_tool_support' | 'error';
@@ -284,6 +306,10 @@ export interface PipelineContext extends PipelineCallbacks {
   steering?: SteeringQueue;
   /** The task's `/skill` and `@file` commands, resolved at run start (taskReferences.ts). */
   references?: TaskReferenceContext;
+  /** Mutable runtime spend cap (initialized from options.maxTaskCostUsd; can be raised mid-run via prompt). */
+  activeCostCapUsd?: number;
+  /** Checks whether live spend has reached activeCostCapUsd and prompts user to raise or stop. */
+  checkSpendCap?: () => Promise<boolean>;
 }
 
 /** Resolved provider and credentials for an individual execution agent role. */
@@ -454,6 +480,10 @@ export function buildToolLoopRequest(
       return resolveRoleTarget(ctx.aiConfig, role);
     },
     onUsage: trackLiveUsage(ctx),
+    beforeRound: async () => {
+      if (ctx.steering) await ctx.steering.waitIfPaused(ctx.signal);
+      return ctx.checkSpendCap ? ctx.checkSpendCap() : true;
+    },
     ...params
   };
 }

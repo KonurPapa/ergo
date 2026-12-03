@@ -162,6 +162,11 @@
 .eg-composer-foot .task-prompt-target.is-active { border-color: transparent; background: var(--accent-subtle); color: var(--accent-text); }
 .eg-composer-targets { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: wrap; }
 
+@media (max-width: 768px) {
+  .eg-detail { width: 100vw !important; max-width: 100vw; }
+  .eg-detail-head, .eg-detail-tabs, .eg-detail-scroll { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .eg-detail-foot { flex-wrap: wrap; gap: var(--space-2); padding-left: var(--space-4); padding-right: var(--space-4); }
+}
 @media (max-width: 720px) {
   .eg-detail-composer { padding-left: var(--space-4); padding-right: var(--space-4); }
   .eg-cycle-expanded { padding-left: var(--space-2); }

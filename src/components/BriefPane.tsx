@@ -26,6 +26,7 @@ import type { ActivityFeedItem } from '../lib/cliActivityFeed';
 import { TaskPromptBox, type TaskPromptTarget } from './TaskPromptBox';
 import { TaskStageBars, type StageBarState } from './TaskStageBars';
 import { cycleNoteForDisplay, joinCompletionCycles, partitionStepsByCycle, splitCompletionByCycle, taskCycles } from '../lib/taskThread';
+import type { SteeringQueue } from '../lib/agentPipeline/steeringQueue';
 import { AgentLiveStatus } from './AgentLiveStatus';
 import { RunSurveyCard } from './RunSurveyCard';
 import type { TaskMessageOptions, TaskMessageResult } from '../lib/taskMessages';
@@ -83,6 +84,7 @@ import {
   Folder,
   CalendarDays,
   ArrowDownAZ,
+  ArrowLeft,
   Activity,
   History,
   MonitorSmartphone,
@@ -248,6 +250,7 @@ interface BriefPaneProps {
   onKillAgentSession?: (ptySessionId: string) => void;
   /** Task prompt box: steer the running agents, or continue the finished run with a follow-up. */
   onSendTaskMessage?: (task: TaskItem, text: string, opts?: TaskMessageOptions) => Promise<TaskMessageResult>;
+  getTaskSteering?: (taskId: string | number) => SteeringQueue | undefined;
   onTerminateAgent?: (taskId: string | number) => void;
   onArchiveTask?: (taskTitle: string) => void;
   onRemoveAiTask?: (targetId: string | number) => void;
@@ -316,6 +319,7 @@ interface AiTaskCardProps {
   onKillSession?: (taskId: string | number) => void;
   onKillAgentSession?: (ptySessionId: string) => void;
   onSendTaskMessage?: (task: TaskItem, text: string, opts?: TaskMessageOptions) => Promise<TaskMessageResult>;
+  getTaskSteering?: (taskId: string | number) => SteeringQueue | undefined;
   onTerminateAgent?: (taskId: string | number) => void;
   onArchiveTask?: (taskTitle: string) => void;
   onRemoveAiTask?: (targetId: string | number) => void;
@@ -550,6 +554,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
   onKillSession,
   onKillAgentSession,
   onSendTaskMessage,
+  getTaskSteering,
   onTerminateAgent,
   onArchiveTask,
   mcpServers: _mcpServers = [],
@@ -561,7 +566,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
   isBridgeConnected,
   onQueue,
   onClosePane,
-  onBackToRuns: _onBackToRuns,
+  onBackToRuns,
   agentPipelineOptions,
   onSetAgentPipelineOptions,
   onOpenModels,
@@ -1304,6 +1309,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
   // ── Task prompt box ── mid-run it steers the agents; after the run it continues it (never a restart).
   const runActive = isWorking || isExecuting || agentsWorking;
   // What the working agent is doing right now, above the prompt box (an in-app pipeline run: its running step).
+  const activeTaskSteering = getTaskSteering?.(task.id);
   const liveStatusFor = (agent: SpawnedSession | null, showBadge: boolean) =>
     !runActive ? null : agent ? (
       <AgentLiveStatus
@@ -1316,7 +1322,9 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
         showBadge={showBadge && agent.role !== 'manager'}
       />
     ) : runningPipelineStep ? (
-      <AgentLiveStatus fallbackText={runningPipelineStep.title} />
+      <AgentLiveStatus fallbackText={runningPipelineStep.title} steering={activeTaskSteering} />
+    ) : activeTaskSteering?.isOpen() ? (
+      <AgentLiveStatus fallbackText="Running…" steering={activeTaskSteering} />
     ) : null;
   const hasEverRun = runActive || executionSteps.length > 0 || agentSessions.length > 0 || Boolean(brief?.completion?.trim());
   // In-app pipeline: workers running right now can be addressed directly.
@@ -1658,6 +1666,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
   return (
     <div ref={cardRef} className={`eg-taskdetail ${isWorking ? 'is-running' : ''}`}>
       <div className="eg-detail-head eg-detail-head-task">
+        {onBackToRuns && <IconButton icon={ArrowLeft} size="sm" label="Back to Runs" onClick={onBackToRuns} />}
         <span>{categoryName || 'Tasks'}</span>
         <span className="eg-spacer" />
         <MenuButton align="end" width={240} items={moreItems} trigger={(p) => <IconButton {...p} icon={MoreHorizontal} size="sm" label="More" />} />
@@ -2539,6 +2548,7 @@ export const BriefPane: React.FC<BriefPaneProps> = ({
   onKillSession,
   onKillAgentSession,
   onSendTaskMessage,
+  getTaskSteering,
   onTerminateAgent,
   onArchiveTask,
   onRemoveAiTask,
@@ -2676,6 +2686,7 @@ export const BriefPane: React.FC<BriefPaneProps> = ({
         onKillSession={onKillSession}
         onKillAgentSession={onKillAgentSession}
         onSendTaskMessage={onSendTaskMessage}
+        getTaskSteering={getTaskSteering}
         onTerminateAgent={onTerminateAgent}
         onArchiveTask={onArchiveTask}
         onRemoveAiTask={(targetId) => onRemoveAiTask?.(targetId)}

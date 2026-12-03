@@ -1059,3 +1059,39 @@ export async function disconnectProviderOAuth(serverId: string): Promise<{ succe
   }
 }
 
+export async function startPkceOAuth(opts: {
+  serverId: string;
+  clientId: string;
+  clientSecret?: string;
+  scopes?: string;
+  endpoint?: string;
+}): Promise<{ success: boolean; state?: string; authUrl?: string; redirectUri?: string; error?: string }> {
+  try {
+    const res = await apiFetch('/api/mcp/oauth/pkce/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(opts)
+    });
+    const data = await res.json();
+    return res.ok && data.success
+      ? { success: true, state: data.state, authUrl: data.authUrl, redirectUri: data.redirectUri }
+      : { success: false, error: data.error || 'Could not start PKCE OAuth flow.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Could not start PKCE OAuth flow.' };
+  }
+}
+
+export async function pollPkceOAuth(state: string): Promise<{
+  status: 'pending' | 'connected' | 'error' | 'expired';
+  user?: { username: string; name?: string; avatarUrl?: string; email?: string };
+  error?: string;
+}> {
+  try {
+    const res = await apiFetch(`/api/mcp/oauth/pkce/poll?state=${encodeURIComponent(state)}`);
+    if (!res.ok) return { status: 'expired', error: 'OAuth session expired or unknown.' };
+    return await res.json();
+  } catch (err: any) {
+    return { status: 'error', error: err?.message };
+  }
+}
+

@@ -22,6 +22,29 @@ import {
 import { FILE_MUTATING_TOOL_NAMES, FILE_WRITING_TOOL_NAMES, MUTATING_TOOL_NAMES, extractTargetPath } from './toolSchemas';
 import { type FileLockRegistry, normalizePath, pathWithin, pathsRefer } from './bible';
 
+const SECRET_PATTERNS: Array<{ re: RegExp; replacement: string }> = [
+  { re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, replacement: '[REDACTED_PRIVATE_KEY]' },
+  { re: /\bsk-ant-[A-Za-z0-9_-]{12,}\b/g, replacement: '[REDACTED_ANTHROPIC_KEY]' },
+  { re: /\bsk-(?:proj-|svcacct-|live-|test-)?[A-Za-z0-9_-]{20,}\b/g, replacement: '[REDACTED_API_KEY]' },
+  { re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, replacement: '[REDACTED_GITHUB_TOKEN]' },
+  { re: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, replacement: '[REDACTED_GITHUB_PAT]' },
+  { re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, replacement: '[REDACTED_SLACK_TOKEN]' },
+  { re: /\b(?:ntn|secret)_[A-Za-z0-9]{20,}\b/g, replacement: '[REDACTED_NOTION_TOKEN]' },
+  { re: /\blin_api_[A-Za-z0-9]{20,}\b/g, replacement: '[REDACTED_LINEAR_KEY]' },
+  { re: /\bfigd_[A-Za-z0-9_-]{20,}\b/g, replacement: '[REDACTED_FIGMA_TOKEN]' },
+  { re: /\bAIza[0-9A-Za-z_-]{30,}\b/g, replacement: '[REDACTED_GOOGLE_KEY]' },
+  { re: /\bAKIA[0-9A-Z]{16}\b/g, replacement: '[REDACTED_AWS_KEY]' },
+];
+
+export function redactSecrets(text: string): string {
+  if (!text) return text;
+  let out = text;
+  for (const { re, replacement } of SECRET_PATTERNS) {
+    out = out.replace(re, replacement);
+  }
+  return out;
+}
+
 export interface ToolExecutorOptions {
   ctx: PipelineContext;
   tools: ToolDefinition[];
@@ -388,6 +411,60 @@ export function permissionRuleKey(def: ToolDefinition, call: ToolCallRequest): {
 
 export type PermissionVerdict = 'allow' | 'prompt' | 'block';
 
+function patternMatchesCommand(normCmd: string, rawPattern: string): boolean {
+  const pat = rawPattern.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!pat) return false;
+  if (pat.includes('*') || pat.includes('?')) {
+    const escaped = pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+    try {
+      return new RegExp(`^${escaped}$`).test(normCmd);
+    } catch {
+      return false;
+    }
+  }
+  return normCmd === pat || normCmd.startsWith(`${pat} `);
+}
+
+function hasShellControlOp(cmd: string): boolean {
+  return /(&&|\|\||[;|`\n]|\$\()/.test(cmd);
+}
+
+/**
+ * Evaluates user-configured allow/deny patterns for `run_command`.
+ * Deny patterns ALWAYS win (including against allow patterns and `'bypass'` permission mode).
+ */
+export function evaluateCommandPolicy(
+  command: string,
+  allowPatterns?: string[],
+  denyPatterns?: string[]
+): 'deny' | 'allow' | 'ask' {
+  const norm = String(command || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!norm) return 'ask';
+
+  const denyList = (denyPatterns || []).map((p) => p.trim()).filter(Boolean);
+  for (const pat of denyList) {
+    const lowPat = pat.toLowerCase().replace(/\s+/g, ' ');
+    if (patternMatchesCommand(norm, pat) || norm.includes(lowPat.replace(/\*+/g, ''))) {
+      // Check glob or substring match for deny patterns so chained attacks (e.g. `echo ok && rm -rf /`) are caught
+      if (pat.includes('*') || pat.includes('?')) {
+        const subRe = new RegExp(pat.toLowerCase().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.'));
+        if (subRe.test(norm)) return 'deny';
+      } else if (norm.includes(lowPat)) {
+        return 'deny';
+      }
+    }
+  }
+
+  const allowList = (allowPatterns || []).map((p) => p.trim()).filter(Boolean);
+  for (const pat of allowList) {
+    // Do not auto-approve compound chained shell commands unless the allow pattern explicitly contains the operator.
+    if (hasShellControlOp(command) && !hasShellControlOp(pat)) continue;
+    if (patternMatchesCommand(norm, pat)) return 'allow';
+  }
+
+  return 'ask';
+}
+
 const TRUSTED_SERVERS = new Set(['mcp-filesystem', 'builtin', 'ergo-workspace']);
 const READ_STYLE_TOOL_RE = /^(get|list|read|search|fetch|find|view|describe|query|show|lookup|stat|count|check)(_|[A-Z]|$)/;
 
@@ -642,7 +719,28 @@ export function createToolExecutor(opts: ToolExecutorOptions): (calls: ToolCallR
     }
     // Read the level live on every call: the user may change it while the run is in flight.
     const level: PermissionLevel = currentLevel();
-    const verdict = permissionVerdict(level, def, call);
+    const cmdPolicy =
+      call.name === 'run_command'
+        ? evaluateCommandPolicy(String(args.command || ''), ctx.options.commandAllowPatterns, ctx.options.commandDenyPatterns)
+        : 'ask';
+    if (cmdPolicy === 'deny') {
+      const denyMsg = `run_command blocked by command deny policy: "${String(args.command || '')}".`;
+      const n = ++counter;
+      emit({
+        id: `${prefix}-${n}`,
+        stage: 'mcp_call',
+        title: `${scope.actorLabel}: run_command() denied by policy`,
+        detail: denyMsg,
+        mcpToolUsed: call.name,
+        status: 'warning'
+      });
+      return err(call, denyMsg);
+    }
+
+    let verdict = permissionVerdict(level, def, call);
+    if (cmdPolicy === 'allow' && verdict === 'prompt') {
+      verdict = 'allow';
+    }
     const scopeError = verdict === 'block' ? PLAN_MODE_BLOCKED(call.name) : checkScope(call, def);
     if (scopeError) {
       const n = ++counter;
@@ -718,6 +816,10 @@ export function createToolExecutor(opts: ToolExecutorOptions): (calls: ToolCallR
       return err(call, 'Tool call rejected by user. Do not retry it; adapt your approach or ask_human why.');
     }
 
+    if (ctx.steering && mayMutate(def, call)) {
+      await ctx.steering.waitIfPaused(ctx.signal);
+    }
+
     let content = '';
     let isError = false;
     try {
@@ -736,7 +838,16 @@ export function createToolExecutor(opts: ToolExecutorOptions): (calls: ToolCallR
         }
       }
 
-      const result = await callMcpTool(def.serverId, call.name, args, {
+      const effectiveArgs =
+        call.name === 'run_command' &&
+        typeof ctx.options.commandTimeoutMs === 'number' &&
+        Number.isFinite(ctx.options.commandTimeoutMs) &&
+        ctx.options.commandTimeoutMs > 0 &&
+        args.timeoutMs === undefined
+          ? { ...args, timeoutMs: Math.max(5_000, Math.min(600_000, Math.round(ctx.options.commandTimeoutMs))) }
+          : args;
+
+      const result = await callMcpTool(def.serverId, call.name, effectiveArgs, {
         endpoint: def.endpoint,
         authHeader: def.authHeader
       });
@@ -755,7 +866,7 @@ export function createToolExecutor(opts: ToolExecutorOptions): (calls: ToolCallR
       content = `Exception calling tool: ${e?.message || String(e)}`;
     }
 
-    content = truncateResult(content);
+    content = truncateResult(redactSecrets(content));
     if (!isError && FILE_WRITING_TOOL_NAMES.has(call.name)) {
       const target = extractTargetPath(call.name, args);
       if (target && onFileWritten) onFileWritten(normalizePath(target));

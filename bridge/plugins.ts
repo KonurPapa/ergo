@@ -40,13 +40,36 @@ import {
 } from '../src/lib/agentActivity.ts';
 import { cleanRow, isSpinnerRow } from '../src/lib/cliActivityFeed.ts';
 import { createMemoryStore, embedWithMemoryModel, MEMORY_NAMESPACES, AGENT_NOTE_KINDS, WORKSPACE_MAX_ITEMS, type MemoryStore, type MemoryStoreIo } from '../src/lib/memory/memoryStore.ts';
-import { CodeIndexManager, SKIP_DIR } from '../src/lib/codeIndex/codeIndex.ts';
+import { CodeIndexManager, SKIP_DIR, type CodeIndexRootConfig } from '../src/lib/codeIndex/codeIndex.ts';
 import { rankPaths } from '../src/lib/pathRank.ts';
-import { WORKSPACE_MCP_TOOLS } from '../src/lib/workspaceMcp.ts';
-import { createPreviewSession, handlePreviewFile, listDevServers, PREVIEW_FILE_PREFIX } from './preview.ts';
+import { WORKSPACE_MCP_TOOLS, isReadOnlyWorkspaceToolName } from '../src/lib/workspaceMcp.ts';
+import { createPreviewSession, handleDevServerProxy, handlePreviewFile, listDevServers, PREVIEW_FILE_PREFIX, PREVIEW_PROXY_PREFIX } from './preview.ts';
+import { parseOllamaTagsResponse } from '../src/lib/airGap.ts';
 import { bridgeInfo, hostFilePicker, requestBridgeUpdate, setActiveSessionCounter, setBridgeProblem } from './selfUpdate.ts';
+import { SchedulerService } from './scheduler.ts';
+import { parseDocumentFile } from './docParser.ts';
 import {
+  completePkceCallback,
+  executeBuiltinExternalTool,
+  getBuiltinExternalTools,
+  getPkceSession,
+  startPkceOAuthSession,
+  verifyExternalProviderToken,
+} from './externalMcp.ts';
+import {
+  ensureSecretsVaultInitialized,
+  isBlockedSecretPath,
+  readSecretsVault,
+  redactSecrets,
+  updateSecretsVault,
+  writeSecretsVault,
+} from './secretsVault.ts';
+import {
+  cleanupRunWorktree,
+  commitAndCreatePr,
+  createRunWorktree,
   detectIdes,
+  mergeRunWorktree,
   openDiffInIde,
   openInIde,
   readRunCheckpoints,
@@ -54,9 +77,11 @@ import {
   recordRunCheckpoint,
   recordRunGitBase,
   revertFileToTree,
+  revertRunHunk,
   revertRunToTree,
   runChangedFiles,
   runFileDiff,
+  workspaceGitSync,
   writeDeletedStandIn,
   writeRunBaseFile,
   type RunGitBase,
@@ -250,19 +275,8 @@ async function ensureStorageInitialized(storageDir: string) {
       await fs.writeFile(settingsFile, JSON.stringify(defaultSettings, null, 2), 'utf-8');
     }
 
-    // Secrets
-    const secretsFile = path.join(configDir, 'secrets.json');
-    try {
-      await fs.access(secretsFile);
-    } catch {
-      const defaultSecrets = {
-        version: 1,
-        updatedAt: new Date().toISOString(),
-        userApiKeys: [],
-        mcpSecrets: {}
-      };
-      await fs.writeFile(secretsFile, JSON.stringify(defaultSecrets, null, 2), 'utf-8');
-    }
+    // Secrets (encrypted vault)
+    await ensureSecretsVaultInitialized(storageDir);
 
     // Built-in skills: seed missing copies and refresh unedited ones (syncSkillCopy).
     for (const skillName of BUILTIN_SKILL_NAMES) await syncSkillCopy(storageDir, skillName);
@@ -324,7 +338,15 @@ function projectFoldersFile(storageDir: string, projectId: unknown): string | nu
   return path.join(path.resolve(storageDir), 'projects', projectId, 'project.json');
 }
 
-type ProjectFolder = { id: string; path: string; name: string; addedAt?: string };
+type ProjectFolder = {
+  id: string;
+  path: string;
+  name: string;
+  addedAt?: string;
+  indexPresets?: string[];
+  customExtensions?: string[];
+  excludePatterns?: string[];
+};
 
 /**
  * A project's own Allowed Folders (`projects/<id>/project.json`). A project that has some uses only those (plus Ergo's
@@ -1389,9 +1411,11 @@ function checkBridgeAccess(req: IncomingMessage): BridgeAccess {
     return { ok: false, reason: `non-loopback Host header "${hostHeader}"` };
   }
 
-  // Live Web Preview files load in an iframe (no Origin, or "null" from the sandboxed page). They are read-only,
-  // served only under an unguessable per-folder token, and always sandboxed into an opaque origin (bridge/preview.ts).
-  if ((req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') && req.url?.startsWith(PREVIEW_FILE_PREFIX)) {
+  // Live Web Preview files and dev-server proxy load in an iframe (no Origin, or "null" from the sandboxed page).
+  if (
+    (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') &&
+    (req.url?.startsWith(PREVIEW_FILE_PREFIX) || req.url?.startsWith(PREVIEW_PROXY_PREFIX))
+  ) {
     return { ok: true, corsOrigin: null };
   }
 
@@ -1413,9 +1437,10 @@ function checkBridgeAccess(req: IncomingMessage): BridgeAccess {
     return { ok: false, reason: `origin ${origin} is not allowed` };
   }
 
-  // Pasted images are embedded in notes as plain <img src="…/api/media/…">, which never send an
-  // Origin header. That route is read-only, image-only and confined to the storage dir.
-  const isMediaGet = req.method === 'GET' && Boolean(req.url?.startsWith('/api/media/'));
+  // Pasted images and OAuth PKCE browser callbacks arrive without an Origin header (and cross-site sec-fetch-site).
+  const isMediaGet =
+    req.method === 'GET' &&
+    Boolean(req.url?.startsWith('/api/media/') || req.url?.startsWith('/api/mcp/oauth/pkce/callback'));
   const fetchSite = req.headers['sec-fetch-site'];
   if (!isMediaGet && fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
     return { ok: false, reason: `cross-site request without Origin (sec-fetch-site: ${fetchSite})` };
@@ -1437,7 +1462,7 @@ function guardBridgeRequest(req: IncomingMessage, res: ServerResponse): boolean 
   }
   if (access.corsOrigin) {
     res.setHeader('Access-Control-Allow-Origin', access.corsOrigin);
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
     res.setHeader('Access-Control-Max-Age', '600');
     if (req.headers['access-control-request-private-network']) {
@@ -1685,12 +1710,30 @@ async function pickFilesWithOsDialog(defaultPath: string): Promise<string[]> {
 /** Files in <storage>/config that /api/config/read|write may touch (model-calibration: Auto mode's learning table). */
 const CONFIG_FILE_TYPES = new Set(['settings', 'secrets', 'model-calibration']);
 
+const schedulerByDir = new Map<string, SchedulerService>();
+
+function getSchedulerService(storageDir: string): SchedulerService {
+  const abs = path.resolve(storageDir);
+  let svc = schedulerByDir.get(abs);
+  if (!svc) {
+    svc = new SchedulerService(abs);
+    svc.start();
+    schedulerByDir.set(abs, svc);
+  }
+  return svc;
+}
+
 export function ergoFileSystemPlugin(): Plugin {
-  const attachMiddleware = (server: { middlewares: { use: Function } }) => {
+  const attachMiddleware = (server: { middlewares: { use: Function }; httpServer?: any }) => {
     const storageDir = getActiveStorageDir();
     // Initialize default ~/.ergo directory on startup
     ensureStorageInitialized(storageDir);
     setupProjectWatcher(storageDir);
+    getSchedulerService(storageDir);
+    server.httpServer?.once?.('close', () => {
+      for (const svc of schedulerByDir.values()) svc.stop();
+      schedulerByDir.clear();
+    });
 
     server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: Function) => {
       // Lets the Preview tab's dev-server scan skip Ergo bridges (bridge/preview.ts).
@@ -1705,6 +1748,15 @@ export function ergoFileSystemPlugin(): Plugin {
       // ─────────────────────────────────────────────────────────────
       if (url.startsWith(PREVIEW_FILE_PREFIX)) {
         await handlePreviewFile(req, res, url);
+        return;
+      }
+
+      if (url.startsWith(PREVIEW_PROXY_PREFIX)) {
+        const rest = (req.url || url).slice(PREVIEW_PROXY_PREFIX.length);
+        const slash = rest.indexOf('/');
+        const portRaw = slash === -1 ? rest : rest.slice(0, slash);
+        const targetPath = slash === -1 ? '/' : rest.slice(slash);
+        await handleDevServerProxy(req, res, Number(portRaw), targetPath, req.socket.localPort);
         return;
       }
 
@@ -2076,12 +2128,125 @@ export function ergoFileSystemPlugin(): Plugin {
         }
       }
 
+      if (url === '/api/secrets' && req.method === 'GET') {
+        try {
+          const { payload, scheme } = await readSecretsVault(storageDir);
+          return sendJson(res, 200, { success: true, data: payload, encryptionScheme: scheme });
+        } catch (err: any) {
+          return sendJson(res, 500, { error: err?.message || 'Failed to read encrypted secrets vault' });
+        }
+      }
+
+      if (url === '/api/secrets' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const payload = body?.data && typeof body.data === 'object' ? body.data : body;
+          const { scheme } = await writeSecretsVault(storageDir, payload || {});
+          return sendJson(res, 200, { success: true, encryptionScheme: scheme, savedAt: new Date().toISOString() });
+        } catch (err: any) {
+          return sendJson(res, 500, { error: err?.message || 'Failed to write encrypted secrets vault' });
+        }
+      }
+
+      // ─────────────────────────────────────────────────────────────
+      // Persistent Cron / Scheduled Tasks (bridge/scheduler.ts)
+      // ─────────────────────────────────────────────────────────────
+      if (url === '/api/schedules' && req.method === 'GET') {
+        const svc = getSchedulerService(storageDir);
+        return sendJson(res, 200, { success: true, jobs: svc.list() });
+      }
+
+      if (url === '/api/schedules/due' && req.method === 'GET') {
+        const svc = getSchedulerService(storageDir);
+        const due = await svc.evaluateDue(new Date());
+        return sendJson(res, 200, { success: true, jobs: due });
+      }
+
+      if (url === '/api/schedules/history' && req.method === 'GET') {
+        const svc = getSchedulerService(storageDir);
+        const q = new URL(req.url || '', 'http://bridge').searchParams;
+        return sendJson(res, 200, { success: true, entries: svc.history(q.get('jobId') || undefined) });
+      }
+
+      if (url === '/api/schedules' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          if (!body || body.taskId === undefined || !body.scheduledTime) {
+            return sendJson(res, 400, { success: false, error: 'taskId and scheduledTime are required.' });
+          }
+          const svc = getSchedulerService(storageDir);
+          const job = await svc.upsert({
+            id: typeof body.id === 'string' ? body.id : undefined,
+            taskId: body.taskId,
+            taskTitle: typeof body.taskTitle === 'string' && body.taskTitle ? body.taskTitle : 'Scheduled Task',
+            scheduledTime: String(body.scheduledTime),
+            cronExpression: typeof body.cronExpression === 'string' ? body.cronExpression : undefined,
+            status: body.status,
+          });
+          return sendJson(res, 200, { success: true, job, jobs: svc.list() });
+        } catch (err: any) {
+          return sendJson(res, 500, { success: false, error: err?.message || 'Failed to save schedule' });
+        }
+      }
+
+      const schedAckMatch = /^\/api\/schedules\/([^/]+)\/ack$/.exec(url);
+      if (schedAckMatch && req.method === 'POST') {
+        try {
+          const id = decodeURIComponent(schedAckMatch[1]);
+          const body = await parseJsonBody(req);
+          const svc = getSchedulerService(storageDir);
+          const job = await svc.ack(id, {
+            status: body?.status || 'triggered',
+            note: typeof body?.note === 'string' ? body.note : undefined,
+          });
+          return sendJson(res, 200, { success: true, job, jobs: svc.list() });
+        } catch (err: any) {
+          return sendJson(res, 500, { success: false, error: err?.message || 'Failed to ack schedule' });
+        }
+      }
+
+      const schedDelMatch = /^\/api\/schedules\/([^/]+)$/.exec(url);
+      if (schedDelMatch && req.method === 'DELETE') {
+        const id = decodeURIComponent(schedDelMatch[1]);
+        const svc = getSchedulerService(storageDir);
+        const removed = await svc.remove(id);
+        return sendJson(res, 200, { success: true, removed, jobs: svc.list() });
+      }
+
+      if (url === '/api/docs/extract' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const rawPath = typeof body?.path === 'string' ? body.path.trim() : '';
+          if (!rawPath) return sendJson(res, 400, { success: false, error: 'path is required' });
+          const check = await resolveInsideAllowedRoots(rawPath, storageDir, body?.projectId);
+          if ('error' in check) return sendJson(res, 403, { success: false, error: check.error });
+          const parsed = await parseDocumentFile(check.fullPath, {
+            maxRows: typeof body?.maxRows === 'number' ? body.maxRows : undefined,
+            maxChars: typeof body?.maxChars === 'number' ? body.maxChars : undefined,
+            sheetName: typeof body?.sheetName === 'string' ? body.sheetName : undefined,
+          });
+          return sendJson(res, 200, {
+            success: true,
+            path: rawPath,
+            ...parsed,
+            text: redactSecrets(parsed.text),
+          });
+        } catch (err: any) {
+          return sendJson(res, 400, { success: false, error: err?.message || 'Document extraction failed' });
+        }
+      }
+
       if (url === '/api/config/read' && req.method === 'POST') {
         try {
           const body = await parseJsonBody(req);
           const configType = body.type; // 'settings' | 'secrets' | 'model-calibration'
           if (!CONFIG_FILE_TYPES.has(configType)) {
             return sendJson(res, 400, { error: 'type must be "settings", "secrets" or "model-calibration"' });
+          }
+
+          if (configType === 'secrets') {
+            const { payload, scheme } = await readSecretsVault(storageDir);
+            return sendJson(res, 200, { success: true, data: payload, encryptionScheme: scheme });
           }
 
           const configDir = path.resolve(storageDir, 'config');
@@ -2105,6 +2270,16 @@ export function ergoFileSystemPlugin(): Plugin {
           const { type: configType, data } = body;
           if (!CONFIG_FILE_TYPES.has(configType)) {
             return sendJson(res, 400, { error: 'type must be "settings", "secrets" or "model-calibration"' });
+          }
+
+          if (configType === 'secrets') {
+            const { scheme } = await writeSecretsVault(storageDir, data || {});
+            return sendJson(res, 200, {
+              success: true,
+              type: configType,
+              encryptionScheme: scheme,
+              savedAt: new Date().toISOString()
+            });
           }
 
           const configDir = path.resolve(storageDir, 'config');
@@ -2304,6 +2479,9 @@ export function ergoFileSystemPlugin(): Plugin {
                 path: f.path.trim(),
                 name: typeof f.name === 'string' && f.name.trim() ? f.name.trim() : path.basename(f.path.trim()) || 'Folder',
                 ...(typeof f.addedAt === 'string' ? { addedAt: f.addedAt } : {}),
+                ...(Array.isArray(f.indexPresets) ? { indexPresets: f.indexPresets.filter((x: unknown) => typeof x === 'string') } : {}),
+                ...(Array.isArray(f.customExtensions) ? { customExtensions: f.customExtensions.filter((x: unknown) => typeof x === 'string') } : {}),
+                ...(Array.isArray(f.excludePatterns) ? { excludePatterns: f.excludePatterns.filter((x: unknown) => typeof x === 'string') } : {}),
               }));
             let existing: any = {};
             try {
@@ -2643,6 +2821,115 @@ export function ergoFileSystemPlugin(): Plugin {
         });
       }
 
+      if (url === '/api/git/revert-hunk' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const rel = typeof body.path === 'string' ? body.path.trim() : '';
+          const patch = typeof body.patch === 'string' ? body.patch : '';
+          if (!rel || !patch) return sendJson(res, 400, { success: false, error: 'path and patch are required.' });
+          const located = await locateRunBase(storageDir, body.projectId, body.runId, body.root);
+          const { bases, allowed } = await fileLinkBases(storageDir, body.projectId, typeof body.root === 'string' ? body.root : undefined);
+          const cwd = located?.cwd || bases.find((b) => isInsideRoots(path.resolve(b), allowed));
+          if (!cwd) return sendJson(res, 404, { success: false, error: 'No approved folder found.' });
+          const out = await revertRunHunk(cwd, rel, patch);
+          if (out.ok) recentWrites.set(path.resolve(cwd, rel), Date.now());
+          return sendJson(res, out.ok ? 200 : 400, { success: out.ok, ...(out.error ? { error: out.error } : {}) });
+        } catch (err: any) {
+          return sendJson(res, 500, { success: false, error: err?.message || String(err) });
+        }
+      }
+
+      if (url === '/api/git/worktree/create' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const runId = typeof body.runId === 'string' && body.runId.trim() ? body.runId.trim() : '';
+          if (!runId) return sendJson(res, 400, { ok: false, error: 'runId is required.' });
+          const { bases, allowed } = await fileLinkBases(storageDir, body.projectId, typeof body.root === 'string' ? body.root : undefined);
+          const targetCwd = bases.find((b) => isInsideRoots(path.resolve(b), allowed));
+          if (!targetCwd) return sendJson(res, 404, { ok: false, error: 'No approved folder found.' });
+          const out = await createRunWorktree(targetCwd, runId);
+          return sendJson(res, out.ok ? 200 : 400, out);
+        } catch (err: any) {
+          return sendJson(res, 500, { ok: false, error: err?.message || String(err) });
+        }
+      }
+
+      if (url === '/api/git/worktree/merge' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const runId = typeof body.runId === 'string' && body.runId.trim() ? body.runId.trim() : '';
+          if (!runId) return sendJson(res, 400, { ok: false, appliedFiles: [], error: 'runId is required.' });
+          const { bases, allowed } = await fileLinkBases(storageDir, body.projectId, typeof body.root === 'string' ? body.root : undefined);
+          const targetCwd = bases.find((b) => isInsideRoots(path.resolve(b), allowed));
+          if (!targetCwd) return sendJson(res, 404, { ok: false, appliedFiles: [], error: 'No approved folder found.' });
+          const out = await mergeRunWorktree(targetCwd, runId, { cleanup: body.cleanup !== false });
+          return sendJson(res, out.ok ? 200 : 400, out);
+        } catch (err: any) {
+          return sendJson(res, 500, { ok: false, appliedFiles: [], error: err?.message || String(err) });
+        }
+      }
+
+      if (url === '/api/git/worktree/cleanup' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const runId = typeof body.runId === 'string' && body.runId.trim() ? body.runId.trim() : '';
+          if (!runId) return sendJson(res, 400, { ok: false, error: 'runId is required.' });
+          const { bases, allowed } = await fileLinkBases(storageDir, body.projectId, typeof body.root === 'string' ? body.root : undefined);
+          const targetCwd = bases.find((b) => isInsideRoots(path.resolve(b), allowed));
+          if (!targetCwd) return sendJson(res, 404, { ok: false, error: 'No approved folder found.' });
+          const out = await cleanupRunWorktree(targetCwd, runId);
+          return sendJson(res, out.ok ? 200 : 400, out);
+        } catch (err: any) {
+          return sendJson(res, 500, { ok: false, error: err?.message || String(err) });
+        }
+      }
+
+      if (url === '/api/git/commit-pr' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const { bases, allowed } = await fileLinkBases(storageDir, body.projectId, typeof body.root === 'string' ? body.root : undefined);
+          const targetCwd = bases.find((b) => isInsideRoots(path.resolve(b), allowed));
+          if (!targetCwd) return sendJson(res, 404, { ok: false, error: 'No approved folder found.' });
+          let githubToken = typeof body.githubToken === 'string' ? body.githubToken.trim() : '';
+          if (!githubToken && body.createPr) {
+            try {
+              const { payload } = await readSecretsVault(storageDir);
+              githubToken = payload.mcpSecrets?.['mcp-github']?.token || process.env.GITHUB_PERSONAL_ACCESS_TOKEN || process.env.GITHUB_TOKEN || '';
+            } catch {}
+          }
+          const out = await commitAndCreatePr(targetCwd, {
+            files: Array.isArray(body.files) ? body.files : undefined,
+            message: String(body.message || ''),
+            branchName: typeof body.branchName === 'string' ? body.branchName : undefined,
+            push: Boolean(body.push),
+            createPr: Boolean(body.createPr),
+            prTitle: typeof body.prTitle === 'string' ? body.prTitle : undefined,
+            prBody: typeof body.prBody === 'string' ? body.prBody : undefined,
+            baseBranch: typeof body.baseBranch === 'string' ? body.baseBranch : undefined,
+            githubToken: githubToken || undefined,
+          });
+          return sendJson(res, out.ok ? 200 : 400, out);
+        } catch (err: any) {
+          return sendJson(res, 500, { ok: false, error: err?.message || String(err) });
+        }
+      }
+
+      if (url === '/api/git/workspace-sync' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const { bases, allowed } = await fileLinkBases(storageDir, body.projectId, typeof body.root === 'string' ? body.root : undefined);
+          const targetCwd = bases.find((b) => isInsideRoots(path.resolve(b), allowed));
+          if (!targetCwd) return sendJson(res, 404, { ok: false, error: 'No approved folder found.' });
+          const out = await workspaceGitSync(targetCwd, {
+            message: typeof body.message === 'string' ? body.message : undefined,
+            push: body.push !== false,
+          });
+          return sendJson(res, out.ok ? 200 : 400, out);
+        } catch (err: any) {
+          return sendJson(res, 500, { ok: false, error: err?.message || String(err) });
+        }
+      }
+
       if (url === '/api/files/diff' && req.method === 'POST') {
         // One file of a run: its content when the run started against now, side by side in the user's editor.
         let body: any = {};
@@ -2670,12 +2957,8 @@ export function ergoFileSystemPlugin(): Plugin {
       // ── GitHub MCP Integration Endpoints ──
       if (url === '/api/mcp/github/status' && req.method === 'GET') {
         try {
-          const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-          let mcpSecrets: any = {};
-          try {
-            const raw = await fs.readFile(secretsPath, 'utf-8');
-            mcpSecrets = JSON.parse(raw).mcpSecrets || {};
-          } catch { }
+          const { payload } = await readSecretsVault(storageDir);
+          const mcpSecrets = payload.mcpSecrets || {};
 
           const ghEntry = mcpSecrets['mcp-github'];
           const token = ghEntry?.token || process.env.GITHUB_PERSONAL_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
@@ -2787,26 +3070,19 @@ export function ergoFileSystemPlugin(): Plugin {
             inputSchema: t.inputSchema
           }));
 
-          // 3. Persist to storageDir/config/secrets.json
-          const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-          let currentSecrets: any = { version: 1, updatedAt: new Date().toISOString(), userApiKeys: [], mcpSecrets: {} };
-          try {
-            const raw = await fs.readFile(secretsPath, 'utf-8');
-            currentSecrets = JSON.parse(raw);
-          } catch { }
-
-          if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
-          currentSecrets.mcpSecrets['mcp-github'] = {
-            token: cleanToken,
-            username: user.login,
-            name: user.name,
-            avatarUrl: user.avatar_url,
-            scopes,
-            connectedAt: new Date().toISOString()
-          };
-          currentSecrets.updatedAt = new Date().toISOString();
-
-          await fs.writeFile(secretsPath, JSON.stringify(currentSecrets, null, 2), 'utf-8');
+          // 3. Persist to encrypted secrets vault
+          await updateSecretsVault(storageDir, (currentSecrets) => {
+            if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
+            currentSecrets.mcpSecrets['mcp-github'] = {
+              token: cleanToken,
+              username: user.login,
+              name: user.name,
+              avatarUrl: user.avatar_url,
+              scopes,
+              connectedAt: new Date().toISOString()
+            };
+            return currentSecrets;
+          });
 
           return sendJson(res, 200, {
             success: true,
@@ -2825,16 +3101,12 @@ export function ergoFileSystemPlugin(): Plugin {
 
       if (url === '/api/mcp/github/disconnect' && req.method === 'POST') {
         try {
-          const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-          try {
-            const raw = await fs.readFile(secretsPath, 'utf-8');
-            const secrets = JSON.parse(raw);
+          await updateSecretsVault(storageDir, (secrets) => {
             if (secrets.mcpSecrets?.['mcp-github']) {
               delete secrets.mcpSecrets['mcp-github'];
-              secrets.updatedAt = new Date().toISOString();
-              await fs.writeFile(secretsPath, JSON.stringify(secrets, null, 2), 'utf-8');
             }
-          } catch { }
+            return secrets;
+          }).catch(() => {});
 
           githubMcpClient.kill();
           return sendJson(res, 200, { success: true });
@@ -2846,15 +3118,21 @@ export function ergoFileSystemPlugin(): Plugin {
       // ── Provider OAuth Status Endpoint ──
       if (url === '/api/mcp/providers/status' && req.method === 'GET') {
         try {
-          const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-          let mcpSecrets: any = {};
-          try {
-            const raw = await fs.readFile(secretsPath, 'utf-8');
-            mcpSecrets = JSON.parse(raw).mcpSecrets || {};
-          } catch { }
+          const { payload } = await readSecretsVault(storageDir);
+          const mcpSecrets = payload.mcpSecrets || {};
 
           const providers: Record<string, any> = {};
-          const knownProviders = ['mcp-github', 'mcp-gcal', 'mcp-slack', 'mcp-notion', 'mcp-salesforce'];
+          const knownProviders = [
+            'mcp-github',
+            'mcp-gcal',
+            'mcp-gsheets',
+            'mcp-slack',
+            'mcp-notion',
+            'mcp-salesforce',
+            'mcp-linear',
+            'mcp-jira',
+            'mcp-figma',
+          ];
 
           for (const pid of knownProviders) {
             const entry = mcpSecrets[pid];
@@ -3014,28 +3292,21 @@ export function ergoFileSystemPlugin(): Plugin {
             inputSchema: t.inputSchema
           }));
 
-          // 3. Persist to storageDir/config/secrets.json
-          const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-          let currentSecrets: any = { version: 1, updatedAt: new Date().toISOString(), userApiKeys: [], mcpSecrets: {} };
-          try {
-            const raw = await fs.readFile(secretsPath, 'utf-8');
-            currentSecrets = JSON.parse(raw);
-          } catch { }
-
-          if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
-          currentSecrets.mcpSecrets['mcp-github'] = {
-            token: cleanToken,
-            username: user.login,
-            name: user.name,
-            avatarUrl: user.avatar_url,
-            email: user.email,
-            scopes: data.scope || 'repo,read:org,user',
-            authType: 'oauth_device',
-            connectedAt: new Date().toISOString()
-          };
-          currentSecrets.updatedAt = new Date().toISOString();
-
-          await fs.writeFile(secretsPath, JSON.stringify(currentSecrets, null, 2), 'utf-8');
+          // 3. Persist to encrypted secrets vault
+          await updateSecretsVault(storageDir, (currentSecrets) => {
+            if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
+            currentSecrets.mcpSecrets['mcp-github'] = {
+              token: cleanToken,
+              username: user.login,
+              name: user.name,
+              avatarUrl: user.avatar_url,
+              email: user.email,
+              scopes: data.scope || 'repo,read:org,user',
+              authType: 'oauth_device',
+              connectedAt: new Date().toISOString()
+            };
+            return currentSecrets;
+          });
 
           return sendJson(res, 200, {
             success: true,
@@ -3053,8 +3324,77 @@ export function ergoFileSystemPlugin(): Plugin {
         }
       }
 
-      // ── Provider Direct Connect (Google, Slack, Notion, etc.) ──
-      if (url === '/api/mcp/oauth/provider/connect' && req.method === 'POST') {
+      // ── PKCE OAuth 2.0 Localhost Callback Flow ──
+      if (url === '/api/mcp/oauth/pkce/start' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const port = req.socket.localPort || 5173;
+          const redirectUri = `http://127.0.0.1:${port}/api/mcp/oauth/pkce/callback`;
+          const started = startPkceOAuthSession({
+            serverId: String(body?.serverId || ''),
+            clientId: String(body?.clientId || ''),
+            clientSecret: typeof body?.clientSecret === 'string' ? body.clientSecret : undefined,
+            redirectUri,
+            scopes: typeof body?.scopes === 'string' ? body.scopes : undefined,
+            endpoint: typeof body?.endpoint === 'string' ? body.endpoint : undefined,
+          });
+          return sendJson(res, 200, { success: true, ...started, redirectUri });
+        } catch (err: any) {
+          return sendJson(res, 400, { success: false, error: err?.message || 'Could not start PKCE OAuth flow.' });
+        }
+      }
+
+      if (url === '/api/mcp/oauth/pkce/callback' && req.method === 'GET') {
+        const u = new URL(req.url || '', 'http://127.0.0.1');
+        const state = u.searchParams.get('state') || '';
+        const code = u.searchParams.get('code') || undefined;
+        const oauthError = u.searchParams.get('error_description') || u.searchParams.get('error') || undefined;
+        const session = await completePkceCallback(state, code, oauthError);
+        res.statusCode = session?.status === 'connected' ? 200 : 400;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        if (!session) {
+          res.end('<html><body><h2>OAuth session not found or expired</h2><p>Return to Ergo and try again.</p></body></html>');
+          return;
+        }
+        if (session.status === 'connected' && session.token) {
+          await updateSecretsVault(storageDir, (currentSecrets) => {
+            if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
+            currentSecrets.mcpSecrets[session.serverId] = {
+              token: session.token,
+              username: session.user?.username || 'Connected User',
+              name: session.user?.name,
+              avatarUrl: session.user?.avatarUrl,
+              email: session.user?.email,
+              endpoint: session.endpoint,
+              authType: 'oauth_pkce',
+              connectedAt: new Date().toISOString(),
+            };
+            return currentSecrets;
+          });
+          res.end(
+            `<html><body style="font-family:sans-serif;padding:32px;background:#111;color:#eee;"><h2>Connected ${session.serverId}</h2><p>Credentials saved to your encrypted Ergo vault. You can close this window.</p><script>setTimeout(function(){window.close()},1200)</script></body></html>`
+          );
+          return;
+        }
+        res.end(
+          `<html><body style="font-family:sans-serif;padding:32px;background:#111;color:#eee;"><h2>Authorization Failed</h2><p>${String(session.error || 'Unknown error').replace(/</g, '&lt;')}</p></body></html>`
+        );
+        return;
+      }
+
+      if (url === '/api/mcp/oauth/pkce/poll' && req.method === 'GET') {
+        const state = new URL(req.url || '', 'http://127.0.0.1').searchParams.get('state') || '';
+        const session = getPkceSession(state);
+        if (!session) return sendJson(res, 404, { status: 'expired', error: 'OAuth session expired.' });
+        return sendJson(res, 200, {
+          status: session.status,
+          ...(session.user ? { user: session.user } : {}),
+          ...(session.error ? { error: session.error } : {}),
+        });
+      }
+
+      // ── Provider Verified Token Connect (Slack, Notion, Linear, Jira, Figma, Google, etc.) ──
+      if ((url === '/api/mcp/oauth/provider/connect' || url === '/api/mcp/oauth/verify') && req.method === 'POST') {
         try {
           const body = await parseJsonBody(req);
           const { serverId, authData } = body;
@@ -3063,70 +3403,40 @@ export function ergoFileSystemPlugin(): Plugin {
             return sendJson(res, 400, { error: 'serverId is required' });
           }
 
-          let accountInfo: { username: string; name?: string; avatarUrl?: string; email?: string } = {
-            username: authData?.username || 'Connected User',
-            name: authData?.name,
-            avatarUrl: authData?.avatarUrl,
-            email: authData?.email
-          };
-
-          // Verification for Slack if a bot/user token was provided
-          if (serverId === 'mcp-slack' && authData?.token) {
-            const cleanToken = authData.token.trim();
-            try {
-              const slackRes = await fetch('https://slack.com/api/auth.test', {
-                headers: { 'Authorization': `Bearer ${cleanToken}` },
-                signal: AbortSignal.timeout(8_000)
-              });
-              const slackData: any = await slackRes.json();
-              if (slackData.ok) {
-                accountInfo.username = `${slackData.user || 'bot'} (${slackData.team || 'Slack'})`;
-                accountInfo.name = slackData.team;
-              }
-            } catch { }
+          const cleanToken = typeof authData?.token === 'string' ? authData.token.trim() : '';
+          if (!cleanToken) {
+            return sendJson(res, 400, { error: 'A valid API or OAuth token is required (use PKCE OAuth or paste a verified token).' });
           }
 
-          // Verification for Notion if an integration token was provided
-          if (serverId === 'mcp-notion' && authData?.token) {
-            const cleanToken = authData.token.trim();
-            try {
-              const notionRes = await fetch('https://api.notion.com/v1/users/me', {
-                headers: {
-                  'Authorization': `Bearer ${cleanToken}`,
-                  'Notion-Version': '2022-06-28'
-                },
-                signal: AbortSignal.timeout(8_000)
-              });
-              const notionData: any = await notionRes.json();
-              if (notionData.id) {
-                accountInfo.username = notionData.name || 'Notion Workspace';
-                if (notionData.avatar_url) accountInfo.avatarUrl = notionData.avatar_url;
-              }
-            } catch { }
-          }
-
-          // Save to secrets.json
-          const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-          let currentSecrets: any = { version: 1, updatedAt: new Date().toISOString(), userApiKeys: [], mcpSecrets: {} };
+          let accountInfo: { username: string; name?: string; avatarUrl?: string; email?: string };
           try {
-            const raw = await fs.readFile(secretsPath, 'utf-8');
-            currentSecrets = JSON.parse(raw);
-          } catch { }
+            accountInfo = await verifyExternalProviderToken(serverId, cleanToken, {
+              email: authData?.email,
+              endpoint: authData?.endpoint,
+            });
+          } catch (verifyErr: any) {
+            return sendJson(res, 401, { error: verifyErr?.message || `Verification failed for ${serverId}` });
+          }
 
-          if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
-          currentSecrets.mcpSecrets[serverId] = {
-            token: authData?.token || 'oauth_connected',
-            username: accountInfo.username,
-            name: accountInfo.name,
-            avatarUrl: accountInfo.avatarUrl,
-            email: accountInfo.email,
-            endpoint: authData?.endpoint,
-            authType: authData?.authType || 'oauth_direct',
-            connectedAt: new Date().toISOString()
-          };
-          currentSecrets.updatedAt = new Date().toISOString();
+          if (url === '/api/mcp/oauth/verify') {
+            return sendJson(res, 200, { success: true, serverId, user: accountInfo });
+          }
 
-          await fs.writeFile(secretsPath, JSON.stringify(currentSecrets, null, 2), 'utf-8');
+          // Save to encrypted secrets vault
+          await updateSecretsVault(storageDir, (currentSecrets) => {
+            if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
+            currentSecrets.mcpSecrets[serverId] = {
+              token: cleanToken,
+              username: accountInfo.username,
+              name: accountInfo.name,
+              avatarUrl: accountInfo.avatarUrl,
+              email: authData?.email || accountInfo.email,
+              endpoint: authData?.endpoint,
+              authType: authData?.authType || 'verified_token',
+              connectedAt: new Date().toISOString()
+            };
+            return currentSecrets;
+          });
 
           return sendJson(res, 200, {
             success: true,
@@ -3147,16 +3457,12 @@ export function ergoFileSystemPlugin(): Plugin {
             return sendJson(res, 400, { error: 'serverId is required' });
           }
 
-          const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-          try {
-            const raw = await fs.readFile(secretsPath, 'utf-8');
-            const secrets = JSON.parse(raw);
+          await updateSecretsVault(storageDir, (secrets) => {
             if (secrets.mcpSecrets?.[serverId]) {
               delete secrets.mcpSecrets[serverId];
-              secrets.updatedAt = new Date().toISOString();
-              await fs.writeFile(secretsPath, JSON.stringify(secrets, null, 2), 'utf-8');
             }
-          } catch { }
+            return secrets;
+          }).catch(() => {});
 
           if (serverId === 'mcp-github') {
             githubMcpClient.kill();
@@ -3274,10 +3580,8 @@ export function ergoFileSystemPlugin(): Plugin {
             if (token.startsWith('token ')) token = token.slice(6).trim();
             if (!token) {
               try {
-                const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-                const rawSecrets = await fs.readFile(secretsPath, 'utf-8');
-                const parsed = JSON.parse(rawSecrets);
-                token = parsed.mcpSecrets?.['mcp-github']?.token || '';
+                const { payload } = await readSecretsVault(storageDir);
+                token = payload.mcpSecrets?.['mcp-github']?.token || '';
               } catch { }
             }
             if (!token) {
@@ -3314,9 +3618,16 @@ export function ergoFileSystemPlugin(): Plugin {
               { id: 'fs_code_search', name: 'code_search', description: 'Semantic + keyword search over the indexed project code (use first to locate code)', autoApprove: true, serverId: 'mcp-filesystem' },
               { id: 'fs_search_files', name: 'search_files', description: 'Search files by filename substring and/or grep file contents with a regex (contentPattern)', autoApprove: true, serverId: 'mcp-filesystem' },
               { id: 'fs_get_file_info', name: 'get_file_info', description: 'Retrieve file metadata (size, modified date, permissions)', autoApprove: true, serverId: 'mcp-filesystem' },
+              { id: 'fs_read_document', name: 'read_document', description: 'Extract text from .pdf, .docx, .xlsx, .csv documents inside allowed roots', autoApprove: true, serverId: 'mcp-filesystem' },
+              { id: 'fs_read_spreadsheet', name: 'read_spreadsheet', description: 'Read structured rows and headers from .xlsx, .xls, .csv, .tsv spreadsheets', autoApprove: true, serverId: 'mcp-filesystem' },
               { id: 'fs_run_command', name: 'run_command', description: 'Run a shell command (tests, lint, build, scripts) inside an allowed folder; returns exit code, stdout and stderr', autoApprove: false, serverId: 'mcp-filesystem' }
             ];
             return sendJson(res, 200, { success: true, serverId: 'mcp-filesystem', tools });
+          }
+
+          const builtinExtTools = getBuiltinExternalTools(serverId);
+          if (builtinExtTools) {
+            return sendJson(res, 200, { success: true, serverId, tools: builtinExtTools });
           }
 
           if (serverId === 'mcp-fetch') {
@@ -3411,12 +3722,11 @@ export function ergoFileSystemPlugin(): Plugin {
             servers.map(async (server) => {
               try {
                 if (server.id === 'mcp-github') {
-                  const secretsPath = path.join(storageDir, 'config', 'secrets.json');
                   let token = (server.authHeader || '').trim();
                   if (!token) {
                     try {
-                      const raw = await fs.readFile(secretsPath, 'utf-8');
-                      token = JSON.parse(raw).mcpSecrets?.['mcp-github']?.token || '';
+                      const { payload } = await readSecretsVault(storageDir);
+                      token = payload.mcpSecrets?.['mcp-github']?.token || '';
                     } catch { }
                   }
                   if (!token) token = process.env.GITHUB_PERSONAL_ACCESS_TOKEN || process.env.GITHUB_TOKEN || '';
@@ -3530,22 +3840,18 @@ export function ergoFileSystemPlugin(): Plugin {
               inputSchema: t.inputSchema
             }));
 
-            // Persist to secrets
-            const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-            let currentSecrets: any = { version: 1, updatedAt: new Date().toISOString(), userApiKeys: [], mcpSecrets: {} };
-            try {
-              currentSecrets = JSON.parse(await fs.readFile(secretsPath, 'utf-8'));
-            } catch { }
-            if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
-            currentSecrets.mcpSecrets['mcp-github'] = {
-              token: cleanToken,
-              username: user.login,
-              name: user.name,
-              avatarUrl: user.avatar_url,
-              connectedAt: new Date().toISOString()
-            };
-            currentSecrets.updatedAt = new Date().toISOString();
-            await fs.writeFile(secretsPath, JSON.stringify(currentSecrets, null, 2), 'utf-8');
+            // Persist to encrypted secrets vault
+            await updateSecretsVault(storageDir, (currentSecrets) => {
+              if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
+              currentSecrets.mcpSecrets['mcp-github'] = {
+                token: cleanToken,
+                username: user.login,
+                name: user.name,
+                avatarUrl: user.avatar_url,
+                connectedAt: new Date().toISOString()
+              };
+              return currentSecrets;
+            });
 
             return sendJson(res, 200, { success: true, serverId: 'mcp-github', tools, user });
           }
@@ -3592,23 +3898,19 @@ export function ergoFileSystemPlugin(): Plugin {
               inputSchema: t.inputSchema || t.schema || undefined
             }));
 
-            // Persist authHeader to secrets if provided
+            // Persist authHeader to encrypted secrets vault if provided
             if (authHeader) {
               try {
-                const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-                let currentSecrets: any = { version: 1, updatedAt: new Date().toISOString(), userApiKeys: [], mcpSecrets: {} };
-                try {
-                  currentSecrets = JSON.parse(await fs.readFile(secretsPath, 'utf-8'));
-                } catch { }
-                if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
-                currentSecrets.mcpSecrets[serverId] = {
-                  token: authHeader.trim(),
-                  endpoint: normalized,
-                  serverName: serverName || serverId,
-                  connectedAt: new Date().toISOString()
-                };
-                currentSecrets.updatedAt = new Date().toISOString();
-                await fs.writeFile(secretsPath, JSON.stringify(currentSecrets, null, 2), 'utf-8');
+                await updateSecretsVault(storageDir, (currentSecrets) => {
+                  if (!currentSecrets.mcpSecrets) currentSecrets.mcpSecrets = {};
+                  currentSecrets.mcpSecrets[serverId] = {
+                    token: authHeader.trim(),
+                    endpoint: normalized,
+                    serverName: serverName || serverId,
+                    connectedAt: new Date().toISOString()
+                  };
+                  return currentSecrets;
+                });
               } catch { }
             }
 
@@ -3638,7 +3940,19 @@ export function ergoFileSystemPlugin(): Plugin {
           }
 
           // 1. Filesystem + Shell MCP Harness (root-sandboxed)
-          const FS_TOOLS = new Set(['code_search', 'read_file', 'write_file', 'edit_file', 'list_directory', 'create_directory', 'search_files', 'get_file_info', 'run_command']);
+          const FS_TOOLS = new Set([
+            'code_search',
+            'read_file',
+            'write_file',
+            'edit_file',
+            'list_directory',
+            'create_directory',
+            'search_files',
+            'get_file_info',
+            'read_document',
+            'read_spreadsheet',
+            'run_command',
+          ]);
           if (serverId === 'mcp-filesystem' || FS_TOOLS.has(toolName)) {
             if (toolName === 'code_search') {
               const query = typeof args?.query === 'string' ? args.query.trim().slice(0, 2_000) : '';
@@ -3662,10 +3976,10 @@ export function ergoFileSystemPlugin(): Plugin {
                 return sendJson(res, 404, { error: `cwd "${args.cwd}" does not exist.` });
               }
               const requested = typeof args.timeoutMs === 'number' && args.timeoutMs > 0 ? args.timeoutMs : 60_000;
-              const timeoutMs = Math.min(requested, 300_000);
+              const timeoutMs = Math.min(requested, 600_000);
               const result = await runShellCommand(command, cwdCheck.fullPath, timeoutMs);
-              const out = capText(result.stdout, 20_000);
-              const errOut = capText(result.stderr, 20_000);
+              const out = capText(redactSecrets(result.stdout), 20_000);
+              const errOut = capText(redactSecrets(result.stderr), 20_000);
               return sendJson(res, 200, {
                 success: true,
                 data: {
@@ -3686,6 +4000,30 @@ export function ergoFileSystemPlugin(): Plugin {
             if ('error' in check) return sendJson(res, 403, { error: check.error });
             const fullPath = check.fullPath;
 
+            if ((toolName === 'read_file' || toolName === 'write_file' || toolName === 'edit_file' || toolName === 'get_file_info' || toolName === 'read_document' || toolName === 'read_spreadsheet') && (isBlockedSecretPath(targetPath) || isBlockedSecretPath(fullPath))) {
+              return sendJson(res, 403, { error: `Access denied: "${targetPath}" is a protected credential/secret file.` });
+            }
+
+            if (toolName === 'read_document' || toolName === 'read_spreadsheet') {
+              try {
+                const parsed = await parseDocumentFile(fullPath, {
+                  maxRows: typeof args.maxRows === 'number' ? args.maxRows : undefined,
+                  maxChars: typeof args.maxChars === 'number' ? args.maxChars : undefined,
+                  sheetName: typeof args.sheetName === 'string' ? args.sheetName : undefined,
+                });
+                return sendJson(res, 200, {
+                  success: true,
+                  data: {
+                    path: targetPath,
+                    ...parsed,
+                    text: redactSecrets(parsed.text),
+                  },
+                });
+              } catch (err: any) {
+                return sendJson(res, 400, { error: err?.message || `Could not parse ${targetPath}` });
+              }
+            }
+
             if (toolName === 'read_file') {
               let stat;
               try {
@@ -3703,7 +4041,7 @@ export function ergoFileSystemPlugin(): Plugin {
               const limit = typeof args.limit === 'number' && args.limit > 0 ? Math.floor(args.limit) : totalLines;
               const startLine = Math.min(offset, Math.max(totalLines, 1));
               const endLine = Math.min(startLine + limit - 1, totalLines);
-              let content = allLines.slice(startLine - 1, endLine).join('\n');
+              let content = redactSecrets(allLines.slice(startLine - 1, endLine).join('\n'));
               let truncated = endLine < totalLines || startLine > 1;
               const MAX_CHARS = 60_000;
               if (content.length > MAX_CHARS) {
@@ -3829,6 +4167,7 @@ export function ergoFileSystemPlugin(): Plugin {
                     continue;
                   }
                   if (!file.isFile()) continue;
+                  if (isBlockedSecretPath(rel) || isBlockedSecretPath(resolved)) continue;
                   if (query && file.name.toLowerCase().includes(query)) {
                     matched.push(rel);
                     if (matched.length >= maxResults) truncated = true;
@@ -3842,7 +4181,7 @@ export function ergoFileSystemPlugin(): Plugin {
                       const lines = buf.toString('utf-8').split('\n');
                       for (let i = 0; i < lines.length; i++) {
                         if (contentRegex.test(lines[i])) {
-                          contentMatches.push({ path: rel, line: i + 1, text: lines[i].trim().slice(0, 200) });
+                          contentMatches.push({ path: rel, line: i + 1, text: redactSecrets(lines[i].trim()).slice(0, 200) });
                           if (contentMatches.length >= maxResults) { truncated = true; break; }
                         }
                       }
@@ -3942,6 +4281,21 @@ export function ergoFileSystemPlugin(): Plugin {
             });
           }
 
+          // 3b. Built-in External SaaS MCP Dispatchers (Linear, Jira, Figma, Google Sheets)
+          if (serverId === 'mcp-linear' || serverId === 'mcp-jira' || serverId === 'mcp-figma' || serverId === 'mcp-gsheets') {
+            try {
+              const { payload } = await readSecretsVault(storageDir);
+              const cred = payload.mcpSecrets?.[serverId] || (authHeader ? { token: authHeader } : null);
+              if (!cred || !cred.token) {
+                return sendJson(res, 401, { error: `${serverId} is not authenticated. Connect it in Settings › Integrations first.` });
+              }
+              const data = await executeBuiltinExternalTool(serverId, toolName, args || {}, cred);
+              return sendJson(res, 200, { success: true, data });
+            } catch (err: any) {
+              return sendJson(res, 502, { error: err?.message || `${serverId} tool "${toolName}" failed.` });
+            }
+          }
+
           // 4. GitHub MCP Stdio Runner
           const GITHUB_TOOLS = new Set([
             'create_or_update_file', 'search_repositories', 'create_repository', 'get_file_contents',
@@ -3960,10 +4314,8 @@ export function ergoFileSystemPlugin(): Plugin {
 
             if (!token) {
               try {
-                const secretsPath = path.join(storageDir, 'config', 'secrets.json');
-                const rawSecrets = await fs.readFile(secretsPath, 'utf-8');
-                const parsed = JSON.parse(rawSecrets);
-                token = parsed.mcpSecrets?.['mcp-github']?.token || '';
+                const { payload } = await readSecretsVault(storageDir);
+                token = payload.mcpSecrets?.['mcp-github']?.token || '';
               } catch { }
             }
             if (!token) {
@@ -7693,16 +8045,36 @@ function getCodeIndexManager(): CodeIndexManager {
 async function syncCodeIndexRoots(): Promise<void> {
   try {
     const storage = path.resolve(getActiveStorageDir());
-    const all = await loadAllowedRoots(storage);
-    // Projects' own folders are indexed too.
+    const configs = new Map<string, CodeIndexRootConfig>();
+    const addCfg = (rawPath: string, entry?: { indexPresets?: unknown; customExtensions?: unknown; excludePatterns?: unknown }) => {
+      const resolved = resolveRootPath(rawPath);
+      if (resolved === storage || resolved === os.homedir() || resolved === path.parse(resolved).root) return;
+      const cfg: CodeIndexRootConfig = {
+        path: resolved,
+        ...(Array.isArray(entry?.indexPresets) ? { indexPresets: entry.indexPresets as CodeIndexRootConfig['indexPresets'] } : {}),
+        ...(Array.isArray(entry?.customExtensions) ? { customExtensions: entry.customExtensions.map(String) } : {}),
+        ...(Array.isArray(entry?.excludePatterns) ? { excludePatterns: entry.excludePatterns.map(String) } : {}),
+      };
+      configs.set(resolved, cfg);
+    };
+
+    try {
+      const rootsRaw = await fs.readFile(path.join(storage, 'config', 'roots.json'), 'utf-8');
+      const parsedRoots = JSON.parse(rootsRaw);
+      if (Array.isArray(parsedRoots)) {
+        for (const r of parsedRoots) {
+          if (typeof r?.path === 'string' && r.path.trim()) addCfg(r.path, r);
+        }
+      }
+    } catch { }
+
+    // Projects' own folders are indexed too (overriding global config if the same path is configured).
     for (const project of await fs.readdir(path.join(storage, 'projects')).catch(() => [] as string[])) {
       for (const f of await loadProjectFolders(storage, project)) {
-        const resolved = resolveRootPath(f.path);
-        if (!all.includes(resolved)) all.push(resolved);
+        addCfg(f.path, f);
       }
     }
-    const roots = all.filter((r) => r !== storage && r !== os.homedir() && r !== path.parse(r).root);
-    getCodeIndexManager().sync(roots);
+    getCodeIndexManager().sync([...configs.values()]);
   } catch (err) {
     console.warn('[Ergo Code Index] Could not sync the indexed folders:', err);
   }
@@ -8332,7 +8704,7 @@ const WORKSPACE_MCP_TOOL_DEFS = WORKSPACE_MCP_TOOLS.map((t) => ({
   description: `[Ergo workspace] ${t.description}`,
   inputSchema: t.inputSchema || { type: 'object', properties: {} },
   annotations: {
-    readOnlyHint: t.name.startsWith('workspace_list') || t.name.startsWith('workspace_read'),
+    readOnlyHint: isReadOnlyWorkspaceToolName(t.name),
     destructiveHint: t.name.includes('delete'),
     openWorldHint: false,
   },
@@ -9631,6 +10003,21 @@ export function ergoLocalModelPlugin(): Plugin {
 
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = req.url?.split('?')[0];
+        if (url === '/api/ollama/tags') {
+          if (!guardBridgeRequest(req, res)) return;
+          if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
+            return sendJson(res, 405, { available: false, models: [], error: 'Use GET.' });
+          }
+          try {
+            const ollamaRes = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(3_000) });
+            if (!ollamaRes.ok) return sendJson(res, 200, { available: false, models: [] });
+            const raw = await ollamaRes.json().catch(() => null);
+            return sendJson(res, 200, { available: true, models: parseOllamaTagsResponse(raw) });
+          } catch {
+            return sendJson(res, 200, { available: false, models: [] });
+          }
+        }
         if (!url?.startsWith('/api/local-model/')) return next();
         if (!guardBridgeRequest(req, res)) return;
         const route = url.slice('/api/local-model/'.length);

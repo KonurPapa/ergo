@@ -10,11 +10,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { askConfirm } from './ui/askDialogs';
 import {
+  fetchOllamaModels,
   getLocalModelStatus,
   installLocalModel,
   cancelLocalModelInstall,
   uninstallLocalModel
 } from '../lib/localModel/client';
+import type { OllamaModelRecommendation } from '../lib/airGap';
 import {
   AlertCircle,
   CheckCircle2,
@@ -28,7 +30,7 @@ import {
   Trash2,
   X
 } from 'lucide-react';
-import { Banner, Button, SettingsGroup, SettingsRow } from './ui';
+import { Badge, Banner, Button, SettingsGroup, SettingsRow } from './ui';
 
 export type LocalModelMode = 'local' | 'cloud' | 'unset';
 export type LocalModelState = 'not_installed' | 'installing' | 'installed' | 'starting' | 'ready' | 'error';
@@ -557,16 +559,16 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
           <Cpu size={18} />
         </div>
         <div>
-          <h3 className="lm-step-title">Local AI model</h3>
-          <p className="lm-step-subtitle">Optional. A small AI model that runs on this computer.</p>
+          <h3 className="lm-step-title">Local Fast Helper (Qwen 2.5 Coder 0.5B)</h3>
+          <p className="lm-step-subtitle">Optional. Runs locally for autocomplete and task-shape triage (not full task coding).</p>
         </div>
       </div>
 
       <div className="lm-card">
         <p className="lm-lead">
-          Ergo can run <strong>Qwen 2.5 Coder 0.5B</strong>, a small open model, on this computer. It makes quick
-          background decisions, such as whether a task needs a separate verifier check, and suggests autocomplete text as
-          you type. It runs privately: what it reads stays on your computer.
+          Ergo can run <strong>Qwen 2.5 Coder 0.5B</strong> privately on this computer for inline autocomplete and
+          quick task-shape triage. For full offline task execution without a cloud key, connect a{' '}
+          <strong>7B+ Ollama</strong> model (7B for Solo mode, 14B+ for Multi-Agent mode).
         </p>
 
         <ul className="lm-facts">
@@ -651,6 +653,21 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
   const badge = settingsBadge(controller);
   // "unset" behaves like cloud (nothing local is used), so show it that way.
   const effectiveMode: 'local' | 'cloud' = mode === 'local' ? 'local' : 'cloud';
+  const [ollamaInfo, setOllamaInfo] = useState<{ checked: boolean; available: boolean; models: OllamaModelRecommendation[] }>({
+    checked: false,
+    available: false,
+    models: [],
+  });
+
+  useEffect(() => {
+    let alive = true;
+    void fetchOllamaModels().then((res) => {
+      if (alive) setOllamaInfo({ checked: true, available: res.available, models: res.models });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const handleUninstall = async () => {
     const ok = await askConfirm({
@@ -855,11 +872,11 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
           return (
             <div className="eg-srow eg-settings-top">
               <div className="eg-srow-text">
-                <div className="eg-srow-title">Qwen 2.5 Coder 0.5B</div>
+                <div className="eg-srow-title">Local Fast Helper · Qwen 2.5 Coder 0.5B</div>
                 {help && <div className="eg-srow-help">{help}</div>}
                 {mode === 'local' && status?.platformSupported && (status.state === 'not_installed' || status.state === 'installing') && (
                   <div className="eg-srow-help">
-                    Set to the local model, but it isn't installed{status?.state === 'installing' ? ' yet' : ''}. Ergo uses {cloudLabel} until it is.
+                    Set to the local helper, but it isn't installed{status?.state === 'installing' ? ' yet' : ''}. Ergo uses {cloudLabel} until it is.
                   </div>
                 )}
                 {below && <div className="eg-settings-sub">{below}</div>}
@@ -870,6 +887,34 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
             </div>
           );
         })()}
+        <SettingsRow
+          title="Local Execution Models (Ollama)"
+          help={
+            !ollamaInfo.checked
+              ? 'Checking localhost:11434…'
+              : ollamaInfo.available
+                ? ollamaInfo.models.length > 0
+                  ? `${ollamaInfo.models.length} local model${ollamaInfo.models.length === 1 ? '' : 's'} detected. Recommended: 7B+ for Solo mode, 14B+ for Multi-Agent mode.`
+                  : 'Ollama is running with no models pulled yet. Run "ollama pull qwen2.5-coder:7b" (Solo) or "14b" (Full).'
+                : 'Ollama not detected on localhost:11434. Install Ollama and pull qwen2.5-coder:7b or 14b for full offline task execution.'
+          }
+        >
+          <div className="eg-hstack" style={{ flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>
+            {ollamaInfo.models.slice(0, 4).map((m) => (
+              <Badge key={m.name} tone={m.tierLabel.startsWith('Full') ? 'success' : m.tierLabel.startsWith('Solo') ? 'accent' : 'neutral'}>
+                {m.name} ({m.tierLabel})
+              </Badge>
+            ))}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={RefreshCw}
+              onClick={() => void fetchOllamaModels().then((res) => setOllamaInfo({ checked: true, available: res.available, models: res.models }))}
+            >
+              Scan
+            </Button>
+          </div>
+        </SettingsRow>
       </SettingsGroup>
     );
   }

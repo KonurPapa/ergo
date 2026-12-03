@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { askConfirm } from './ui/askDialogs';
 import {
+  type IndexPreset,
   type MCPServer,
   type McpRootBoundary,
   type WorkspaceSkill
@@ -10,6 +11,7 @@ import {
   getGlobalAllowedRoots,
   getProjectFolders,
   saveProjectFolders,
+  saveAllowedRoots,
   getCodeIndexStatus,
   type CodeIndexStatus,
   addAllowedRoot,
@@ -33,7 +35,7 @@ import {
   toggleSkill,
   subscribeWorkspaceSkills
 } from '../lib/skillsManager';
-import { Banner, Button, EmptyState, Field, IconButton, Input, SegmentedControl, SettingsGroup, StatusDot, Switch } from './ui';
+import { Badge, Banner, Button, EmptyState, Field, IconButton, Input, SegmentedControl, SettingsGroup, StatusDot, Switch } from './ui';
 import {
   Unplug,
   Cpu,
@@ -325,7 +327,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
   const [skills, setSkills] = useState<WorkspaceSkill[]>(() => getWorkspaceSkills());
   const [skillsSubView, setSkillsSubView] = useState<'tools' | 'skills'>('tools');
   const [toolsSearchQuery, setToolsSearchQuery] = useState('');
-  const [selectedToolsCategory, setSelectedToolsCategory] = useState<'all' | 'tasks' | 'lanes' | 'execution' | 'mcp'>('all');
+  const [selectedToolsCategory, setSelectedToolsCategory] = useState<'all' | 'tasks' | 'lanes' | 'execution' | 'skills' | 'mcp'>('all');
   const [expandedToolIds, setExpandedToolIds] = useState<Record<string, boolean>>({});
   const [expandedSkillIds, setExpandedSkillIds] = useState<Record<string, boolean>>({});
   const [isSkillModalOpen, setIsSkillModalOpen] = useState(false);
@@ -434,6 +436,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
   // The open project's own folders, and whether a new folder is added for it alone or for every project.
   const [projectFolders, setProjectFolders] = useState<McpRootBoundary[]>([]);
   const [addScope, setAddScope] = useState<'global' | 'project'>('global');
+  const [expandedRootId, setExpandedRootId] = useState<string | null>(null);
 
   // GitHub connection modal state
   const [isGhAuthModalOpen, setIsGhAuthModalOpen] = useState(false);
@@ -579,6 +582,31 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
     if (!saved) return;
     setProjectFolders(saved);
     onProjectFoldersChange?.(saved);
+  };
+
+  const INDEX_PRESET_META: Array<{ id: IndexPreset; label: string; help: string }> = [
+    { id: 'code', label: 'Code', help: 'TS, JS, Python, Go, Rust, C/C++, Java, C#, SQL, shaders' },
+    { id: 'configs', label: 'Configs', help: 'JSON, YAML, TOML, XML, INI, Dockerfile, Makefile' },
+    { id: 'docs', label: 'Docs', help: 'Markdown, MDX, TXT, RST, AsciiDoc' },
+    { id: 'gamedev', label: 'Game Dev', help: 'Godot (.gd, .tscn, .tres), shaders, Unity assets' },
+    { id: 'notebooks', label: 'Notebooks', help: 'Jupyter notebooks (.ipynb, cells only)' },
+    { id: 'research', label: 'Research', help: 'LaTeX, BibTeX, Quarto, RMarkdown, CSV' },
+  ];
+
+  const updateRootIndexConfig = async (
+    folder: McpRootBoundary,
+    isProject: boolean,
+    patch: Pick<McpRootBoundary, 'indexPresets' | 'customExtensions' | 'excludePatterns'>
+  ) => {
+    const mergeRoot = (item: McpRootBoundary): McpRootBoundary =>
+      item.id === folder.id ? { ...item, ...patch } : item;
+    if (isProject) {
+      await updateProjectFolders(projectFolders.map(mergeRoot));
+    } else {
+      const next = roots.map(mergeRoot);
+      const ok = await saveAllowedRoots(next);
+      if (ok) setRoots(next);
+    }
   };
 
   const handleDiscoverEndpoint = async (url: string, auth?: string) => {
@@ -871,31 +899,111 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
   };
 
   function renderEmbeddedRoots() {
-    const folderRow = (folder: McpRootBoundary, opts: { working?: boolean; project?: boolean; index?: number }) => (
-      <div key={folder.id} className="eg-srow eg-settings-top">
-        <div className="eg-srow-text">
-          <div className="eg-srow-title">
-            {folder.name}
-            {opts.working && <span className="eg-settings-note"> · Working folder</span>}
-            {folder.isDefault && <span className="eg-settings-note"> · Ergo storage</span>}
+    const folderRow = (folder: McpRootBoundary, opts: { working?: boolean; project?: boolean; index?: number }) => {
+      const expanded = expandedRootId === folder.id;
+      const activePresets: IndexPreset[] = folder.indexPresets?.length ? folder.indexPresets : ['code', 'configs', 'docs'];
+      const togglePreset = (preset: IndexPreset, enabled: boolean) => {
+        const next = enabled
+          ? Array.from(new Set([...activePresets, preset]))
+          : activePresets.filter((p) => p !== preset);
+        void updateRootIndexConfig(folder, Boolean(opts.project), {
+          indexPresets: next,
+          customExtensions: folder.customExtensions,
+          excludePatterns: folder.excludePatterns,
+        });
+      };
+
+      return (
+        <div key={folder.id} className="eg-srow eg-settings-top" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div className="eg-srow-text">
+              <div className="eg-srow-title" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {folder.name}
+                {opts.working && <Badge>Working folder</Badge>}
+                {folder.isDefault && <Badge>Ergo storage</Badge>}
+              </div>
+              <div className="eg-srow-help eg-settings-mono">{folder.path}</div>
+              {!folder.isDefault && <CodeIndexLine status={codeIndex.find((c) => samePath(c.root, folder.path))} />}
+            </div>
+            <div className="eg-settings-actions">
+              {!folder.isDefault && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={expanded ? ChevronDown : ChevronRight}
+                  onClick={() => setExpandedRootId(expanded ? null : folder.id)}
+                >
+                  Index rules
+                </Button>
+              )}
+              {opts.project && !opts.working && (
+                <Button size="sm" variant="ghost" onClick={() => updateProjectFolders([folder, ...projectFolders.filter((f) => f.id !== folder.id)])}>
+                  Make working folder
+                </Button>
+              )}
+              {opts.project ? (
+                <IconButton icon={Trash2} label="Remove from this project" size="sm" onClick={() => updateProjectFolders(projectFolders.filter((f) => f.id !== folder.id))} />
+              ) : (
+                !folder.isDefault && <IconButton icon={Trash2} label="Remove folder" size="sm" onClick={() => handleRemoveRoot(folder.id)} />
+              )}
+            </div>
           </div>
-          <div className="eg-srow-help eg-settings-mono">{folder.path}</div>
-          {!folder.isDefault && <CodeIndexLine status={codeIndex.find((c) => samePath(c.root, folder.path))} />}
-        </div>
-        <div className="eg-settings-actions">
-          {opts.project && !opts.working && (
-            <Button size="sm" variant="ghost" onClick={() => updateProjectFolders([folder, ...projectFolders.filter((f) => f.id !== folder.id)])}>
-              Make working folder
-            </Button>
+
+          {expanded && !folder.isDefault && (
+            <div style={{ paddingTop: 8, borderTop: '1px solid var(--eg-border-subtle)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
+                {INDEX_PRESET_META.map((preset) => (
+                  <div key={preset.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 8px', borderRadius: 6, background: 'var(--eg-bg-subtle)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="eg-srow-title" style={{ fontSize: 12 }}>{preset.label}</div>
+                      <div className="eg-srow-help" style={{ fontSize: 11 }}>{preset.help}</div>
+                    </div>
+                    <Switch
+                      checked={activePresets.includes(preset.id)}
+                      onChange={(e) => togglePreset(preset.id, e.target.checked)}
+                      aria-label={`Index ${preset.label} files`}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <Field label="Custom extensions" help="Comma-separated (e.g. .glsl, .nix, .shader). Secrets (.env, .pem) stay blocked.">
+                  <Input
+                    mono
+                    defaultValue={(folder.customExtensions || []).join(', ')}
+                    placeholder=".glsl, .nix, .wgsl"
+                    onBlur={(e) => {
+                      const exts = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
+                      void updateRootIndexConfig(folder, Boolean(opts.project), {
+                        indexPresets: activePresets,
+                        customExtensions: exts,
+                        excludePatterns: folder.excludePatterns,
+                      });
+                    }}
+                  />
+                </Field>
+                <Field label="Exclude patterns (.ergoignore)" help="Comma-separated globs in addition to .ergoignore in this folder.">
+                  <Input
+                    mono
+                    defaultValue={(folder.excludePatterns || []).join(', ')}
+                    placeholder="assets/raw/**, *.generated.ts"
+                    onBlur={(e) => {
+                      const excl = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
+                      void updateRootIndexConfig(folder, Boolean(opts.project), {
+                        indexPresets: activePresets,
+                        customExtensions: folder.customExtensions,
+                        excludePatterns: excl,
+                      });
+                    }}
+                  />
+                </Field>
+              </div>
+            </div>
           )}
-          {opts.project ? (
-            <IconButton icon={Trash2} label="Remove from this project" size="sm" onClick={() => updateProjectFolders(projectFolders.filter((f) => f.id !== folder.id))} />
-          ) : (
-            !folder.isDefault && <IconButton icon={Trash2} label="Remove folder" size="sm" onClick={() => handleRemoveRoot(folder.id)} />
-          )}
         </div>
-      </div>
-    );
+      );
+    };
 
     return (
       <>
@@ -2349,18 +2457,40 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
 
           {/* TAB: TOOLS & SKILLS */}
           {activeTab === 'tools-skills' && (() => {
-            const getToolCategory = (name: string): 'tasks' | 'lanes' | 'execution' | 'mcp' => {
-              if (name.includes('task') && !name.includes('execute') && !name.includes('run') && !name.includes('schedule') && !name.includes('cancel') && !name.includes('move')) {
-                return 'tasks';
+            const getToolCategory = (name: string): 'tasks' | 'lanes' | 'execution' | 'skills' | 'mcp' => {
+              if (name.includes('skill') || name.includes('rules')) {
+                return 'skills';
               }
               if (name.includes('swim_lane') || name.includes('move_task_lane')) {
                 return 'lanes';
               }
-              if (name.includes('execute') || name.includes('run_') || name.includes('schedule') || name.includes('cancel') || name.includes('brief')) {
+              if (
+                name.includes('execute') ||
+                name.includes('stop_ai') ||
+                name.includes('run_') ||
+                name.includes('schedule') ||
+                name.includes('cancel') ||
+                name.includes('brief')
+              ) {
                 return 'execution';
+              }
+              if (name.includes('mcp_')) {
+                return 'mcp';
+              }
+              if (name.includes('task') || name.includes('subtask')) {
+                return 'tasks';
               }
               return 'mcp';
             };
+
+            const categoryCounts = WORKSPACE_MCP_TOOLS.reduce(
+              (acc, t) => {
+                const c = getToolCategory(t.name);
+                acc[c] = (acc[c] || 0) + 1;
+                return acc;
+              },
+              { tasks: 0, lanes: 0, execution: 0, skills: 0, mcp: 0 } as Record<'tasks' | 'lanes' | 'execution' | 'skills' | 'mcp', number>
+            );
 
             const filteredWorkspaceTools = WORKSPACE_MCP_TOOLS.filter((t) => {
               const cat = getToolCategory(t.name);
@@ -2482,10 +2612,11 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                         {[
                           { id: 'all', label: `All Actions (${WORKSPACE_MCP_TOOLS.length})` },
-                          { id: 'tasks', label: 'Tasks & Subtasks (6)' },
-                          { id: 'lanes', label: 'Swim Lanes & Routing (5)' },
-                          { id: 'execution', label: 'Executions & Scheduler (7)' },
-                          { id: 'mcp', label: 'External MCP Inspector (3)' }
+                          { id: 'tasks', label: `Tasks & Subtasks (${categoryCounts.tasks})` },
+                          { id: 'lanes', label: `Swim Lanes & Routing (${categoryCounts.lanes})` },
+                          { id: 'execution', label: `Executions & Scheduler (${categoryCounts.execution})` },
+                          { id: 'skills', label: `Skills & Rules (${categoryCounts.skills})` },
+                          { id: 'mcp', label: `Project, Memory & MCP (${categoryCounts.mcp})` }
                         ].map((cat) => (
                           <button
                             key={cat.id}

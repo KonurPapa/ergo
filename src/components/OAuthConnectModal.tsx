@@ -11,8 +11,27 @@ import {
   Shield,
   Lock,
   ArrowRight,
-  Sparkles
+  Sparkles,
+  Package,
+  GitPullRequest,
+  User,
+  Calendar,
+  Clock,
+  Mail,
+  MessageSquare,
+  Megaphone,
+  FileEdit,
+  FileText,
+  Database,
+  Building2,
+  Briefcase,
+  Zap,
+  Kanban,
+  Layers,
+  Table2,
+  type LucideIcon,
 } from 'lucide-react';
+import { Icon } from './ui';
 import {
   type MCPServer
 } from '../types';
@@ -21,6 +40,8 @@ import {
   pollGithubDeviceOAuth,
   connectGithubMcp,
   connectProviderOAuth,
+  startPkceOAuth,
+  pollPkceOAuth,
   type DeviceFlowStartResult
 } from '../lib/mcpClient';
 import { GITHUB_MCP_TOOLS } from '../lib/githubMcpTools';
@@ -35,12 +56,15 @@ export interface OAuthConnectModalProps {
 interface ProviderMeta {
   title: string;
   subtitle: string;
-  scopes: { icon: string; label: string; desc: string }[];
+  scopes: { icon: LucideIcon; label: string; desc: string }[];
   accentColor: string;
   docsUrl?: string;
   tokenLabel?: string;
   tokenPlaceholder?: string;
   tokenHelp?: string;
+  supportsPkce?: boolean;
+  requiresEndpoint?: boolean;
+  endpointPlaceholder?: string;
 }
 
 const PROVIDER_METADATA: Record<string, ProviderMeta> = {
@@ -53,23 +77,82 @@ const PROVIDER_METADATA: Record<string, ProviderMeta> = {
     tokenPlaceholder: 'ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
     tokenHelp: 'Classic token with repo, read:org, user scopes.',
     scopes: [
-      { icon: '📦', label: 'Repositories', desc: 'Inspect source code, diffs, branches, and commit histories' },
-      { icon: '🔀', label: 'Pull Requests & Issues', desc: 'Read PR reviews, triage tickets, and submit automated fixes' },
-      { icon: '👤', label: 'User Identity', desc: 'Attribute commits and actions to your verified GitHub profile' }
+      { icon: Package, label: 'Repositories', desc: 'Inspect source code, diffs, branches, and commit histories' },
+      { icon: GitPullRequest, label: 'Pull Requests & Issues', desc: 'Read PR reviews, triage tickets, and submit automated fixes' },
+      { icon: User, label: 'User Identity', desc: 'Attribute commits and actions to your verified GitHub profile' }
     ]
   },
   'mcp-gcal': {
     title: 'Connect Google Calendar',
-    subtitle: 'Connect your Google account to give agents visibility into meetings, milestones, and team schedules.',
+    subtitle: 'Connect your Google account via PKCE OAuth or an OAuth access token for meetings and schedules.',
     accentColor: '#4285f4',
-    docsUrl: 'https://calendar.google.com',
-    tokenLabel: 'Google OAuth Client Secret / Token',
-    tokenPlaceholder: 'Optional: leave blank for 1-click account access',
-    tokenHelp: 'Used for scheduled meeting sync and agent calendar booking.',
+    supportsPkce: true,
+    docsUrl: 'https://console.cloud.google.com/apis/credentials',
+    tokenLabel: 'Google OAuth Access Token',
+    tokenPlaceholder: 'ya29.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    tokenHelp: 'Verified via Google userinfo API and stored in the encrypted Bridge secrets vault.',
     scopes: [
-      { icon: '📅', label: 'Calendar Events', desc: 'Query upcoming schedules, events, and milestones' },
-      { icon: '⏰', label: 'Team Availability', desc: 'Check free/busy time slots for scheduling task deadlines' },
-      { icon: '✉️', label: 'Event Creation', desc: 'Create milestone meetings with conference links' }
+      { icon: Calendar, label: 'Calendar Events', desc: 'Query upcoming schedules, events, and milestones' },
+      { icon: Clock, label: 'Team Availability', desc: 'Check free/busy time slots for scheduling task deadlines' },
+      { icon: Mail, label: 'Event Creation', desc: 'Create milestone meetings with conference links' }
+    ]
+  },
+  'mcp-gsheets': {
+    title: 'Connect Google Sheets',
+    subtitle: 'Read spreadsheet metadata, query cell ranges, and append rows via Google Sheets API.',
+    accentColor: '#10b981',
+    supportsPkce: true,
+    docsUrl: 'https://console.cloud.google.com/apis/credentials',
+    tokenLabel: 'Google OAuth Access Token',
+    tokenPlaceholder: 'ya29.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    tokenHelp: 'Verified via Google userinfo API and stored in the encrypted Bridge secrets vault.',
+    scopes: [
+      { icon: Table2, label: 'Read Sheets & Ranges', desc: 'Inspect tabs and structured cell values from sheets' },
+      { icon: FileEdit, label: 'Append Rows', desc: 'Write structured tabular results directly to Google Sheets' }
+    ]
+  },
+  'mcp-linear': {
+    title: 'Connect Linear',
+    subtitle: 'Authenticate Linear via PKCE OAuth or a verified Personal API Key.',
+    accentColor: '#5e6ad2',
+    supportsPkce: true,
+    docsUrl: 'https://linear.app/settings/api',
+    tokenLabel: 'Linear Personal API Key or OAuth Token',
+    tokenPlaceholder: 'lin_api_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    tokenHelp: 'Verified against api.linear.app/graphql before saving to the encrypted vault.',
+    scopes: [
+      { icon: Kanban, label: 'Issues & Triage', desc: 'List, read, create, and update Linear issues and workflow states' },
+      { icon: User, label: 'Viewer Identity', desc: 'Verify workspace membership via Linear GraphQL API' }
+    ]
+  },
+  'mcp-jira': {
+    title: 'Connect Jira Cloud',
+    subtitle: 'Connect Jira via OAuth or your Atlassian API Token + site URL.',
+    accentColor: '#0052cc',
+    supportsPkce: true,
+    requiresEndpoint: true,
+    endpointPlaceholder: 'https://your-org.atlassian.net',
+    docsUrl: 'https://id.atlassian.com/manage-profile/security/api-tokens',
+    tokenLabel: 'Atlassian API Token',
+    tokenPlaceholder: 'ATATT3xFfGF0xxxxxxxxxxxxxxxxxxxx',
+    tokenHelp: 'Verified via /rest/api/3/myself against your Jira base URL.',
+    scopes: [
+      { icon: Briefcase, label: 'JQL Search & Tickets', desc: 'Search issues with JQL, inspect tickets, and add comments' },
+      { icon: FileEdit, label: 'Create Issues', desc: 'Create tasks and link agent outputs to Jira tickets' }
+    ]
+  },
+  'mcp-figma': {
+    title: 'Connect Figma',
+    subtitle: 'Inspect design files, nodes, comments, and rendered PNG/SVG assets.',
+    accentColor: '#a259ff',
+    supportsPkce: true,
+    docsUrl: 'https://www.figma.com/developers/api#access-tokens',
+    tokenLabel: 'Figma Personal Access Token',
+    tokenPlaceholder: 'figd_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    tokenHelp: 'Verified via api.figma.com/v1/me before saving to the encrypted vault.',
+    scopes: [
+      { icon: Layers, label: 'Design Files & Nodes', desc: 'Inspect component trees, styles, and layout structure' },
+      { icon: MessageSquare, label: 'Comments & Exports', desc: 'Read review comments and fetch rendered asset URLs' }
     ]
   },
   'mcp-slack': {
@@ -81,9 +164,9 @@ const PROVIDER_METADATA: Record<string, ProviderMeta> = {
     tokenPlaceholder: 'xoxb-xxxxxxxxxxxx-xxxxxxxxxxxx-xxxxxxxxxxxxxxxx',
     tokenHelp: 'From your Slack App under OAuth & Permissions (channels:read, chat:write).',
     scopes: [
-      { icon: '💬', label: 'Send Messages', desc: 'Post status announcements and alerts to designated project channels' },
-      { icon: '📢', label: 'Channel Listing', desc: 'Discover accessible public channels for status digests' },
-      { icon: '📝', label: 'Draft Composers', desc: 'Render message preview cards before sending' }
+      { icon: MessageSquare, label: 'Send Messages', desc: 'Post status announcements and alerts to designated project channels' },
+      { icon: Megaphone, label: 'Channel Listing', desc: 'Discover accessible public channels for status digests' },
+      { icon: FileEdit, label: 'Draft Composers', desc: 'Render message preview cards before sending' }
     ]
   },
   'mcp-notion': {
@@ -95,9 +178,9 @@ const PROVIDER_METADATA: Record<string, ProviderMeta> = {
     tokenPlaceholder: 'ntn_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
     tokenHelp: 'Created at notion.so/my-integrations with Read & Write content access.',
     scopes: [
-      { icon: '📄', label: 'Page Reading', desc: 'Query documentation, specifications, and architecture notes' },
-      { icon: '🗄️', label: 'Databases', desc: 'Read and sync tasks in project tracker databases' },
-      { icon: '✏️', label: 'Append Content', desc: 'Export agent summaries and plans directly into Notion' }
+      { icon: FileText, label: 'Page Reading', desc: 'Query documentation, specifications, and architecture notes' },
+      { icon: Database, label: 'Databases', desc: 'Read and sync tasks in project tracker databases' },
+      { icon: FileEdit, label: 'Append Content', desc: 'Export agent summaries and plans directly into Notion' }
     ]
   },
   'mcp-salesforce': {
@@ -109,8 +192,8 @@ const PROVIDER_METADATA: Record<string, ProviderMeta> = {
     tokenPlaceholder: 'Paste Salesforce OAuth token or Connected App secret',
     tokenHelp: 'Obtain from your Salesforce Connected App with API permissions.',
     scopes: [
-      { icon: '🏢', label: 'Accounts & Leads', desc: 'Run SOQL queries to view pipeline records' },
-      { icon: '💼', label: 'Opportunities', desc: 'Update deal stages and close dates' }
+      { icon: Building2, label: 'Accounts & Leads', desc: 'Run SOQL queries to view pipeline records' },
+      { icon: Briefcase, label: 'Opportunities', desc: 'Update deal stages and close dates' }
     ]
   }
 };
@@ -139,9 +222,13 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
   const [manualToken, setManualToken] = useState('');
   const [isTestingToken, setIsTestingToken] = useState(false);
 
-  // Direct 1-Click state for Google / Slack / Notion
+  // Real PKCE OAuth 2.0 state (Google, Linear, Figma, Jira) + optional Jira endpoint/email
+  const [pkceClientId, setPkceClientId] = useState('');
+  const [pkceClientSecret, setPkceClientSecret] = useState('');
+  const [providerEndpoint, setProviderEndpoint] = useState(server?.endpoint || '');
   const [accountEmailInput, setAccountEmailInput] = useState('');
-  const [isSubmittingDirect, setIsSubmittingDirect] = useState(false);
+  const [isSubmittingPkce, setIsSubmittingPkce] = useState(false);
+  const [pkceCallbackHint, setPkceCallbackHint] = useState<string | null>(null);
 
   const pollTimerRef = useRef<any>(null);
 
@@ -153,6 +240,8 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
       setErrorMsg(null);
       setIsStarting(false);
       setIsPolling(false);
+      setIsSubmittingPkce(false);
+      setPkceCallbackHint(null);
       setManualToken('');
       setAccountEmailInput('');
       if (pollTimerRef.current) {
@@ -160,10 +249,12 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
         pollTimerRef.current = null;
       }
     } else {
-      setActiveTab('oauth');
+      const canPkce = server?.id === 'mcp-github' || Boolean(PROVIDER_METADATA[server?.id || '']?.supportsPkce);
+      setActiveTab(canPkce ? 'oauth' : 'token');
+      setProviderEndpoint(server?.endpoint || '');
       setErrorMsg(null);
     }
-  }, [isOpen, server?.id]);
+  }, [isOpen, server?.id, server?.endpoint]);
 
   useEffect(() => {
     return () => {
@@ -181,7 +272,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
     subtitle: server.description || 'Connect your account to allow AI agents access to these tools.',
     accentColor: '#3b82f6',
     scopes: [
-      { icon: '⚡', label: 'Tools Access', desc: 'Execute tools provided by this server with your approval' }
+      { icon: Zap, label: 'Tools Access', desc: 'Execute tools provided by this server with your approval' }
     ]
   };
 
@@ -309,7 +400,11 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
         onConnected(updated);
         onClose();
       } else {
-        const res = await connectProviderOAuth(server.id, { token });
+        const res = await connectProviderOAuth(server.id, {
+          token,
+          ...(accountEmailInput.trim() ? { email: accountEmailInput.trim() } : {}),
+          ...(providerEndpoint.trim() ? { endpoint: providerEndpoint.trim() } : {}),
+        });
         if (!res.success) {
           setErrorMsg(res.error || `Failed to authenticate ${server.name}.`);
           setIsTestingToken(false);
@@ -319,6 +414,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
         const updated: MCPServer = {
           ...server,
           status: 'connected',
+          ...(providerEndpoint.trim() ? { endpoint: providerEndpoint.trim() } : {}),
           authUsername: res.user?.username || 'Connected',
           authAvatarUrl: res.user?.avatarUrl,
           authHeader: token,
@@ -336,39 +432,63 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
     }
   };
 
-  // 4. 1-Click Connect for Google, Slack, Notion
-  const handleDirectConnectProvider = async () => {
-    setIsSubmittingDirect(true);
+  // 4. Real PKCE OAuth 2.0 flow with localhost callback
+  const handleStartPkceOAuth = async () => {
+    const cid = pkceClientId.trim();
+    if (!cid) {
+      setErrorMsg('Enter your OAuth Client ID (registered with the redirect URI below), or switch to the API Token tab.');
+      return;
+    }
+    setIsSubmittingPkce(true);
     setErrorMsg(null);
     try {
-      const email = accountEmailInput.trim() || undefined;
-      const res = await connectProviderOAuth(server.id, {
-        username: email || `${server.name} User`,
-        email,
-        authType: 'oauth_direct'
+      const started = await startPkceOAuth({
+        serverId: server.id,
+        clientId: cid,
+        clientSecret: pkceClientSecret.trim() || undefined,
+        endpoint: providerEndpoint.trim() || undefined,
       });
-
-      if (!res.success) {
-        setErrorMsg(res.error || `Failed to connect ${server.name}.`);
-        setIsSubmittingDirect(false);
+      if (!started.success || !started.state || !started.authUrl) {
+        setErrorMsg(started.error || `Failed to start PKCE OAuth for ${server.name}.`);
+        setIsSubmittingPkce(false);
         return;
       }
+      setPkceCallbackHint(started.redirectUri || null);
+      window.open(started.authUrl, '_blank', 'noopener,noreferrer');
+      setIsPolling(true);
 
-      const updated: MCPServer = {
-        ...server,
-        status: 'connected',
-        authUsername: res.user?.username || email || 'Connected',
-        authAvatarUrl: res.user?.avatarUrl,
-        lastSyncedAt: new Date().toISOString(),
-        error: undefined
+      const state = started.state;
+      const pollLoop = async () => {
+        const pollRes = await pollPkceOAuth(state);
+        if (pollRes.status === 'connected') {
+          setIsPolling(false);
+          setIsSubmittingPkce(false);
+          onConnected({
+            ...server,
+            status: 'connected',
+            ...(providerEndpoint.trim() ? { endpoint: providerEndpoint.trim() } : {}),
+            authUsername: pollRes.user?.username || 'Connected',
+            authAvatarUrl: pollRes.user?.avatarUrl,
+            authEmail: pollRes.user?.email,
+            lastSyncedAt: new Date().toISOString(),
+            error: undefined,
+          });
+          onClose();
+          return;
+        }
+        if (pollRes.status === 'error' || pollRes.status === 'expired') {
+          setIsPolling(false);
+          setIsSubmittingPkce(false);
+          setErrorMsg(pollRes.error || 'OAuth authorization did not complete.');
+          return;
+        }
+        pollTimerRef.current = setTimeout(() => void pollLoop(), 1500);
       };
-
-      onConnected(updated);
-      onClose();
+      pollTimerRef.current = setTimeout(() => void pollLoop(), 1500);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error connecting account');
-    } finally {
-      setIsSubmittingDirect(false);
+      setErrorMsg(err.message || 'Error starting PKCE OAuth flow');
+      setIsSubmittingPkce(false);
+      setIsPolling(false);
     }
   };
 
@@ -613,7 +733,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                   {meta.scopes.map((scope, idx) => (
                     <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem' }}>
-                      <span style={{ fontSize: '0.9rem', lineHeight: 1 }}>{scope.icon}</span>
+                      <Icon icon={scope.icon} size="sm" style={{ marginTop: 2, color: 'var(--ink-muted)' }} />
                       <div style={{ fontSize: '0.76rem', lineHeight: 1.35 }}>
                         <strong style={{ color: 'var(--text-main, #e4e4e7)', marginRight: '0.35rem' }}>
                           {scope.label}:
@@ -801,71 +921,90 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                 </>
               )}
 
-              {/* NON-GITHUB DIRECT PROVIDERS (Google, Slack, Notion) */}
+              {/* NON-GITHUB PKCE OAUTH PROVIDERS */}
               {!isGitHub && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  <div>
-                    <label
-                      style={{
-                        display: 'block',
-                        fontSize: '0.76rem',
-                        fontWeight: 600,
-                        color: 'var(--text-muted, #71717a)',
-                        marginBottom: '0.35rem'
-                      }}
-                    >
-                      Account Email or Workspace Name <span style={{ color: 'var(--text-dim, #52525b)', fontWeight: 400 }}>(optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={`e.g. user@${server.id === 'mcp-gcal' ? 'gmail.com' : 'company.com'}`}
-                      value={accountEmailInput}
-                      onChange={(e) => setAccountEmailInput(e.target.value)}
-                      style={{
-                        width: '100%',
-                        height: '36px',
-                        padding: '0 0.75rem',
-                        borderRadius: '6px',
-                        background: 'var(--bg-canvas, #12141a)',
-                        border: '1px solid var(--border-subtle, #27272a)',
-                        color: 'var(--text-bright, #fafafa)',
-                        fontSize: '0.82rem'
-                      }}
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleDirectConnectProvider}
-                    disabled={isSubmittingDirect}
-                    style={{
-                      width: '100%',
-                      height: '40px',
-                      borderRadius: '8px',
-                      background: 'var(--accent-primary, #2563eb)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      color: '#ffffff',
-                      fontSize: '0.85rem',
-                      fontWeight: 600,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.5rem',
-                      cursor: isSubmittingDirect ? 'not-allowed' : 'pointer'
-                    }}
-                  >
-                    {isSubmittingDirect ? (
-                      <>
-                        <RefreshCw size={15} className="animate-spin" />
-                        <span>Connecting…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check size={16} />
-                        <span>Sign In & Activate {server.name}</span>
-                      </>
-                    )}
-                  </button>
+                  {meta.supportsPkce ? (
+                    <>
+                      {meta.requiresEndpoint && (
+                        <div>
+                          <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                            Workspace / Site Base URL
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={meta.endpointPlaceholder || 'https://your-org.atlassian.net'}
+                            value={providerEndpoint}
+                            onChange={(e) => setProviderEndpoint(e.target.value)}
+                            style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                          />
+                        </div>
+                      )}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                          OAuth App Client ID <span style={{ color: 'var(--danger, #ef4444)' }}>*</span>
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Paste your OAuth Client ID (or use API Token tab)"
+                          value={pkceClientId}
+                          onChange={(e) => setPkceClientId(e.target.value)}
+                          style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                          Client Secret <span style={{ color: 'var(--text-dim, #52525b)', fontWeight: 400 }}>(optional, required by Google Desktop/Web apps)</span>
+                        </label>
+                        <input
+                          type="password"
+                          placeholder="Optional OAuth client secret"
+                          value={pkceClientSecret}
+                          onChange={(e) => setPkceClientSecret(e.target.value)}
+                          style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                        />
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717a)' }}>
+                        Register redirect URI <code className="eg-mono">{pkceCallbackHint || 'http://127.0.0.1:<bridge-port>/api/mcp/oauth/pkce/callback'}</code> in your OAuth app.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleStartPkceOAuth}
+                        disabled={isSubmittingPkce || isPolling || !pkceClientId.trim()}
+                        style={{
+                          width: '100%',
+                          height: '40px',
+                          borderRadius: '8px',
+                          background: 'var(--accent-primary, #2563eb)',
+                          border: '1px solid rgba(255, 255, 255, 0.15)',
+                          color: '#ffffff',
+                          fontSize: '0.85rem',
+                          fontWeight: 600,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.5rem',
+                          cursor: isSubmittingPkce || isPolling || !pkceClientId.trim() ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        {isSubmittingPkce || isPolling ? (
+                          <>
+                            <RefreshCw size={15} className="animate-spin" />
+                            <span>Waiting for browser OAuth callback…</span>
+                          </>
+                        ) : (
+                          <>
+                            <Shield size={16} />
+                            <span>Sign In with OAuth (PKCE)</span>
+                          </>
+                        )}
+                      </button>
+                    </>
+                  ) : (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.5 }}>
+                      {server.name} uses verified API tokens instead of interactive browser OAuth. Switch to the <strong>API Token</strong> tab to paste and verify your token against {server.name}.
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -910,6 +1049,35 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                 </div>
               )}
 
+              {meta.requiresEndpoint && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                      Workspace / Site Base URL <span style={{ color: 'var(--danger, #ef4444)' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={meta.endpointPlaceholder || 'https://your-org.atlassian.net'}
+                      value={providerEndpoint}
+                      onChange={(e) => setProviderEndpoint(e.target.value)}
+                      style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                      Account Email <span style={{ color: 'var(--text-dim, #52525b)', fontWeight: 400 }}>(required for Atlassian API tokens)</span>
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="you@company.com"
+                      value={accountEmailInput}
+                      onChange={(e) => setAccountEmailInput(e.target.value)}
+                      style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label
                   style={{
@@ -942,7 +1110,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                   }}
                 />
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #71717a)', marginTop: '0.35rem' }}>
-                  {meta.tokenHelp || 'Stored encrypted in your local config/secrets.json file.'}
+                  {meta.tokenHelp || 'Encrypted in your Bridge secrets vault (OS safeStorage / AES-256-GCM in config/secrets.json).'}
                 </div>
               </div>
 

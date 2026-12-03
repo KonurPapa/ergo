@@ -765,3 +765,317 @@ export async function writeDeletedStandIn(runId: string, relPath: string): Promi
   await fs.writeFile(file, '');
   return file;
 }
+
+// ── Ephemeral Git Worktrees, Hunk Revert & Commit/PR ──
+
+export interface WorktreeInfo {
+  ok: boolean;
+  worktreePath?: string;
+  branch?: string;
+  repoRoot?: string;
+  baseCommit?: string;
+  error?: string;
+}
+
+function gitWithStdin(args: string[], cwd: string, stdinText: string): Promise<GitResult> {
+  return new Promise((resolve) => {
+    const child = spawn('git', args, {
+      cwd,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' },
+      windowsHide: true,
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.on('data', (d) => { stdout += String(d); });
+    child.stderr?.on('data', (d) => { stderr += String(d); });
+    child.on('error', (err) => resolve({ ok: false, stdout, stderr: err.message }));
+    child.on('close', (code) => resolve({ ok: code === 0, stdout, stderr }));
+    child.stdin?.end(stdinText, 'utf8');
+  });
+}
+
+async function resolveGitTop(cwd: string): Promise<string | null> {
+  const res = await git(['rev-parse', '--show-toplevel'], cwd);
+  return res.ok ? res.stdout.trim() : null;
+}
+
+function sanitizeBranchOrId(raw: string): string {
+  return raw.replace(/[^A-Za-z0-9._/-]/g, '-').replace(/\/{2,}/g, '/').replace(/^-+|-+$/g, '') || 'run';
+}
+
+export async function createRunWorktree(repoRoot: string, runId: string): Promise<WorktreeInfo> {
+  const top = await resolveGitTop(repoRoot);
+  if (!top) return { ok: false, error: 'Selected folder is not inside a Git repository.' };
+
+  const safeId = sanitizeBranchOrId(runId).replace(/\//g, '-');
+  const branch = `ergo/run-${safeId}`;
+  const worktreePath = path.join(top, '.ergo', 'worktrees', safeId);
+
+  const headRes = await git(['rev-parse', 'HEAD'], top);
+  const baseCommit = headRes.ok ? headRes.stdout.trim() : undefined;
+  if (!baseCommit) return { ok: false, error: 'Repository has no commits yet; commit once before using worktrees.' };
+
+  // Ensure .ergo/.gitignore covers worktrees/ and runs/
+  const ergoIgnorePath = path.join(top, '.ergo', '.gitignore');
+  await fs.mkdir(path.dirname(ergoIgnorePath), { recursive: true });
+  try {
+    const existing = await fs.readFile(ergoIgnorePath, 'utf8');
+    if (!existing.includes('worktrees/')) {
+      await fs.writeFile(ergoIgnorePath, `${existing.trimEnd()}\nworktrees/\n`, 'utf8');
+    }
+  } catch {
+    await fs.writeFile(ergoIgnorePath, 'runs/\nworktrees/\n', 'utf8');
+  }
+
+  // Clean up stale worktree at same path if present
+  await git(['worktree', 'remove', '--force', worktreePath], top);
+  await fs.rm(worktreePath, { recursive: true, force: true }).catch(() => {});
+
+  const addRes = await git(['worktree', 'add', '-B', branch, worktreePath, baseCommit], top);
+  if (!addRes.ok) {
+    return { ok: false, error: addRes.stderr.trim() || 'Could not create Git worktree.' };
+  }
+
+  const metaDir = path.join(top, '.ergo', 'runs', safeId);
+  await fs.mkdir(metaDir, { recursive: true });
+  await fs.writeFile(
+    path.join(metaDir, 'worktree.json'),
+    JSON.stringify({ runId: safeId, worktreePath, branch, repoRoot: top, baseCommit, createdAt: new Date().toISOString() }, null, 2),
+    'utf8'
+  );
+
+  return { ok: true, worktreePath, branch, repoRoot: top, baseCommit };
+}
+
+export async function mergeRunWorktree(
+  repoRoot: string,
+  runId: string,
+  opts: { cleanup?: boolean } = {}
+): Promise<{ ok: boolean; appliedFiles: string[]; error?: string }> {
+  const top = await resolveGitTop(repoRoot);
+  if (!top) return { ok: false, appliedFiles: [], error: 'Not a Git repository.' };
+
+  const safeId = sanitizeBranchOrId(runId).replace(/\//g, '-');
+  const metaPath = path.join(top, '.ergo', 'runs', safeId, 'worktree.json');
+  let worktreePath = path.join(top, '.ergo', 'worktrees', safeId);
+  let baseCommit = 'HEAD';
+  try {
+    const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+    if (meta.worktreePath) worktreePath = meta.worktreePath;
+    if (meta.baseCommit) baseCommit = meta.baseCommit;
+  } catch {}
+
+  try {
+    await fs.access(worktreePath);
+  } catch {
+    return { ok: false, appliedFiles: [], error: `Worktree for run "${safeId}" not found.` };
+  }
+
+  // Stage untracked files in worktree so `git diff baseCommit` includes both committed and uncommitted worktree changes
+  await git(['add', '-A'], worktreePath);
+  const diffRes = await git(['diff', '--binary', '--cached', baseCommit], worktreePath);
+  if (!diffRes.ok) return { ok: false, appliedFiles: [], error: diffRes.stderr.trim() || 'Could not compute worktree diff.' };
+  const patch = diffRes.stdout;
+  if (!patch.trim()) {
+    if (opts.cleanup !== false) await cleanupRunWorktree(top, safeId);
+    return { ok: true, appliedFiles: [] };
+  }
+
+  const namesRes = await git(['diff', '--name-only', '--cached', baseCommit], worktreePath);
+  const appliedFiles = namesRes.ok ? namesRes.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : [];
+
+  const applyRes = await gitWithStdin(['apply', '--3way', '-'], top, patch);
+  if (!applyRes.ok) {
+    const fallback = await gitWithStdin(['apply', '-'], top, patch);
+    if (!fallback.ok) {
+      return { ok: false, appliedFiles: [], error: fallback.stderr.trim() || applyRes.stderr.trim() || 'Could not apply worktree changes cleanly.' };
+    }
+  }
+
+  if (opts.cleanup !== false) await cleanupRunWorktree(top, safeId);
+  return { ok: true, appliedFiles };
+}
+
+export async function cleanupRunWorktree(repoRoot: string, runId: string): Promise<{ ok: boolean; error?: string }> {
+  const top = await resolveGitTop(repoRoot);
+  if (!top) return { ok: false, error: 'Not a Git repository.' };
+  const safeId = sanitizeBranchOrId(runId).replace(/\//g, '-');
+  const worktreePath = path.join(top, '.ergo', 'worktrees', safeId);
+  const branch = `ergo/run-${safeId}`;
+
+  await git(['worktree', 'remove', '--force', worktreePath], top);
+  await fs.rm(worktreePath, { recursive: true, force: true }).catch(() => {});
+  await git(['worktree', 'prune'], top);
+  await git(['branch', '-D', branch], top);
+  return { ok: true };
+}
+
+/**
+ * Reverts a single unified diff hunk on disk using `git apply -R`.
+ */
+export async function revertRunHunk(
+  cwd: string,
+  filePath: string,
+  hunkPatch: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanRel = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!cleanRel || !hunkPatch.trim()) {
+    return { ok: false, error: 'filePath and hunkPatch are required.' };
+  }
+  const hasHeaders = /^---\s+/m.test(hunkPatch) && /^\+\+\+\s+/m.test(hunkPatch);
+  const fullPatch = hasHeaders
+    ? (hunkPatch.endsWith('\n') ? hunkPatch : `${hunkPatch}\n`)
+    : `--- a/${cleanRel}\n+++ b/${cleanRel}\n${hunkPatch.endsWith('\n') ? hunkPatch : `${hunkPatch}\n`}`;
+
+  let res = await gitWithStdin(['apply', '-R', '-'], cwd, fullPatch);
+  if (!res.ok) {
+    res = await gitWithStdin(['apply', '-R', '--recount', '-'], cwd, fullPatch);
+  }
+  if (!res.ok) {
+    return { ok: false, error: res.stderr.trim() || 'Could not revert hunk cleanly (file may have changed since diff).' };
+  }
+  return { ok: true };
+}
+
+function parseGithubSlug(remoteUrl: string): { owner: string; repo: string } | null {
+  const m =
+    /github\.com[:/]([^/]+)\/([^/\s]+?)(?:\.git)?$/i.exec(remoteUrl.trim());
+  if (!m) return null;
+  return { owner: m[1], repo: m[2] };
+}
+
+export async function commitAndCreatePr(
+  cwd: string,
+  opts: {
+    files?: string[];
+    message: string;
+    branchName?: string;
+    push?: boolean;
+    createPr?: boolean;
+    prTitle?: string;
+    prBody?: string;
+    baseBranch?: string;
+    githubToken?: string;
+  }
+): Promise<{ ok: boolean; commitSha?: string; branch?: string; prUrl?: string; error?: string }> {
+  const top = await resolveGitTop(cwd);
+  if (!top) return { ok: false, error: 'Folder is not inside a Git repository.' };
+
+  const msg = (opts.message || '').trim();
+  if (!msg) return { ok: false, error: 'Commit message is required.' };
+
+  let branch = '';
+  if (opts.branchName && opts.branchName.trim()) {
+    const safeBranch = sanitizeBranchOrId(opts.branchName.trim());
+    const brRes = await git(['checkout', '-B', safeBranch], top);
+    if (!brRes.ok) return { ok: false, error: brRes.stderr.trim() || `Could not switch to branch ${safeBranch}` };
+    branch = safeBranch;
+  } else {
+    const cur = await git(['rev-parse', '--abbrev-ref', 'HEAD'], top);
+    branch = cur.ok ? cur.stdout.trim() : 'HEAD';
+  }
+
+  const files = Array.isArray(opts.files) ? opts.files.map((f) => f.trim()).filter(Boolean) : [];
+  const addArgs = files.length > 0 ? ['add', '--', ...files] : ['add', '-A'];
+  const addRes = await git(addArgs, top);
+  if (!addRes.ok) return { ok: false, error: addRes.stderr.trim() || 'git add failed.' };
+
+  const commitRes = await git(['commit', '-m', msg], top);
+  if (!commitRes.ok) {
+    return { ok: false, error: commitRes.stderr.trim() || commitRes.stdout.trim() || 'git commit failed (nothing staged?).' };
+  }
+  const shaRes = await git(['rev-parse', '--short', 'HEAD'], top);
+  const commitSha = shaRes.ok ? shaRes.stdout.trim() : undefined;
+
+  if (opts.push || opts.createPr) {
+    const pushRes = await git(['push', '-u', 'origin', branch], top, { timeoutMs: 60_000 });
+    if (!pushRes.ok) {
+      return { ok: false, commitSha, branch, error: `Committed ${commitSha || ''}, but push failed: ${pushRes.stderr.trim()}` };
+    }
+  }
+
+  let prUrl: string | undefined;
+  if (opts.createPr) {
+    const remoteRes = await git(['remote', 'get-url', 'origin'], top);
+    const slug = remoteRes.ok ? parseGithubSlug(remoteRes.stdout) : null;
+    if (opts.githubToken && slug) {
+      let base = opts.baseBranch?.trim();
+      if (!base) {
+        const sym = await git(['symbolic-ref', 'refs/remotes/origin/HEAD'], top);
+        base = sym.ok ? sym.stdout.trim().replace(/^refs\/remotes\/origin\//, '') : 'main';
+      }
+      const res = await fetch(`https://api.github.com/repos/${slug.owner}/${slug.repo}/pulls`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${opts.githubToken}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'Ergo-Bridge/1.0',
+        },
+        body: JSON.stringify({
+          title: opts.prTitle?.trim() || msg.split('\n')[0],
+          body: opts.prBody?.trim() || '',
+          head: branch,
+          base,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const prJson: any = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          commitSha,
+          branch,
+          error: `Committed & pushed, but GitHub PR failed: ${prJson?.message || `HTTP ${res.status}`}`,
+        };
+      }
+      prUrl = prJson.html_url;
+    } else {
+      return {
+        ok: false,
+        commitSha,
+        branch,
+        error: 'Committed & pushed, but opening a PR requires connecting GitHub in Settings › Integrations.',
+      };
+    }
+  }
+
+  return { ok: true, commitSha, branch, ...(prUrl ? { prUrl } : {}) };
+}
+
+export async function workspaceGitSync(
+  cwd: string,
+  opts: { message?: string; push?: boolean } = {}
+): Promise<{ ok: boolean; pulled: boolean; committed: boolean; pushed: boolean; summary: string; error?: string }> {
+  const top = await resolveGitTop(cwd);
+  if (!top) return { ok: false, pulled: false, committed: false, pushed: false, summary: '', error: 'Not inside a Git repository.' };
+
+  const statusRes = await git(['status', '--porcelain'], top);
+  let committed = false;
+  if (statusRes.ok && statusRes.stdout.trim()) {
+    await git(['add', '-A'], top);
+    const msg = opts.message?.trim() || `ergo: workspace sync (${new Date().toISOString().slice(0, 16)})`;
+    const c = await git(['commit', '-m', msg], top);
+    committed = c.ok;
+  }
+
+  let pulled = false;
+  const pullRes = await git(['pull', '--rebase', '--autostash'], top, { timeoutMs: 30_000 });
+  if (pullRes.ok) pulled = true;
+
+  let pushed = false;
+  if (opts.push !== false) {
+    const pushRes = await git(['push'], top, { timeoutMs: 30_000 });
+    if (pushRes.ok) pushed = true;
+    else if (!pullRes.ok) {
+      return { ok: false, pulled, committed, pushed, summary: '', error: pushRes.stderr.trim() || pullRes.stderr.trim() };
+    }
+  }
+
+  const parts = [
+    committed ? 'committed changes' : 'working tree clean',
+    pulled ? 'pulled remote' : 'no remote pull',
+    pushed ? 'pushed to origin' : 'not pushed',
+  ];
+  return { ok: true, pulled, committed, pushed, summary: parts.join(' · ') };
+}

@@ -21,7 +21,16 @@ export function useBridgeSupportsPreview(): boolean {
 
 /** Files the Preview tab can render on their own. */
 export function isPreviewableFile(path: string): boolean {
-  return /\.html?$/i.test(path);
+  return /\.(html?|png|jpe?g|webp|gif|svg|pdf|md|mdx|csv|xlsx|xls|tsv)$/i.test(path);
+}
+
+export function previewFileKind(path: string): 'html' | 'image' | 'pdf' | 'markdown' | 'table' {
+  const p = path.toLowerCase();
+  if (/\.(png|jpe?g|webp|gif|svg)$/.test(p)) return 'image';
+  if (p.endsWith('.pdf')) return 'pdf';
+  if (/\.(md|mdx)$/.test(p)) return 'markdown';
+  if (/\.(csv|xlsx|xls|tsv)$/.test(p)) return 'table';
+  return 'html';
 }
 
 export interface PreviewSession {
@@ -58,6 +67,22 @@ export async function listDevServers(): Promise<DevServer[]> {
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.success) throw new Error(data?.error || `The bridge could not scan for dev servers (${res.status}).`);
   return Array.isArray(data.servers) ? data.servers : [];
+}
+
+/**
+ * Builds the bridge console-capturing proxy URL for a localhost dev-server URL (`http://localhost:3000/...`).
+ */
+export function buildDevServerProxyUrl(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') return null;
+    const port = Number(u.port);
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
+    const pathAndQuery = `${u.pathname || '/'}${u.search || ''}`;
+    return bridgeClient.getApiUrl(`/api/preview/proxy/${port}${pathAndQuery}`);
+  } catch {
+    return null;
+  }
 }
 
 /** Only local web servers may be framed: the preview is for the user's own dev servers. */

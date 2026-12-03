@@ -46,6 +46,22 @@ export interface ManagerRunResult {
 const PIECE_KINDS: PuzzlePieceKind[] = ['setup', 'build', 'verify', 'edge'];
 const MAX_PIECES = 12;
 
+/**
+ * Heuristic identifying small local/edge models (<14B or Ollama local models other than known 14B+ sizes)
+ * that benefit from a single-loop solo execution path and concise tool descriptions.
+ */
+export function isSmallLocalModel(provider?: string, modelId?: string): boolean {
+  const p = (provider || '').toLowerCase();
+  const m = (modelId || '').toLowerCase();
+  if (/(?:^|[:\-_])(0\.5b|1b|1\.5b|2b|3b|4b|7b|8b|9b)(?:$|[:\-_])/i.test(m)) return true;
+  if (/qwen2\.5-coder:0\.5b|llama3\.2|phi3|gemma2:2b|tinyllama|smollm/i.test(m)) return true;
+  if (p === 'ollama') {
+    if (/(?:^|[:\-_])(14b|20b|22b|27b|30b|32b|34b|70b|72b|110b|405b)(?:$|[:\-_])/i.test(m)) return false;
+    return true;
+  }
+  return false;
+}
+
 /** How every API agent finds code (byte-stable; shared by the manager, worker and direct prompts). */
 const CODE_SEARCH_RULE = `- FINDING CODE: call code_search FIRST every time you need to locate code (path = the project folder), at the start and at every later point, exact names included (it matches identifiers by keyword); if its results miss, search again with other words or identifiers. Use search_files only when code_search can't find what you need (e.g. every call site of something). If code_search reports the folder isn't indexed, use search_files.
 - READ ENOUGH CONTEXT: search results are entry points, not the whole picture. Before changing code, read the complete function or component you will change, its callers and the state, types and styles it depends on, and fix the root cause rather than working around it.`;
@@ -393,6 +409,7 @@ export async function runManager(
     onRequestOllamaFallback: ctx.onRequestOllamaFallback,
     onSwitchToCloud: async () => resolveRoleTarget(ctx.aiConfig, 'manager'),
     onUsage: trackLiveUsage(ctx),
+    beforeRound: async () => (ctx.checkSpendCap ? ctx.checkSpendCap() : true),
     // The user's mid-run messages reach every manager loop at its next round boundary.
     drainSteering: () => ctx.steering?.drainTexts('manager') ?? []
   } as const;
@@ -413,7 +430,11 @@ export async function runManager(
     taskId: ctx.task.id,
     onRequestOllamaFallback: ctx.onRequestOllamaFallback,
     onSwitchToCloud: async () => resolveRoleTarget(ctx.aiConfig, 'worker'),
-    onUsage: trackLiveUsage(ctx)
+    onUsage: trackLiveUsage(ctx),
+    beforeRound: async () => {
+      if (ctx.steering) await ctx.steering.waitIfPaused(ctx.signal);
+      return ctx.checkSpendCap ? ctx.checkSpendCap() : true;
+    }
   } as const;
 
   const isResuming = ctx.task.status === 'partly_done' ||
@@ -436,15 +457,25 @@ export async function runManager(
       `- Focus on completing the remaining unfinished goals and acceptance criteria.\n`
     : '';
 
-  // ── DIRECT EXECUTION (Solo Mode for straightforward / single deliverables) ──
-  if (isStraightforwardTask(bible)) {
+  // ── DIRECT EXECUTION (Solo Mode for straightforward deliverables OR small local models) ──
+  const smallLocal = isSmallLocalModel(managerTarget.provider, managerModel);
+  if (isStraightforwardTask(bible) || smallLocal) {
     const directStepId = `step-mgr-direct-a${attempt}`;
     ctx.emit({
       id: directStepId,
       stage: 'subagent',
       agentRole: 'manager',
-      title: attempt > 1 && priorFailureDiagnostics ? `Manager AI: Direct Remediation (Attempt ${attempt})` : attempt > 1 ? 'Manager AI: Continuing with your message' : 'Manager AI: Direct Execution (Solo Mode)',
-      detail: 'Executing straightforward deliverable directly without worker fan-out for token efficiency…',
+      title:
+        attempt > 1 && priorFailureDiagnostics
+          ? `Manager AI: Direct Remediation (Attempt ${attempt})`
+          : attempt > 1
+            ? 'Manager AI: Continuing with your message'
+            : smallLocal
+              ? 'Local Model: Direct Single-Loop Execution'
+              : 'Manager AI: Direct Execution (Solo Mode)',
+      detail: smallLocal
+        ? 'Using single-loop local execution with compact tool schemas to save context…'
+        : 'Executing straightforward deliverable directly without worker fan-out for token efficiency…',
       status: 'running'
     });
 
@@ -460,8 +491,13 @@ export async function runManager(
       `\nProduce the complete, fully functioning deliverable per the brief's Scope and every criterion (no placeholder skeletons/stubs), verify your work with commands/evidence, and reply with a condensed summary ending with "STATUS: DONE".`;
 
     const CORE_DIRECT_TOOL_NAMES = new Set(['write_file', 'edit_file', 'read_file', 'list_directory', 'get_file_info', 'run_command', 'ask_human']);
-    const directTools = managerTarget.provider === 'ollama'
-      ? tools.filter((t) => CORE_DIRECT_TOOL_NAMES.has(t.name))
+    const directTools = smallLocal
+      ? tools
+          .filter((t) => CORE_DIRECT_TOOL_NAMES.has(t.name))
+          .map((t) => ({
+            ...t,
+            description: (t.description || '').length > 80 ? `${t.description.slice(0, 77)}…` : t.description,
+          }))
       : tools;
 
     const executor = createToolExecutor({

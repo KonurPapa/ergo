@@ -291,9 +291,259 @@ select.eg-input { padding-right: var(--space-6); cursor: pointer; }
 }
 .dlg-raw-md-text:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-/* Draft tasks */
-.dlg-draft .eg-dialog-body { padding-bottom: var(--space-2); }
+/* Generalist prompter (Ask Ergo) */
+.dlg-prompter .eg-dialog-body { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-3); }
+.dlg-prompter-body { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; }
+.dlg-prompter-mcp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--size-control-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  color: var(--ink-subtle);
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--type-scale));
+  white-space: nowrap;
+}
+.dlg-prompter-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 44vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.dlg-prompter-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+}
+.dlg-prompter-user {
+  color: var(--ink);
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dlg-prompter-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dlg-prompter-action {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.dlg-prompter-action.is-error { border-color: var(--danger-subtle); }
+.dlg-prompter-action.is-denied { border-color: var(--warning-subtle); }
+.dlg-prompter-action-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 5px var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: calc(12px * var(--type-scale));
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.dlg-prompter-action-head:hover { background: var(--surface-3); color: var(--ink); }
+.dlg-prompter-action-label { color: var(--ink); font-weight: 500; flex-shrink: 0; }
+.dlg-prompter-action-summary {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dlg-prompter-action-chev { color: var(--ink-subtle); flex-shrink: 0; }
+.dlg-prompter-action-detail {
+  padding: var(--space-2);
+  border-top: 1px solid var(--line);
+  background: var(--canvas);
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--type-scale));
+  color: var(--ink-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dlg-prompter-action-tool { color: var(--accent-text); font-weight: 500; }
+.dlg-prompter-action-detail pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow-y: auto;
+  color: var(--ink-muted);
+}
+.dlg-prompter-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-subtle);
+  font-size: calc(12px * var(--type-scale));
+}
+.dlg-prompter-reply-wrap { position: relative; }
+.dlg-prompter-reply {
+  padding-top: 2px;
+  color: var(--ink-muted);
+}
+.dlg-prompter-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--space-1);
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-subtle);
+  font-size: calc(11px * var(--type-scale));
+  cursor: pointer;
+}
+.dlg-prompter-copy:hover { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
+.dlg-prompter-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-subtle);
+  font-size: calc(11px * var(--type-scale));
+}
+.dlg-prompter-selected-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 260px;
+  padding: 2px 7px 2px 5px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-subtle);
+  font-size: calc(11px * var(--type-scale));
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.dlg-prompter-selected-pill:hover {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+.dlg-prompter-selected-pill[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.dlg-prompter-selected-pill[aria-pressed="false"] .dlg-prompter-selected-text {
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+.dlg-prompter-selected-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dlg-prompter-selected-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1px solid var(--line-control);
+  color: var(--on-accent);
+}
+.dlg-prompter-selected-pill[aria-pressed="true"] .dlg-prompter-selected-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.dlg-prompter-model {
+  color: var(--ink-subtle);
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--type-scale));
+}
+.dlg-prompter-starters { margin-top: 0; }
+.eg-composer-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 8px var(--space-3) 0;
+}
+.eg-turn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.eg-attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 240px;
+  height: 22px;
+  padding: 0 5px 0 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: calc(11px * var(--type-scale));
+}
+.eg-attach-chip.is-skill {
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.eg-attach-chip.is-context {
+  background: var(--accent-subtle);
+  border-color: transparent;
+  color: var(--accent-text);
+}
+.eg-attach-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex: none;
+}
+.eg-attach-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eg-attach-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+  flex: none;
+}
+.eg-attach-remove:hover { opacity: 1; background: var(--surface-3); }
+.eg-composer-plus-btn { flex: none; }
+.eg-plus-menu-search-wrap { padding: 4px 6px; }
+.eg-plus-menu-search { height: 26px; font-size: calc(12px * var(--type-scale)); }
+.eg-plus-menu-skills { max-height: 210px; overflow-y: auto; }
+.eg-plus-menu-empty { padding: 8px 10px; color: var(--ink-subtle); font-size: calc(12px * var(--type-scale)); }
 .dlg-composer-text { display: block; width: 100%; border: 0; background: transparent; resize: vertical; font-family: var(--font-sans); min-height: 68px; max-height: 40vh; }
+.eg-palette .dlg-composer-text { min-height: 48px; max-height: 24vh; }
 .dlg-composer-text::placeholder { color: var(--ink-subtle); }
 .dlg-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--space-2); max-height: 72px; overflow-y: auto; }
 .dlg-chip {
@@ -312,12 +562,17 @@ select.eg-input { padding-right: var(--space-6); cursor: pointer; }
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .dlg-chip:hover { color: var(--ink); background: var(--surface-3); }
+.dlg-chip.is-user-prompt {
+  background: var(--accent-subtle);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--ink);
+}
+.dlg-chip.is-user-prompt:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
 .dlg-chip[aria-pressed="true"] { background: var(--surface-3); border-color: var(--line-strong); color: var(--ink); }
-.dlg-draft-title { cursor: text; border-radius: var(--radius-xs); }
-.dlg-draft-title:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-.eg-draft-item.is-rejected .dlg-draft-title:hover { text-decoration: line-through; }
-.dlg-draft-edit { width: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; line-height: calc(20px * var(--type-scale)); }
-.dlg-report { max-height: 240px; overflow-y: auto; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); }
 
 /* Toasts: bottom-right stack, newest last */
 .dlg-toast-stack {

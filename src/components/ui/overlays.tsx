@@ -68,7 +68,8 @@ export const Popover: React.FC<{
   children: React.ReactNode;
   className?: string;
   width?: number;
-}> = ({ anchor, open, onClose, align = 'start', placement = 'below', children, className, width }) => {
+  zIndex?: number | string;
+}> = ({ anchor, open, onClose, align = 'start', placement = 'below', children, className, width, zIndex }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
@@ -122,7 +123,7 @@ export const Popover: React.FC<{
     <div
       ref={ref}
       className={cx('eg-popover', className)}
-      style={{ position: 'fixed', top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, zIndex: 'var(--z-popover)' as unknown as number }}
+      style={{ position: 'fixed', top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, zIndex: (zIndex ?? 'var(--z-popover)') as unknown as number }}
     >
       {children}
     </div>,

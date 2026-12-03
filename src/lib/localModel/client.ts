@@ -8,6 +8,7 @@
  * `{ success: false }`, never an exception, so callers can fall back to the tiny cloud model or heuristics.
  */
 import { bridgeClient } from '../bridgeClient';
+import type { OllamaModelRecommendation } from '../airGap';
 
 export type LocalModelState = 'not_installed' | 'installing' | 'installed' | 'starting' | 'ready' | 'error';
 export type LocalModelInstallPhase = 'runtime' | 'model' | 'verifying' | 'extracting';
@@ -173,5 +174,17 @@ export async function localComplete(req: LocalCompleteRequest, opts: LocalCallOp
     return { success: true, text: json.text, source: 'local', ms: Number(json.ms) || 0 };
   } catch (err) {
     return { success: false, error: errorText(err) };
+  }
+}
+
+export async function fetchOllamaModels(opts: LocalCallOptions = {}): Promise<{ available: boolean; models: OllamaModelRecommendation[] }> {
+  try {
+    const json = await requestJson('/api/ollama/tags', undefined, opts.timeoutMs ?? STATUS_TIMEOUT_MS, opts.signal);
+    return {
+      available: Boolean(json?.available),
+      models: Array.isArray(json?.models) ? json.models : [],
+    };
+  } catch {
+    return { available: false, models: [] };
   }
 }

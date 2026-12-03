@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Play, Check } from 'lucide-react';
-import { Button, Dialog, Switch } from './ui';
-import { type TaskItem } from '../types';
-import { RunNotesField } from './RunTaskDialog';
+import { Button, Dialog, Input, Switch } from './ui';
+import { type AIProviderConfig, type EffortLevel, type TaskItem } from '../types';
+import { RunNotesField, type RunStartOverrides } from './RunTaskDialog';
+import { estimateBatchCost, formatCostRange } from '../lib/agentPipeline/costEstimate';
+import { peekModelCatalog, snapshotCatalog } from '../lib/modelCatalog/catalog';
 
 export type BatchRunMode = 'sequence' | 'parallel';
 
@@ -13,22 +15,44 @@ interface BatchRunModalProps {
   tasks: TaskItem[];
   /** Tasks ticked when the modal opens. */
   initialSelectedIds: Array<string | number>;
+  aiConfig?: AIProviderConfig;
+  effort?: EffortLevel;
+  defaultMaxBatchCostUsd?: number;
   /** `notes`: the one-time notes every chosen task's run gets (empty when none). */
-  onConfirm: (selectedTasks: TaskItem[], mode: BatchRunMode, notes: string) => void;
+  onConfirm: (selectedTasks: TaskItem[], mode: BatchRunMode, notes: string, overrides?: RunStartOverrides) => void;
 }
 
 /**
  * Picks several tasks of a lane to run: click tasks to check them, then run them one after another (each waits for the
  * one before it; the rest show as Queued) or all at once.
  */
-export const BatchRunModal: React.FC<BatchRunModalProps> = ({ isOpen, onClose, tasks, initialSelectedIds, onConfirm }) => {
+export const BatchRunModal: React.FC<BatchRunModalProps> = ({
+  isOpen,
+  onClose,
+  tasks,
+  initialSelectedIds,
+  aiConfig,
+  effort,
+  defaultMaxBatchCostUsd,
+  onConfirm,
+}) => {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialSelectedIds.map(String)));
   const [parallel, setParallel] = useState(false);
   const [notes, setNotes] = useState('');
-
-  if (!isOpen) return null;
+  const [maxBatchCostInput, setMaxBatchCostInput] = useState<string>(() =>
+    defaultMaxBatchCostUsd && defaultMaxBatchCostUsd > 0 ? String(defaultMaxBatchCostUsd) : ''
+  );
+  const [useWorktree, setUseWorktree] = useState(false);
+  const [stopOnFailure, setStopOnFailure] = useState(true);
 
   const chosen = tasks.filter((t) => selected.has(String(t.id)));
+  const batchEstimate = useMemo(() => {
+    if (!aiConfig || chosen.length === 0) return null;
+    const catalog = peekModelCatalog() ?? snapshotCatalog();
+    return estimateBatchCost(chosen, aiConfig, catalog, effort);
+  }, [aiConfig, chosen, effort]);
+
+  if (!isOpen) return null;
   const toggle = (id: string | number) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -54,7 +78,15 @@ export const BatchRunModal: React.FC<BatchRunModalProps> = ({ isOpen, onClose, t
       footer={
         <>
           <label className="eg-hstack" style={{ color: 'var(--ink-muted)', cursor: 'pointer' }}>
-            <Switch checked={parallel} onChange={(e) => setParallel(e.target.checked)} aria-label="Run all at once" />
+            <Switch
+              checked={parallel}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setParallel(next);
+                if (next) setUseWorktree(true);
+              }}
+              aria-label="Run all at once"
+            />
             <span>All at once</span>
           </label>
           <span className="eg-spacer" />
@@ -67,7 +99,13 @@ export const BatchRunModal: React.FC<BatchRunModalProps> = ({ isOpen, onClose, t
             icon={Play}
             disabled={chosen.length === 0}
             onClick={() => {
-              onConfirm(chosen, parallel ? 'parallel' : 'sequence', notes.trim());
+              const parsedCap = Number(maxBatchCostInput);
+              const overrides: RunStartOverrides = {
+                ...(Number.isFinite(parsedCap) && parsedCap > 0 ? { maxBatchCostUsd: parsedCap } : {}),
+                ...(useWorktree ? { useWorktree: true } : {}),
+                stopOnFailure,
+              };
+              onConfirm(chosen, parallel ? 'parallel' : 'sequence', notes.trim(), overrides);
               onClose();
             }}
           >
@@ -110,6 +148,38 @@ export const BatchRunModal: React.FC<BatchRunModalProps> = ({ isOpen, onClose, t
       </div>
       <div style={{ marginTop: 'var(--space-4)' }}>
         <RunNotesField value={notes} onChange={setNotes} several />
+      </div>
+      <div className="eg-hstack" style={{ marginTop: 'var(--space-3)', gap: 'var(--space-4)', flexWrap: 'wrap', fontSize: 'calc(12px * var(--type-scale))', color: 'var(--ink-muted)' }}>
+        <label className="eg-hstack" style={{ gap: 8 }}>
+          <span>Max batch spend ($)</span>
+          <Input
+            type="number"
+            min={0}
+            max={1000}
+            step={0.5}
+            placeholder="No cap"
+            value={maxBatchCostInput}
+            onChange={(e) => setMaxBatchCostInput(e.target.value)}
+            aria-label="Max batch spend in USD"
+            style={{ width: 90 }}
+          />
+        </label>
+        <label className="eg-hstack" style={{ gap: 8, cursor: 'pointer' }} title="Isolate each task run in its own Git worktree">
+          <Switch checked={useWorktree} onChange={(e) => setUseWorktree(e.target.checked)} aria-label="Isolated worktrees" />
+          <span>Isolated worktrees</span>
+        </label>
+        {!parallel && (
+          <label className="eg-hstack" style={{ gap: 8, cursor: 'pointer' }} title="Halt remaining queued tasks if any task fails">
+            <Switch checked={stopOnFailure} onChange={(e) => setStopOnFailure(e.target.checked)} aria-label="Halt on failure" />
+            <span>Halt on failure</span>
+          </label>
+        )}
+        {batchEstimate && (
+          <>
+            <span className="eg-spacer" />
+            <span>{formatCostRange(batchEstimate)}</span>
+          </>
+        )}
       </div>
     </Dialog>
   );

@@ -15,15 +15,26 @@ import {
   useLocalModelInstall,
   type LocalModelMode
 } from './LocalModelSetup';
+import { fetchOllamaModels } from '../lib/localModel/client';
+import {
+  getUserRole,
+  setUserRole,
+  type ErgoUserRole,
+  type OllamaModelRecommendation,
+} from '../lib/airGap';
+import { Badge, SegmentedControl } from './ui';
 import { bridgeClient, type BridgeStatus, BRIDGE_LAUNCH_URL, DEFAULT_BRIDGE_URL, getBridgeDownload } from '../lib/bridgeClient';
 import {
+  Briefcase,
   Check,
+  Code2,
   ArrowRight,
   ArrowLeft,
   ArrowUpRight,
   Plug,
   Cpu,
   Download,
+  FileText,
   Folder,
   Shield,
   Hash,
@@ -107,7 +118,13 @@ const PROVIDERS: ProviderConfig[] = [
   }
 ];
 
-const STEPS = ['Bridge', 'AI', 'Local model'] as const;
+const STEPS = ['Bridge', 'AI', 'Local helper'] as const;
+
+const ROLE_OPTIONS: Array<{ id: ErgoUserRole; label: string; icon: typeof Code2 }> = [
+  { id: 'engineering', label: 'Engineering', icon: Code2 },
+  { id: 'product_ops', label: 'Product & Ops', icon: Briefcase },
+  { id: 'writing_docs', label: 'Docs & Research', icon: FileText },
+];
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   isOpen,
@@ -124,7 +141,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const [hasRenderedStep, setHasRenderedStep] = useState<number>(-1);
 
-  // Step 1: Bridge state
+  // Step 0: role & Bridge state
+  const [userRole, setUserRoleState] = useState<ErgoUserRole>(() => getUserRole());
+  const [showCliTools, setShowCliTools] = useState<boolean>(() => getUserRole() === 'engineering');
+  const [ollamaModels, setOllamaModels] = useState<OllamaModelRecommendation[]>([]);
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus>(() => bridgeClient.getStatus());
   const [showAdvancedBridge, setShowAdvancedBridge] = useState(false);
   const [bridgePortInput, setBridgePortInput] = useState<string>(() => {
@@ -140,7 +160,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [copiedBridgeCmd, setCopiedBridgeCmd] = useState(false);
 
   // Step 2: AI state
-  const [mode, setMode] = useState<'sub' | 'key'>('sub');
+  const [mode, setMode] = useState<'sub' | 'key'>(() => (getUserRole() === 'engineering' ? 'sub' : 'key'));
   const [provider, setProvider] = useState<ProviderChoice>('claude');
   const [authStatus, setAuthStatus] = useState<CliAuthStatus | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(false);
@@ -182,6 +202,18 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     });
     return unsub;
   }, []);
+
+  // Poll for Ollama local models when Step 2 (Local helper) is shown
+  useEffect(() => {
+    if (!isOpen || step !== 2 || !bridgeStatus.isConnected) return;
+    let alive = true;
+    void fetchOllamaModels().then((res) => {
+      if (alive && res.available) setOllamaModels(res.models);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, step, bridgeStatus.isConnected]);
 
   // Poll for bridge while looking in step 0
   useEffect(() => {
@@ -523,12 +555,30 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             {step === 0 && (
               <>
                 <div className="eg-onb-eyebrow">Step 1 of 3</div>
-                <h1 className="eg-onb-title">Connect Ergo to this computer</h1>
+                <h1 className="eg-onb-title">
+                  {userRole === 'engineering' ? 'Connect Ergo to this computer' : 'Set up your Ergo workspace'}
+                </h1>
                 <p className="eg-onb-lede">
-                  Ergo Bridge is a small helper app. It lets Ergo use your AI subscription, read your project files and run tools — all locally.
+                  {userRole === 'engineering'
+                    ? 'Ergo Bridge is a small helper app. It lets Ergo use your AI subscription, read your project files and run tools — all locally.'
+                    : 'Ergo Bridge connects Ergo to your local folders and documents. Or start in Browser Preview to try tasks and checklists right away.'}
                 </p>
 
                 <div className="eg-onb-body">
+                  <div className="eg-field">
+                    <span className="eg-field-label">What will you use Ergo for?</span>
+                    <SegmentedControl
+                      label="Primary workflow"
+                      options={ROLE_OPTIONS.map((r) => ({ id: r.id, label: r.label, icon: r.icon }))}
+                      value={userRole}
+                      onChange={(next) => {
+                        setUserRoleState(next);
+                        setUserRole(next);
+                        setMode(next === 'engineering' ? 'sub' : 'key');
+                        setShowCliTools(next === 'engineering');
+                      }}
+                    />
+                  </div>
                   <div className="eg-onb-status">
                     <span className={`eg-onb-orb ${isBridgeOk ? 'is-ok' : 'is-searching'}`}>
                       {isBridgeOk ? <Check size={22} strokeWidth={2.25} /> : <Plug size={22} strokeWidth={1.75} />}
@@ -647,29 +697,43 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 </p>
 
                 <div className="eg-onb-body">
-                  {/* Segmented control: My subscription / API key */}
-                  <div className="eg-seg" role="radiogroup" style={{ alignSelf: 'flex-start' }}>
+                  {userRole !== 'engineering' && !showCliTools ? (
                     <button
                       type="button"
-                      className="eg-seg-item"
-                      role="radio"
-                      data-mode="sub"
-                      aria-checked={mode === 'sub'}
-                      onClick={() => setMode('sub')}
+                      className="eg-onb-disclose"
+                      onClick={() => {
+                        setShowCliTools(true);
+                        setMode('sub');
+                      }}
                     >
-                      My subscription
+                      <ChevronRight size={14} strokeWidth={1.75} />
+                      Developer CLI tools (Claude Code, Codex, Antigravity)
                     </button>
-                    <button
-                      type="button"
-                      className="eg-seg-item"
-                      role="radio"
-                      data-mode="key"
-                      aria-checked={mode === 'key'}
-                      onClick={() => setMode('key')}
-                    >
-                      API key
-                    </button>
-                  </div>
+                  ) : (
+                    /* Segmented control: My subscription / API key */
+                    <div className="eg-seg" role="radiogroup" style={{ alignSelf: 'flex-start' }}>
+                      <button
+                        type="button"
+                        className="eg-seg-item"
+                        role="radio"
+                        data-mode="sub"
+                        aria-checked={mode === 'sub'}
+                        onClick={() => setMode('sub')}
+                      >
+                        My subscription
+                      </button>
+                      <button
+                        type="button"
+                        className="eg-seg-item"
+                        role="radio"
+                        data-mode="key"
+                        aria-checked={mode === 'key'}
+                        onClick={() => setMode('key')}
+                      >
+                        API key
+                      </button>
+                    </div>
+                  )}
 
                   {/* 2x2 Provider tiles */}
                   <div className="eg-onb-tiles" role="radiogroup" aria-label="Provider">
@@ -836,13 +900,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               </>
             )}
 
-            {/* ──────── STEP 3: Add a small local model (optional) ──────── */}
+            {/* ──────── STEP 3: Local Fast Helper (optional) ──────── */}
             {step === 2 && (
               <>
                 <div className="eg-onb-eyebrow">Step 3 of 3 · Optional</div>
-                <h1 className="eg-onb-title">Add a small local model</h1>
+                <h1 className="eg-onb-title">Add the Local Fast Helper</h1>
                 <p className="eg-onb-lede">
-                  Qwen 2.5 Coder 0.5B runs on this computer for quick background decisions and autocomplete. What it reads stays here.
+                  Qwen 2.5 Coder 0.5B runs privately on this computer for inline autocomplete and task-shape triage. For full offline task execution, connect an Ollama 7B–32B model.
                 </p>
 
                 <div className="eg-onb-body">
@@ -886,6 +950,17 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       <Shield size={14} strokeWidth={1.75} />
                       <span>No admin rights needed · remove it anytime in Settings</span>
                     </div>
+                    {ollamaModels.length > 0 && (
+                      <div style={{ flexWrap: 'wrap', gap: 6 }}>
+                        <Cpu size={14} strokeWidth={1.75} />
+                        <span>Ollama detected:</span>
+                        {ollamaModels.slice(0, 3).map((m) => (
+                          <Badge key={m.name} tone="accent">
+                            {m.name} · {m.tierLabel}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </>
@@ -940,16 +1015,27 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
           {/* Primary next action */}
           {step === 0 && (
-            <button
-              type="button"
-              className="eg-btn eg-btn-primary eg-btn-lg"
-              id="next"
-              disabled={!isBridgeOk}
-              onClick={() => navigateTo(1)}
-            >
-              Continue
-              <ArrowRight size={16} strokeWidth={1.75} />
-            </button>
+            <>
+              {!isBridgeOk && (
+                <button
+                  type="button"
+                  className="eg-btn eg-btn-secondary eg-btn-lg"
+                  onClick={handleFinish}
+                >
+                  Continue in Browser Preview
+                </button>
+              )}
+              <button
+                type="button"
+                className="eg-btn eg-btn-primary eg-btn-lg"
+                id="next"
+                disabled={!isBridgeOk}
+                onClick={() => navigateTo(1)}
+              >
+                Continue
+                <ArrowRight size={16} strokeWidth={1.75} />
+              </button>
+            </>
           )}
 
           {step === 1 && (

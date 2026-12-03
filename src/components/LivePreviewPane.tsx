@@ -11,17 +11,21 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ExternalLink, Globe, Laptop, MonitorSmartphone, RefreshCw, Smartphone, SquareTerminal, Tablet, Trash2 } from 'lucide-react';
 import { fetchRunChanges, type RunChangedFile } from '../lib/ideLinks';
 import {
+  buildDevServerProxyUrl,
   isPreviewableFile,
   listDevServers,
   normalizeLocalUrl,
   openPreviewSession,
+  previewFileKind,
   previewFileUrl,
   useBridgeSupportsPreview,
   type DevServer,
   type PreviewConsoleEntry,
   type PreviewSession,
 } from '../lib/preview';
-import { Badge, Button, EmptyState, IconButton, Input, SegmentedControl, cx } from './ui';
+import { bridgeClient } from '../lib/bridgeClient';
+import { MarkdownRenderer } from './MarkdownRenderer';
+import { Badge, Button, EmptyState, IconButton, Input, SegmentedControl, Switch, cx } from './ui';
 
 type Device = 'desktop' | 'tablet' | 'mobile';
 const DEVICE_WIDTH: Record<Device, number | null> = { desktop: null, tablet: 768, mobile: 390 };
@@ -64,6 +68,13 @@ export const LivePreviewPane: React.FC<LivePreviewPaneProps> = ({ runId, runActi
   const [reloadNonce, setReloadNonce] = useState(0);
   const [entries, setEntries] = useState<PreviewConsoleEntry[]>([]);
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [useConsoleProxy, setUseConsoleProxy] = useState(true);
+  const [richContent, setRichContent] = useState<
+    | { kind: 'markdown'; text: string }
+    | { kind: 'table'; headers: string[]; rows: string[][]; activeSheet?: string; sheetNames?: string[]; totalRows?: number }
+    | { kind: 'error'; message: string }
+    | null
+  >(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const entryId = useRef(0);
   const userPicked = useRef(false);
@@ -179,9 +190,65 @@ export const LivePreviewPane: React.FC<LivePreviewPaneProps> = ({ runId, runActi
 
   const src = useMemo(() => {
     if (!source) return null;
-    if (source.kind === 'url') return source.url;
+    if (source.kind === 'url') {
+      if (useConsoleProxy) {
+        return buildDevServerProxyUrl(source.url) || source.url;
+      }
+      return source.url;
+    }
     return session ? previewFileUrl(session, source.path) : null;
-  }, [source, session]);
+  }, [source, session, useConsoleProxy]);
+
+  const fileKind = source?.kind === 'file' ? previewFileKind(source.path) : 'html';
+
+  useEffect(() => {
+    if (!source || source.kind !== 'file' || !session) {
+      setRichContent(null);
+      return;
+    }
+    const kind = previewFileKind(source.path);
+    if (kind !== 'markdown' && kind !== 'table') {
+      setRichContent(null);
+      return;
+    }
+    let cancelled = false;
+    setRichContent(null);
+    void (async () => {
+      try {
+        if (kind === 'markdown') {
+          const url = previewFileUrl(session, source.path);
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const text = await res.text();
+          if (!cancelled) setRichContent({ kind: 'markdown', text });
+        } else {
+          const absPath = session.root ? `${session.root.replace(/[\\/]+$/, '')}/${source.path}` : source.path;
+          const res = await bridgeClient.fetch('/api/docs/extract', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: absPath, maxRows: 100 }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not parse spreadsheet.');
+          if (!cancelled) {
+            setRichContent({
+              kind: 'table',
+              headers: Array.isArray(data.headers) ? data.headers : [],
+              rows: Array.isArray(data.rows) ? data.rows : [],
+              activeSheet: data.activeSheet,
+              sheetNames: data.sheetNames,
+              totalRows: data.totalRows,
+            });
+          }
+        }
+      } catch (err: any) {
+        if (!cancelled) setRichContent({ kind: 'error', message: err?.message || 'Preview load failed.' });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [source, session, reloadNonce]);
 
   const choose = (key: string) => {
     userPicked.current = true;
@@ -323,6 +390,47 @@ export const LivePreviewPane: React.FC<LivePreviewPaneProps> = ({ runId, runActi
         />
       ) : source?.kind === 'file' && !session ? (
         <div className="eg-preview-hint">{sessionError || 'Opening the preview…'}</div>
+      ) : src && fileKind === 'image' ? (
+        <div className="eg-preview-stage" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, overflow: 'auto' }}>
+          <img src={`${src}#${reloadNonce}`} alt={source?.kind === 'file' ? source.path : 'Preview'} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 6 }} />
+        </div>
+      ) : src && (fileKind === 'markdown' || fileKind === 'table') ? (
+        <div className="eg-preview-stage" style={{ padding: 16, overflow: 'auto' }}>
+          {!richContent ? (
+            <div className="eg-preview-hint">Loading preview…</div>
+          ) : richContent.kind === 'error' ? (
+            <div className="eg-preview-hint is-error">{richContent.message}</div>
+          ) : richContent.kind === 'markdown' ? (
+            <MarkdownRenderer content={richContent.text} />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {richContent.activeSheet && <Badge>{richContent.activeSheet}</Badge>}
+                {typeof richContent.totalRows === 'number' && <Badge>{richContent.totalRows} total rows</Badge>}
+              </div>
+              <div className="md-table-wrapper">
+                <table className="md-table">
+                  <thead className="md-thead">
+                    <tr className="md-tr">
+                      {richContent.headers.map((h, i) => (
+                        <th key={i} className="md-th">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="md-tbody">
+                    {richContent.rows.map((row, rIdx) => (
+                      <tr key={rIdx} className="md-tr">
+                        {row.map((cell, cIdx) => (
+                          <td key={cIdx} className="md-td">{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
       ) : src ? (
         <div className="eg-preview-stage">
           <div className={cx('eg-preview-device', `is-${device}`)} style={width ? { width } : undefined}>
@@ -344,11 +452,21 @@ export const LivePreviewPane: React.FC<LivePreviewPaneProps> = ({ runId, runActi
         <div className="eg-preview-console" role="log" aria-label="Preview console">
           <div className="eg-preview-console-head">
             <span>Console</span>
+            {source?.kind === 'url' && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 10 }}>
+                <Switch
+                  checked={useConsoleProxy}
+                  onChange={(e) => setUseConsoleProxy(e.target.checked)}
+                  aria-label="Capture dev-server console via proxy"
+                />
+                <span className="eg-subtle" style={{ fontSize: 11 }}>Proxy capture</span>
+              </div>
+            )}
             <span className="eg-spacer" />
             <IconButton icon={Trash2} size="sm" label="Clear console" disabled={entries.length === 0} onClick={() => setEntries([])} />
           </div>
-          {source?.kind === 'url' ? (
-            <div className="eg-preview-hint">Console capture works for pages from this run only. Use your browser’s developer tools for dev servers.</div>
+          {source?.kind === 'url' && !useConsoleProxy ? (
+            <div className="eg-preview-hint">Enable Proxy capture to inspect console logs and runtime errors from this dev server.</div>
           ) : entries.length === 0 ? (
             <div className="eg-preview-hint">No console output.</div>
           ) : (

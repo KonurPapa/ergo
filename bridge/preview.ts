@@ -15,6 +15,123 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const PREVIEW_FILE_PREFIX = '/api/preview/s/';
+export const PREVIEW_PROXY_PREFIX = '/api/preview/proxy/';
+
+/**
+ * Proxies a local dev server (`http://127.0.0.1:<port>/<restPath>`) so HTML pages get
+ * CONSOLE_BRIDGE_SCRIPT injected and console logs/errors stream back to Ergo's preview pane.
+ * Strictly localhost-only (`1024 <= port <= 65535`) and refuses proxying Ergo's own bridge port.
+ */
+export async function handleDevServerProxy(
+  req: IncomingMessage,
+  res: ServerResponse,
+  port: number,
+  restPath: string,
+  bridgePort?: number
+): Promise<void> {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535 || (bridgePort && port === bridgePort)) {
+    sendText(res, 400, `Refusing to proxy port ${port}.`);
+    return;
+  }
+
+  res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  const targetPath = restPath.startsWith('/') ? restPath : `/${restPath}`;
+  const fwdHeaders: Record<string, string | string[]> = {};
+  for (const [k, v] of Object.entries(req.headers)) {
+    if (!v) continue;
+    const lk = k.toLowerCase();
+    if (lk === 'host' || lk === 'accept-encoding' || lk === 'origin' || lk === 'referer' || lk === 'cookie') continue;
+    fwdHeaders[k] = v;
+  }
+  fwdHeaders.host = `127.0.0.1:${port}`;
+  fwdHeaders['accept-encoding'] = 'identity';
+
+  await new Promise<void>((resolve) => {
+    const upstream = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        method: req.method || 'GET',
+        path: targetPath,
+        headers: fwdHeaders,
+        timeout: 15_000,
+      },
+      (upRes) => {
+        const ct = String(upRes.headers['content-type'] || '');
+        const isHtml = ct.toLowerCase().includes('text/html');
+        res.statusCode = upRes.statusCode || 200;
+        for (const [k, v] of Object.entries(upRes.headers)) {
+          if (!v) continue;
+          const lk = k.toLowerCase();
+          if (
+            lk === 'content-security-policy' ||
+            lk === 'x-frame-options' ||
+            lk === 'content-length' ||
+            lk === 'transfer-encoding' ||
+            lk === 'content-encoding'
+          ) {
+            continue;
+          }
+          res.setHeader(k, v);
+        }
+
+        if (!isHtml) {
+          upRes.pipe(res);
+          upRes.on('end', () => resolve());
+          upRes.on('error', () => {
+            if (!res.headersSent) sendText(res, 502, 'Upstream dev server error');
+            resolve();
+          });
+          return;
+        }
+
+        const chunks: Buffer[] = [];
+        let total = 0;
+        upRes.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total <= 10 * 1024 * 1024) chunks.push(chunk);
+        });
+        upRes.on('end', () => {
+          const html = Buffer.concat(chunks).toString('utf-8');
+          const injected = injectConsoleBridge(html);
+          res.end(injected);
+          resolve();
+        });
+        upRes.on('error', () => {
+          if (!res.headersSent) sendText(res, 502, 'Upstream dev server error');
+          resolve();
+        });
+      }
+    );
+
+    upstream.on('timeout', () => {
+      upstream.destroy();
+      if (!res.headersSent) sendText(res, 504, 'Dev server request timed out');
+      resolve();
+    });
+    upstream.on('error', () => {
+      if (!res.headersSent) sendText(res, 502, `Could not reach dev server on 127.0.0.1:${port}`);
+      resolve();
+    });
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      req.pipe(upstream);
+    } else {
+      upstream.end();
+    }
+  });
+}
 
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_SESSIONS = 64;
@@ -64,6 +181,7 @@ const MIME: Record<string, string> = {
   '.md': 'text/plain; charset=utf-8',
   '.csv': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
+  '.pdf': 'application/pdf',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',

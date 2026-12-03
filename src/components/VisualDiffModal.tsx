@@ -10,24 +10,32 @@ import {
   FileDiff,
   FileMinus,
   FilePlus,
+  GitBranch,
+  GitCommitHorizontal,
+  GitPullRequest,
   Loader2,
   Maximize2,
   Rows2,
+  Trash2,
   Undo2,
 } from 'lucide-react';
 import {
+  cleanupRunWorktree,
+  commitRunAndPr,
   fetchRunCheckpoints,
   fetchRunDiff,
+  mergeRunWorktree,
   openFileRef,
   openRunFileDiff,
   revertRunChanges,
   revertRunFile,
+  revertRunHunk,
   showAppToast,
   type RunChangedFile,
   type RunDiffPayload,
 } from '../lib/ideLinks';
-import { buildSplitRows, parseUnifiedDiff, summarizeFileChange } from '../lib/diffParser';
-import { askConfirm, Badge, Button, Dialog, EmptyState, Icon, IconButton, SegmentedControl } from './ui';
+import { buildSplitRows, parseUnifiedDiff, summarizeFileChange, type ParsedDiffHunk } from '../lib/diffParser';
+import { askConfirm, Badge, Banner, Button, Dialog, EmptyState, Field, Icon, IconButton, Input, SegmentedControl, Switch } from './ui';
 
 type DiffViewMode = 'unified' | 'split';
 
@@ -115,6 +123,18 @@ export const InlineDiffView: React.FC<{
   );
 };
 
+function buildHunkPatch(filePath: string, hunk: ParsedDiffHunk): string {
+  const clean = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const body = hunk.lines
+    .map((l) => {
+      if (l.kind === 'add') return `+${l.text}`;
+      if (l.kind === 'del') return `-${l.text}`;
+      return ` ${l.text}`;
+    })
+    .join('\n');
+  return `--- a/${clean}\n+++ b/${clean}\n${hunk.header}\n${body}\n`;
+}
+
 export interface VisualDiffModalProps {
   open: boolean;
   onClose: () => void;
@@ -154,7 +174,17 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
   const [selectedFile, setSelectedFile] = useState<string | null>(initialFile ?? null);
   const [viewMode, setViewMode] = useState<DiffViewMode>('unified');
   const [revertingFile, setRevertingFile] = useState<string | null>(null);
+  const [revertingHunk, setRevertingHunk] = useState<number | null>(null);
   const [revertingAll, setRevertingAll] = useState(false);
+  const [mergingWorktree, setMergingWorktree] = useState(false);
+  const [commitOpen, setCommitOpen] = useState(false);
+  const [commitMessage, setCommitMessage] = useState('');
+  const [branchName, setBranchName] = useState('');
+  const [pushBranch, setPushBranch] = useState(false);
+  const [createPr, setCreatePr] = useState(false);
+  const [prTitle, setPrTitle] = useState('');
+  const [prBody, setPrBody] = useState('');
+  const [isCommitting, setIsCommitting] = useState(false);
   const [loadedSingleDiffs, setLoadedSingleDiffs] = useState<Record<string, string>>({});
   /** path → labels of the run steps (checkpoints) that changed it: the zero-token "why" for each file. */
   const [stepsByPath, setStepsByPath] = useState<Record<string, string[]>>({});
@@ -284,6 +314,91 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
     onClose();
   };
 
+  const handleDiscardHunk = async (file: RunChangedFile, hunk: ParsedDiffHunk, hunkIndex: number) => {
+    setRevertingHunk(hunkIndex);
+    const patch = buildHunkPatch(file.path, hunk);
+    const res = await revertRunHunk(runId, file.path, patch, { root: payload?.root ?? root });
+    setRevertingHunk(null);
+    if (!res.success) {
+      showAppToast('error', "Couldn't discard hunk", res.error || 'Failed to revert hunk.');
+      return;
+    }
+    showAppToast('success', 'Hunk discarded', `Reverted hunk in ${splitPath(file.path).name}.`);
+    onReverted?.();
+    await loadDiff();
+  };
+
+  const effectiveRoot = payload?.root ?? root;
+  const isWorktreeRoot = Boolean(effectiveRoot && /[\\/]\.ergo[\\/]worktrees[\\/]/.test(effectiveRoot));
+  const worktreeRepoRoot = isWorktreeRoot && effectiveRoot ? effectiveRoot.replace(/[\\/]\.ergo[\\/]worktrees[\\/].*$/, '') : undefined;
+
+  const handleApplyWorktree = async () => {
+    if (!worktreeRepoRoot) return;
+    setMergingWorktree(true);
+    const res = await mergeRunWorktree(runId, { root: worktreeRepoRoot, cleanup: true });
+    setMergingWorktree(false);
+    if (!res.ok) {
+      showAppToast('error', 'Worktree merge failed', res.error || 'Could not apply worktree changes.');
+      return;
+    }
+    showAppToast('success', 'Worktree changes applied', `Applied ${res.appliedFiles.length} file(s) into workspace.`);
+    onReverted?.();
+    onClose();
+  };
+
+  const handleDiscardWorktree = async () => {
+    if (!worktreeRepoRoot) return;
+    const confirmed = await askConfirm({
+      title: 'Discard isolated worktree?',
+      text: 'This deletes the ephemeral worktree and its branch without touching your main working tree.',
+      confirmLabel: 'Discard worktree',
+      danger: true,
+    });
+    if (!confirmed) return;
+    setMergingWorktree(true);
+    await cleanupRunWorktree(runId, { root: worktreeRepoRoot });
+    setMergingWorktree(false);
+    showAppToast('info', 'Worktree discarded', 'Removed isolated worktree.');
+    onReverted?.();
+    onClose();
+  };
+
+  const handleOpenCommitModal = () => {
+    const defaultMsg = title ? `ergo: ${title.replace(/^Review changes\s*—?\s*/i, '').trim()}` : `ergo: apply run ${runId}`;
+    setCommitMessage(defaultMsg);
+    setPrTitle(defaultMsg);
+    setPrBody(`Automated changes from Ergo run \`${runId}\` (${files.length} file(s) changed).`);
+    setCommitOpen(true);
+  };
+
+  const handleCommitSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commitMessage.trim()) return;
+    setIsCommitting(true);
+    const res = await commitRunAndPr({
+      root: effectiveRoot,
+      files: files.map((f) => f.path),
+      message: commitMessage.trim(),
+      branchName: branchName.trim() || undefined,
+      push: pushBranch || createPr,
+      createPr,
+      prTitle: prTitle.trim() || undefined,
+      prBody: prBody.trim() || undefined,
+    });
+    setIsCommitting(false);
+    if (!res.ok) {
+      showAppToast('error', 'Commit / PR failed', res.error || 'Git operation failed.');
+      return;
+    }
+    setCommitOpen(false);
+    showAppToast(
+      'success',
+      res.prUrl ? 'Pull Request created' : 'Committed changes',
+      res.prUrl ? `Opened PR on ${res.branch}: ${res.prUrl}` : `Committed ${res.commitSha || ''} on ${res.branch || 'branch'}.`,
+    );
+    if (res.prUrl) window.open(res.prUrl, '_blank', 'noopener,noreferrer');
+  };
+
   if (!open) return null;
 
   return (
@@ -327,12 +442,39 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
             </Button>
           )}
           <span className="eg-spacer" />
+          {files.length > 0 && payload?.git && !isWorktreeRoot && (
+            <Button
+              variant="secondary"
+              icon={GitPullRequest}
+              disabled={Boolean(active) || loading}
+              onClick={handleOpenCommitModal}
+            >
+              Commit / PR
+            </Button>
+          )}
           <Button variant="primary" icon={Check} onClick={onClose}>
             Accept &amp; keep
           </Button>
         </>
       }
     >
+      {isWorktreeRoot && worktreeRepoRoot && (
+        <Banner
+          tone="neutral"
+          title="Isolated worktree run"
+          text="These edits were made inside an isolated Git worktree. Apply them into your working tree or discard the worktree."
+          actions={
+            <>
+              <Button size="sm" variant="primary" icon={GitBranch} disabled={mergingWorktree} onClick={() => void handleApplyWorktree()}>
+                {mergingWorktree ? 'Applying…' : 'Apply to workspace'}
+              </Button>
+              <Button size="sm" variant="danger" icon={Trash2} disabled={mergingWorktree} onClick={() => void handleDiscardWorktree()}>
+                Discard worktree
+              </Button>
+            </>
+          }
+        />
+      )}
       {loading && !payload ? (
         <div className="eg-diff-loading">
           <Loader2 size={16} className="spin-animate" />
@@ -449,7 +591,21 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
                               <tr className="eg-diff-row is-hunk">
                                 <td className="eg-diff-ln" colSpan={2} />
                                 <td className="eg-diff-sign" />
-                                <td className="eg-diff-code">{hunk.header}</td>
+                                <td className="eg-diff-code">
+                                  <div className="eg-hstack" style={{ justifyContent: 'space-between' }}>
+                                    <span>{hunk.header}</span>
+                                    {activeFile.status === 'modified' && (
+                                      <IconButton
+                                        icon={Undo2}
+                                        size="sm"
+                                        label="Discard this hunk"
+                                        title="Discard this hunk"
+                                        disabled={Boolean(active) || revertingHunk === hIdx}
+                                        onClick={() => void handleDiscardHunk(activeFile, hunk, hIdx)}
+                                      />
+                                    )}
+                                  </div>
+                                </td>
                               </tr>
                               {hunk.lines.map((line, lIdx) => (
                                 <tr key={`${hIdx}-${lIdx}`} className={`eg-diff-row is-${line.kind}`}>
@@ -505,6 +661,58 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
             )}
           </div>
         </div>
+      )}
+      {commitOpen && (
+        <Dialog
+          open={commitOpen}
+          title="Commit & Open Pull Request"
+          description={`Stage ${files.length} changed file(s) in git and optionally push or open a GitHub PR.`}
+          onClose={() => setCommitOpen(false)}
+          width={500}
+          footer={
+            <>
+              <span className="eg-spacer" />
+              <Button variant="ghost" onClick={() => setCommitOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" type="submit" form="eg-commit-pr-form" icon={createPr ? GitPullRequest : GitCommitHorizontal} disabled={isCommitting || !commitMessage.trim()}>
+                {isCommitting ? 'Working…' : createPr ? 'Commit & Open PR' : 'Commit'}
+              </Button>
+            </>
+          }
+        >
+          <form id="eg-commit-pr-form" onSubmit={(e) => void handleCommitSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <Field label="Commit message">
+              <Input value={commitMessage} onChange={(e) => setCommitMessage(e.target.value)} required />
+            </Field>
+            <Field label="Branch name (optional)" help="Leave blank to commit on the current branch.">
+              <Input mono placeholder="feat/ergo-update" value={branchName} onChange={(e) => setBranchName(e.target.value)} />
+            </Field>
+            <label className="eg-hstack" style={{ gap: 8, cursor: 'pointer', fontSize: 'calc(13px * var(--type-scale))' }}>
+              <Switch checked={pushBranch || createPr} disabled={createPr} onChange={(e) => setPushBranch(e.target.checked)} aria-label="Push branch to origin" />
+              <span>Push branch to origin</span>
+            </label>
+            <label className="eg-hstack" style={{ gap: 8, cursor: 'pointer', fontSize: 'calc(13px * var(--type-scale))' }}>
+              <Switch checked={createPr} onChange={(e) => setCreatePr(e.target.checked)} aria-label="Open GitHub Pull Request" />
+              <span>Open GitHub Pull Request</span>
+            </label>
+            {createPr && (
+              <>
+                <Field label="PR title">
+                  <Input value={prTitle} onChange={(e) => setPrTitle(e.target.value)} />
+                </Field>
+                <Field label="PR description">
+                  <textarea
+                    className="eg-input"
+                    rows={3}
+                    value={prBody}
+                    onChange={(e) => setPrBody(e.target.value)}
+                  />
+                </Field>
+              </>
+            )}
+          </form>
+        </Dialog>
       )}
     </Dialog>
   );

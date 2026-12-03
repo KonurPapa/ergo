@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
-import { Button, Dialog, Switch } from './ui';
+import { Badge, Button, Dialog, Input, Switch } from './ui';
 import { MOD } from '../lib/shortcuts';
 import { cleanAndUnescapeMarkdown } from '../lib/parser';
-import { type TaskItem } from '../types';
+import { estimateBatchCost, estimateTaskCost, formatCostRange } from '../lib/agentPipeline/costEstimate';
+import { peekModelCatalog, snapshotCatalog } from '../lib/modelCatalog/catalog';
+import { type AIProviderConfig, type EffortLevel, type TaskItem } from '../types';
 
 /** One swim lane (a task list file) and its tasks, in document order. */
 export interface RunLane {
@@ -12,10 +14,17 @@ export interface RunLane {
   tasks: TaskItem[];
 }
 
+export interface RunStartOverrides {
+  maxTaskCostUsd?: number;
+  maxBatchCostUsd?: number;
+  useWorktree?: boolean;
+  stopOnFailure?: boolean;
+}
+
 /** What the Run screen (top bar) starts. */
 export type RunScreenChoice =
-  | { scope: 'task'; task: TaskItem; notes: string }
-  | { scope: 'lane' | 'next'; tasks: TaskItem[]; lane: RunLane; parallel: boolean; notes: string };
+  | { scope: 'task'; task: TaskItem; notes: string; overrides?: RunStartOverrides }
+  | { scope: 'lane' | 'next'; tasks: TaskItem[]; lane: RunLane; parallel: boolean; notes: string; overrides?: RunStartOverrides };
 
 /** A confirm-before-run request for one task (its Run, Resume, Run again, Queue…). */
 export interface RunTaskRequest {
@@ -24,7 +33,10 @@ export interface RunTaskRequest {
   title: string;
   confirmLabel: string;
   description?: React.ReactNode;
-  onConfirm: (notes: string) => void;
+  aiConfig?: AIProviderConfig;
+  effort?: EffortLevel;
+  defaultMaxCostUsd?: number;
+  onConfirm: (notes: string, overrides?: RunStartOverrides) => void;
 }
 
 export type RunDialogRequest = RunTaskRequest | { kind: 'screen' };
@@ -81,9 +93,25 @@ const RunFooter: React.FC<{ label: string; disabled?: boolean; onCancel: () => v
  */
 export const RunTaskDialog: React.FC<{ request: RunTaskRequest; onClose: () => void }> = ({ request, onClose }) => {
   const [notes, setNotes] = useState('');
+  const [maxCostInput, setMaxCostInput] = useState<string>(() =>
+    request.defaultMaxCostUsd && request.defaultMaxCostUsd > 0 ? String(request.defaultMaxCostUsd) : ''
+  );
+  const [useWorktree, setUseWorktree] = useState(false);
+
+  const estimate = useMemo(() => {
+    if (!request.aiConfig) return null;
+    const catalog = peekModelCatalog() ?? snapshotCatalog();
+    return estimateTaskCost(request.task, request.aiConfig, catalog, request.effort);
+  }, [request.task, request.aiConfig, request.effort]);
+
   const confirm = () => {
     onClose();
-    request.onConfirm(notes.trim());
+    const parsedCap = Number(maxCostInput);
+    const overrides: RunStartOverrides = {
+      ...(Number.isFinite(parsedCap) && parsedCap > 0 ? { maxTaskCostUsd: parsedCap } : {}),
+      ...(useWorktree ? { useWorktree: true } : {}),
+    };
+    request.onConfirm(notes.trim(), Object.keys(overrides).length > 0 ? overrides : undefined);
   };
   return (
     <Dialog title={request.title} description={request.description} onClose={onClose} width={520} className="run-dialog" footer={<RunFooter label={request.confirmLabel} onCancel={onClose} onConfirm={confirm} />}>
@@ -96,7 +124,39 @@ export const RunTaskDialog: React.FC<{ request: RunTaskRequest; onClose: () => v
         }}
       >
         <div className="run-dialog-task">{titleOf(request.task)}</div>
+        {estimate && (
+          <div className="eg-hstack" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-3)', fontSize: 'calc(12px * var(--type-scale))', color: 'var(--ink-muted)' }}>
+            <span className="eg-hstack" style={{ gap: 6 }}>
+              <Badge tone={estimate.mode === 'direct' ? 'success' : 'accent'}>
+                {estimate.mode === 'direct' ? 'Direct mode' : 'Multi-agent'}
+              </Badge>
+              <span>{estimate.modelLabel}</span>
+            </span>
+            <span>{formatCostRange(estimate)}</span>
+          </div>
+        )}
         <RunNotesField value={notes} onChange={setNotes} autoFocus />
+        <div className="eg-hstack" style={{ marginTop: 'var(--space-3)', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
+          <label className="eg-hstack" style={{ gap: 8, fontSize: 'calc(12px * var(--type-scale))', color: 'var(--ink-muted)' }}>
+            <span>Max spend ($)</span>
+            <Input
+              type="number"
+              min={0}
+              max={500}
+              step={0.25}
+              placeholder="No cap"
+              value={maxCostInput}
+              onChange={(e) => setMaxCostInput(e.target.value)}
+              aria-label="Max spend in USD"
+              style={{ width: 90 }}
+            />
+          </label>
+          <span className="eg-spacer" />
+          <label className="eg-hstack" style={{ gap: 8, fontSize: 'calc(12px * var(--type-scale))', color: 'var(--ink-muted)', cursor: 'pointer' }} title="Run edits in an ephemeral Git worktree instead of the live working tree">
+            <Switch checked={useWorktree} onChange={(e) => setUseWorktree(e.target.checked)} aria-label="Isolated worktree" />
+            <span>Isolated worktree</span>
+          </label>
+        </div>
       </div>
     </Dialog>
   );
@@ -107,6 +167,8 @@ interface RunScreenProps {
   selectedTaskId: string | number | null;
   /** Tasks running or waiting in the queue: the lane options skip them. */
   busyIds: Set<string>;
+  aiConfig?: AIProviderConfig;
+  effort?: EffortLevel;
   onClose: () => void;
   onRun: (choice: RunScreenChoice) => void;
 }
@@ -115,7 +177,7 @@ interface RunScreenProps {
  * The top bar's Run screen: run the selected task, every open task of a list, or the next N tasks of a list in order,
  * with optional one-time notes for the run.
  */
-export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, busyIds, onClose, onRun }) => {
+export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, busyIds, aiConfig, effort, onClose, onRun }) => {
   const allTasks = useMemo(() => lanes.flatMap((l) => l.tasks), [lanes]);
   const selected = selectedTaskId == null ? undefined : allTasks.find((t) => String(t.id) === String(selectedTaskId));
   const selectedBusy = selected ? busyIds.has(String(selected.id)) : false;
@@ -138,6 +200,11 @@ export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, bus
   const nextTasks = fromTasks.slice(0, n);
 
   const chosen: TaskItem[] = scope === 'task' ? (selected ? [selected] : []) : scope === 'lane' ? openTasks : nextTasks;
+  const batchEstimate = useMemo(() => {
+    if (!aiConfig || chosen.length === 0) return null;
+    const catalog = peekModelCatalog() ?? snapshotCatalog();
+    return estimateBatchCost(chosen, aiConfig, catalog, effort);
+  }, [aiConfig, chosen, effort]);
   const canRun = scope === 'task' ? Boolean(selected) && !selectedBusy : chosen.length > 0;
   const label =
     scope === 'task'
@@ -266,6 +333,12 @@ export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, bus
           )}
         </div>
         <RunNotesField value={notes} onChange={setNotes} several={scope !== 'task'} />
+        {batchEstimate && (
+          <div className="eg-hstack" style={{ justifyContent: 'space-between', marginTop: 'var(--space-2)', fontSize: 'calc(12px * var(--type-scale))', color: 'var(--ink-muted)' }}>
+            <span>{batchEstimate.modelLabel}</span>
+            <span>{formatCostRange(batchEstimate)}</span>
+          </div>
+        )}
       </div>
     </Dialog>
   );

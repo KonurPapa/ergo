@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { askConfirm } from './ui/askDialogs';
-import { type ProjectData, type FolderMetadata, type AgentPipelineOptions, type ModelDataSettings, type AutocompleteSettings } from '../types';
+import { type ProjectData, type FolderMetadata, type AgentPipelineOptions, type ModelDataSettings, type AutocompleteSettings, type TaskItem } from '../types';
+import type { ExportBriefLike } from '../lib/projectExport';
+import { ProjectUsagePanel } from './ProjectUsagePanel';
 import { Button, IconButton, Input, Switch, SegmentedControl, SettingsGroup, SettingsRow, StatusDot } from './ui';
+import { isAirGapMode, setAirGapMode } from '../lib/airGap';
 import { setProjectDisplayName } from '../lib/projectNames';
 import { getReviewMode, setReviewMode, type ReviewMode } from '../lib/reviewMode';
 import { subscribePrefs } from '../lib/userPrefs';
@@ -83,6 +86,8 @@ export interface SettingsModalProps {
   onSetAutocompleteSettings?: (next: import('../types').AutocompleteSettings) => void;
   onExportProject?: () => void;
   onOpenRawMarkdownModal?: () => void;
+  tasks?: TaskItem[];
+  briefs?: ExportBriefLike[];
   /** Takes the open project off Ergo's list (App asks first; its files are kept). */
   onRemoveProject?: () => void;
   /** Local AI model preference; 'unset' behaves like cloud. */
@@ -437,6 +442,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onExportProject,
   onRemoveProject,
   onOpenRawMarkdownModal,
+  tasks = [],
+  briefs = [],
   localModelMode = 'unset',
   onSetLocalModelMode,
   tinyCloudModelLabel,
@@ -632,6 +639,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         setIsBetaEnabled={setIsBetaEnabled}
         onExportProject={onExportProject}
         onOpenRawMarkdownModal={onOpenRawMarkdownModal}
+        tasks={tasks}
+        briefs={briefs}
         onRemoveProject={onRemoveProject}
         bridgeStatus={bridgeStatus}
         bridgeUrlInput={bridgeUrlInput}
@@ -1694,6 +1703,8 @@ interface EmbeddedSettingsSectionProps {
   setIsBetaEnabled: (v: boolean) => void;
   onExportProject?: () => void;
   onOpenRawMarkdownModal?: () => void;
+  tasks?: TaskItem[];
+  briefs?: ExportBriefLike[];
   onRemoveProject?: () => void;
   bridgeStatus: BridgeStatus;
   bridgeUrlInput: string;
@@ -1794,6 +1805,7 @@ const ProjectNameRow: React.FC<{ projectId: string; name: string }> = ({ project
 
 const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
   const storageDir = p.folderMetadata.storageDirectory || '~/.ergo';
+  const [airGap, setAirGap] = useState(() => isAirGapMode());
 
   if (p.section === 'appearance') {
     return (
@@ -1876,6 +1888,22 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
             </div>
           </SettingsRow>
         </SettingsGroup>
+        <SettingsGroup title="Offline & Air-Gap">
+          <SettingsRow
+            title="Air-Gap Mode (local-only)"
+            help="Blocks outbound cloud LLM API calls and skips remote model catalog fetches. Use local Ollama or the local helper model only."
+          >
+            <Switch
+              checked={airGap}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setAirGap(next);
+                setAirGapMode(next);
+              }}
+              aria-label="Air-Gap Mode"
+            />
+          </SettingsRow>
+        </SettingsGroup>
       </>
     );
   }
@@ -1944,6 +1972,43 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
           <SettingsRow title="Cleanup pass" help="Lints and formats new code after coding tasks. One extra agent run; skipped for other tasks.">
             <Switch checked={!!o.enableCleaner} onChange={() => p.setPipelineOption('enableCleaner', !o.enableCleaner)} aria-label="Cleanup pass" />
           </SettingsRow>
+          <SettingsRow title="Max spend per task ($)" help="0 means unlimited. Pauses the run and asks before spending more.">
+            <Input
+              type="number"
+              min={0}
+              max={500}
+              step={0.25}
+              value={o.maxTaskCostUsd ?? 0}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                p.setPipelineOption('maxTaskCostUsd', Number.isFinite(v) && v >= 0 ? v : 0);
+              }}
+              aria-label="Max spend per task in USD"
+              style={numberInputStyle}
+            />
+          </SettingsRow>
+          <SettingsRow title="Max spend per batch ($)" help="0 means unlimited. Stops sequential queue once cumulative batch spend reaches this cap.">
+            <Input
+              type="number"
+              min={0}
+              max={1000}
+              step={0.5}
+              value={o.maxBatchCostUsd ?? 0}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                p.setPipelineOption('maxBatchCostUsd', Number.isFinite(v) && v >= 0 ? v : 0);
+              }}
+              aria-label="Max spend per batch in USD"
+              style={numberInputStyle}
+            />
+          </SettingsRow>
+          <SettingsRow title="Confirm before escalating tier" help="Ask before verifier retries step Manager and Worker models up to a pricier tier.">
+            <Switch
+              checked={!!o.confirmBeforeEscalation}
+              onChange={() => p.setPipelineOption('confirmBeforeEscalation', !o.confirmBeforeEscalation)}
+              aria-label="Confirm before escalating tier"
+            />
+          </SettingsRow>
         </SettingsGroup>
         <LocalModelSettingsSection
           embedded
@@ -2009,6 +2074,13 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
           </SettingsRow>
         )}
       </SettingsGroup>
+
+      <ProjectUsagePanel
+        projectName={p.activeProject.name}
+        folderSlug={p.activeProject.folderPath ? p.activeProject.folderPath.replace(/^projects\//, '') : p.activeProject.id}
+        tasks={p.tasks || []}
+        briefs={p.briefs || []}
+      />
 
       <SettingsGroup title="Editor">
         <SettingsRow title="Autocomplete" help="Suggests the rest of a task after you pause on a space, using your profile's small model or the local model.">

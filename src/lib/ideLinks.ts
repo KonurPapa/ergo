@@ -481,3 +481,111 @@ export async function detectIdes(): Promise<Record<string, boolean> | null> {
     return null;
   }
 }
+
+export async function revertRunHunk(
+  runId: string,
+  filePath: string,
+  patch: string,
+  opts: { root?: string } = {}
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await bridgeClient.fetch('/api/git/revert-hunk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ runId, path: filePath, patch, root: opts.root, projectId: getRootsProject() || undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { success: Boolean(res.ok && data.success), error: data.error };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'The bridge did not answer.' };
+  }
+}
+
+export async function createRunWorktree(
+  runId: string,
+  opts: { root?: string } = {}
+): Promise<{ ok: boolean; worktreePath?: string; branch?: string; repoRoot?: string; error?: string }> {
+  try {
+    const res = await bridgeClient.fetch('/api/git/worktree/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ runId, root: opts.root, projectId: getRootsProject() || undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: Boolean(res.ok && data.ok), ...data };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'The bridge did not answer.' };
+  }
+}
+
+export async function mergeRunWorktree(
+  runId: string,
+  opts: { root?: string; cleanup?: boolean } = {}
+): Promise<{ ok: boolean; appliedFiles: string[]; error?: string }> {
+  try {
+    const res = await bridgeClient.fetch('/api/git/worktree/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ runId, root: opts.root, cleanup: opts.cleanup, projectId: getRootsProject() || undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: Boolean(res.ok && data.ok), appliedFiles: Array.isArray(data.appliedFiles) ? data.appliedFiles : [], error: data.error };
+  } catch (err: any) {
+    return { ok: false, appliedFiles: [], error: err?.message || 'The bridge did not answer.' };
+  }
+}
+
+export async function cleanupRunWorktree(runId: string, opts: { root?: string } = {}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await bridgeClient.fetch('/api/git/worktree/cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ runId, root: opts.root, projectId: getRootsProject() || undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: Boolean(res.ok && data.ok), error: data.error };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'The bridge did not answer.' };
+  }
+}
+
+export async function commitRunAndPr(opts: {
+  root?: string;
+  files?: string[];
+  message: string;
+  branchName?: string;
+  push?: boolean;
+  createPr?: boolean;
+  prTitle?: string;
+  prBody?: string;
+}): Promise<{ ok: boolean; commitSha?: string; branch?: string; prUrl?: string; error?: string }> {
+  try {
+    const res = await bridgeClient.fetch('/api/git/commit-pr', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...opts, projectId: getRootsProject() || undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: Boolean(res.ok && data.ok), ...data };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'The bridge did not answer.' };
+  }
+}
+
+export async function workspaceGitSync(opts: {
+  root?: string;
+  message?: string;
+  push?: boolean;
+} = {}): Promise<{ ok: boolean; pulled?: boolean; committed?: boolean; pushed?: boolean; summary?: string; error?: string }> {
+  try {
+    const res = await bridgeClient.fetch('/api/git/workspace-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...opts, projectId: getRootsProject() || undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: Boolean(res.ok && data.ok), ...data };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'The bridge did not answer.' };
+  }
+}

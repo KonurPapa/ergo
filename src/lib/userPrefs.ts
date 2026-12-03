@@ -8,6 +8,7 @@
  * state starts from a preference subscribe to pick up the loaded values.
  */
 import { readFilesFromDisk, writeFilesToDisk } from './fileSystem';
+import { registerAirGapPrefStore } from './airGap';
 
 const PREFS_FILE = 'config/preferences.json';
 const WRITE_DELAY_MS = 400;
@@ -37,11 +38,13 @@ function scheduleWrite() {
   if (!loaded || writeTimer) return; // never save before the user's file is loaded (it would overwrite it)
   writeTimer = setTimeout(() => {
     writeTimer = null;
-    writeFilesToDisk([{ filePath: PREFS_FILE, content: JSON.stringify({ version: 1, prefs }, null, 2) }]).catch((err) =>
+    writeFilesToDisk([{ filePath: PREFS_FILE, content: JSON.stringify({ version: 1, prefs }, null, 2) }]).catch((err: unknown) =>
       console.warn('[Prefs] Could not save preferences:', err)
     );
   }, WRITE_DELAY_MS);
 }
+
+registerAirGapPrefStore({ get: getPref, set: setPref });
 
 export function getPref(key: string): string | null {
   return Object.prototype.hasOwnProperty.call(prefs, key) ? prefs[key] : null;

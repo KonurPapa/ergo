@@ -1,5 +1,6 @@
 import { type AIProviderConfig } from '../types';
 import { bridgeClient } from './bridgeClient';
+import { assertNetworkAllowed } from './airGap';
 import { contextWindowFor } from './agentPipeline/compaction';
 
 /**
@@ -14,6 +15,7 @@ export async function callAiEngine(
   signal?: AbortSignal
 ): Promise<string> {
   const { provider, apiKey, baseUrl } = config;
+  assertNetworkAllowed(provider, baseUrl);
   const targetModel = taskType === 'autocomplete'
     ? (config.autocompleteModel || config.generalModel || config.model)
     : taskType === 'summary'

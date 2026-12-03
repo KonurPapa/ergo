@@ -8,7 +8,6 @@ import {
   type ProjectData,
   type AIProviderConfig,
   type MCPServer,
-  type HumanAiAssistantResult,
   type HumanInputPrompt,
   type SwimLaneDoc
 } from '../types';
@@ -20,8 +19,8 @@ import { stripHeaderComments, parseSwimLaneMarkdown } from '../lib/parser';
 import { storageManager } from '../lib/storageManager';
 import { getPref, setPref, subscribePrefs } from '../lib/userPrefs';
 import { bridgeClient } from '../lib/bridgeClient';
-import { HumanAiAssistantModal } from './HumanAiAssistantModal';
 import { BatchRunModal, type BatchRunMode } from './BatchRunModal';
+import type { RunStartOverrides } from './RunTaskDialog';
 import { ScopedRulesModal } from './ScopedRulesModal';
 import { useBeta } from '../context/BetaContext';
 import { ScheduleTaskModal } from './ScheduleTaskModal';
@@ -1147,22 +1146,15 @@ interface SwimLaneColumnProps {
   onOpenArchivedTasks?: () => void;
   archivedTasksCount?: number;
   onArchiveTask?: (taskTitle: string) => void;
-  assistantDrawerHeight: number;
   onEditorReady?: (laneId: string, editorInstance: any) => void;
   // Freeform text selection or task card handler to create AI task
   onCreateTaskFromSelection?: (selectedText: string, laneId: string, laneTitle: string, sourceTask?: TaskItemType) => void;
   /** Run several tasks of a lane: one after another (queued) or all at once. */
-  onRunTasks?: (tasks: TaskItemType[], laneId: string, laneTitle: string, mode: BatchRunMode, notes?: string) => void;
+  onRunTasks?: (tasks: TaskItemType[], laneId: string, laneTitle: string, mode: BatchRunMode, notes?: string, overrides?: RunStartOverrides) => void;
   onScheduleTask?: (taskId: string | number, scheduledIso: string, cronExpr?: string) => void;
-  // Selected lane action drawer props
-  isAssistantOpen?: boolean;
-  onOpenAssistant?: () => void;
-  onCloseAssistant?: () => void;
   project?: ProjectData | null;
   aiConfig?: AIProviderConfig;
   mcpServers?: MCPServer[];
-  onApplyAssistantResult?: (result: HumanAiAssistantResult, confirmedDeletions: boolean) => void;
-  onAssistantHeightChange?: (height: number) => void;
   autocompleteSettings?: import('../types').AutocompleteSettings;
   onConfigureMcpTools?: (task: TaskItemType) => void;
 }
@@ -1197,16 +1189,10 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
   onCreateTaskFromSelection,
   onRunTasks,
   onScheduleTask,
-  assistantDrawerHeight,
   onEditorReady,
-  isAssistantOpen = false,
-  onOpenAssistant: _onOpenAssistant,
-  onCloseAssistant,
   project,
   aiConfig,
-  mcpServers = [],
-  onApplyAssistantResult,
-  onAssistantHeightChange,
+  mcpServers: _mcpServers = [],
   autocompleteSettings = { enabled: true, keybinding: 'Tab' },
   onConfigureMcpTools,
 }) => {
@@ -2896,19 +2882,32 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
   const laneDisplayName =
     lane.title && lane.title !== 'Human Workspace' && lane.title !== laneFileName ? lane.title : laneFileName.replace(/\.md$/i, '');
 
+  const onActivateRef = useRef(onActivate);
+  onActivateRef.current = onActivate;
+
   // ⌘K "go to" a task or heading: move the caret to its line and scroll it into view.
   useEffect(() => {
     if (!editor) return;
     const moveTo = (pos: number) => {
-      const tr = editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(pos)));
+      if (editor.isDestroyed) return;
+      const clamped = Math.max(0, Math.min(pos, editor.state.doc.content.size));
+      const tr = editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(clamped)));
       editor.view.dispatch(tr.scrollIntoView());
       editor.view.focus();
-      (editor.view.domAtPos(pos).node as HTMLElement | null)?.parentElement?.scrollIntoView?.({ block: 'center' });
+      const domNode = editor.view.domAtPos(clamped).node;
+      const el = domNode.nodeType === Node.ELEMENT_NODE ? (domNode as HTMLElement) : domNode.parentElement;
+      el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+    };
+    const scheduleMoveTo = (pos: number) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => moveTo(pos)));
     };
     const onTask = (e: Event) => {
-      const id = String((e as CustomEvent).detail?.taskId);
+      const detail = (e as CustomEvent).detail as { taskId?: string | number; laneId?: string } | undefined;
+      if (detail?.laneId && detail.laneId !== lane.id) return;
+      const id = String(detail?.taskId);
       const index = laneTasksRef.current.findIndex((t) => String(t.id) === id);
       if (index < 0) return;
+      onActivateRef.current();
       let n = 0;
       let found: number | null = null;
       editor.state.doc.descendants((node, pos) => {
@@ -2919,17 +2918,22 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
         }
         return true;
       });
-      if (found !== null) moveTo(found);
+      if (found !== null) scheduleMoveTo(found);
     };
     const onHeading = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { heading?: string; laneId?: string } | undefined;
+      if (detail?.laneId && detail.laneId !== lane.id) return;
       const norm = (h: string) => h.replace(/\{color=[^}]*\}/g, '').replace(/[*_`]+/g, '').replace(/:\s*$/, '').trim().toLowerCase();
-      const want = norm(String((e as CustomEvent).detail?.heading || ''));
+      const want = norm(String(detail?.heading || ''));
       let found: number | null = null;
       editor.state.doc.descendants((node, pos) => {
         if (found === null && node.type.name === 'heading' && norm(node.textContent) === want) found = pos + 1;
         return found === null;
       });
-      if (found !== null) moveTo(found);
+      if (found !== null) {
+        onActivateRef.current();
+        scheduleMoveTo(found);
+      }
     };
     window.addEventListener('ergo:focus-task', onTask);
     window.addEventListener('ergo:focus-heading', onHeading);
@@ -2937,7 +2941,7 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
       window.removeEventListener('ergo:focus-task', onTask);
       window.removeEventListener('ergo:focus-heading', onHeading);
     };
-  }, [editor]);
+  }, [editor, lane.id]);
 
   // Run states, the queue, briefs, the current task and the lane's parsed tasks (ids, header counts) live outside the
   // document: redraw the line decorations. (The editor is built once, so a re-render alone no longer redraws them.)
@@ -3120,7 +3124,7 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
           style={{
             flex: 1,
             overflowY: 'auto',
-            paddingBottom: `${(isActive && isAssistantOpen ? assistantDrawerHeight : 0) + 48}px`,
+            paddingBottom: '48px',
           }}
           onMouseDown={(e) => {
             // Empty space around the tasks belongs to the editor: a click there puts the caret at the end, so typing
@@ -3144,25 +3148,6 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
           )}
         </div>
       </div>
-
-      {/* ── Human AI Assistant Slide-up Bar / Drawer (rendered only within selected lane) ── */}
-      {isActive && project && aiConfig && (
-        <HumanAiAssistantModal
-          isOpen={isAssistantOpen}
-          onClose={onCloseAssistant || (() => { })}
-          project={project}
-          todoMarkdown={lane.markdown}
-          aiConfig={aiConfig}
-          mcpServers={mcpServers}
-          onApplyAssistantResult={(result, confirmedDeletions) => {
-            if (result.todoMarkdown) {
-              onMarkdownChange(lane.id, result.todoMarkdown);
-            }
-            onApplyAssistantResult?.(result, confirmedDeletions);
-          }}
-          onHeightChange={onAssistantHeightChange}
-        />
-      )}
 
       {/* Remove-list confirmation */}
       <Dialog
@@ -3272,8 +3257,9 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
           isOpen
           tasks={laneTasks}
           initialSelectedIds={batchModal.selectedIds}
+          aiConfig={aiConfig}
           onClose={() => setBatchModal(null)}
-          onConfirm={(selected, mode, notes) => onRunTasks?.(selected, lane.id, lane.title, mode, notes)}
+          onConfirm={(selected, mode, notes, overrides) => onRunTasks?.(selected, lane.id, lane.title, mode, notes, overrides)}
         />
       )}
       {scheduleModalTask && (
@@ -3309,12 +3295,9 @@ interface TaskPaneProps {
   onStopTask?: (task: TaskItemType) => void;
   onMarkdownChange: (newMarkdown: string) => void;
   onOpenDraftModal: () => void;
-  isAssistantOpen?: boolean;
-  onCloseAssistant?: () => void;
   project?: ProjectData | null;
   aiConfig?: AIProviderConfig;
   mcpServers?: MCPServer[];
-  onApplyAssistantResult?: (result: HumanAiAssistantResult, confirmedDeletions: boolean) => void;
   onArchiveTask?: (taskTitle: string) => void;
   /** Opens the Archives & Learnings screen. */
   onOpenArchives?: () => void;
@@ -3325,7 +3308,7 @@ interface TaskPaneProps {
   onSwimLaneMarkdownChange?: (laneId: string, newMarkdown: string) => void;
   onCreateTaskFromSelection?: (selectedText: string, laneId: string, laneTitle: string, sourceTask?: TaskItemType) => void;
   /** Run several tasks of a lane: one after another (queued) or all at once. */
-  onRunTasks?: (tasks: TaskItemType[], laneId: string, laneTitle: string, mode: BatchRunMode, notes?: string) => void;
+  onRunTasks?: (tasks: TaskItemType[], laneId: string, laneTitle: string, mode: BatchRunMode, notes?: string, overrides?: RunStartOverrides) => void;
   onScheduleTask?: (taskId: string | number, scheduledIso: string, cronExpr?: string) => void;
   autocompleteSettings?: import('../types').AutocompleteSettings;
   onUpdateTaskMcpTools?: (taskId: string | number, toolNames: string[]) => void;
@@ -3357,13 +3340,10 @@ export const TaskPane: React.FC<TaskPaneProps> = ({
   onRunTask,
   onStopTask,
   onMarkdownChange,
-  onOpenDraftModal,
-  isAssistantOpen = false,
-  onCloseAssistant = () => { },
+  onOpenDraftModal: _onOpenDraftModal,
   project,
   aiConfig,
   mcpServers = [],
-  onApplyAssistantResult = () => { },
   onArchiveTask,
   onOpenArchives,
   swimLanes,
@@ -3409,7 +3389,6 @@ export const TaskPane: React.FC<TaskPaneProps> = ({
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [assistantDrawerHeight, setAssistantDrawerHeight] = useState<number>(0);
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const headerMenuRef = useRef<HTMLDivElement>(null);
 
@@ -3489,6 +3468,40 @@ export const TaskPane: React.FC<TaskPaneProps> = ({
     knownLaneIdsRef.current = effectiveSwimLanes.map((l) => l.id);
     if (isTabs && added.length === 1 && known.length > 0) setActiveSwimLaneId(added[0].id);
   }, [effectiveSwimLanes, isTabs]);
+
+  // Switch active swim lane (and unhide done tasks if needed) when jumping to a task, heading, or lane from the command panel.
+  useEffect(() => {
+    const switchToLane = (laneId?: string) => {
+      if (laneId && effectiveSwimLanes.some((l) => l.id === laneId)) {
+        setActiveSwimLaneId(laneId);
+      }
+    };
+    const onFocusTask = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { taskId?: string | number; laneId?: string } | undefined;
+      const targetTask = detail?.taskId != null ? _tasks.find((t) => String(t.id) === String(detail.taskId)) : undefined;
+      switchToLane(detail?.laneId || targetTask?.swimLaneId);
+      if (targetTask?.isDone && getPref(HIDE_DONE_PREF) === 'hidden') {
+        setHideDone(false);
+        setPref(HIDE_DONE_PREF, 'shown');
+      }
+    };
+    const onFocusHeading = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { laneId?: string } | undefined;
+      switchToLane(detail?.laneId);
+    };
+    const onFocusLane = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { laneId?: string } | undefined;
+      switchToLane(detail?.laneId);
+    };
+    window.addEventListener('ergo:focus-task', onFocusTask);
+    window.addEventListener('ergo:focus-heading', onFocusHeading);
+    window.addEventListener('ergo:focus-lane', onFocusLane);
+    return () => {
+      window.removeEventListener('ergo:focus-task', onFocusTask);
+      window.removeEventListener('ergo:focus-heading', onFocusHeading);
+      window.removeEventListener('ergo:focus-lane', onFocusLane);
+    };
+  }, [effectiveSwimLanes, _tasks]);
   const openCountByLane = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const t of _tasks) if (t.swimLaneId && !t.isDone && !t.isArchived) counts[t.swimLaneId] = (counts[t.swimLaneId] || 0) + 1;
@@ -3617,16 +3630,10 @@ export const TaskPane: React.FC<TaskPaneProps> = ({
               onCreateTaskFromSelection={onCreateTaskFromSelection}
               onRunTasks={onRunTasks}
               onScheduleTask={onScheduleTask}
-              assistantDrawerHeight={assistantDrawerHeight}
               onEditorReady={handleEditorReady}
-              isAssistantOpen={isAssistantOpen}
-              onOpenAssistant={onOpenDraftModal}
-              onCloseAssistant={onCloseAssistant}
               project={project}
               aiConfig={aiConfig}
               mcpServers={mcpServers}
-              onApplyAssistantResult={onApplyAssistantResult}
-              onAssistantHeightChange={setAssistantDrawerHeight}
               autocompleteSettings={autocompleteSettings}
             />
           );

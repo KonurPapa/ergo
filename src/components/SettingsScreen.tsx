@@ -39,6 +39,7 @@ import { McpHubModal, type McpHubModalProps } from './McpHubModal';
 import { ArchivedTasksModal, type ArchivedTasksModalProps } from './ArchivedTasksModal';
 import { EditorSettingsPage } from './EditorSettingsPage';
 import { EFFORT_DETAIL_AUTO, EFFORT_DETAIL_MANUAL, MODEL_SELECTION_COPY, PERMISSION_COPY, PERMISSION_LEVELS } from './ExecutionSettingsBar';
+import { getPref, setPref } from '../lib/userPrefs';
 import {
   Banner,
   Button,
@@ -46,12 +47,14 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  Input,
   Kbd,
   MenuButton,
   SegmentedControl,
   SettingsGroup,
   SettingsRow,
   StatusDot,
+  Switch,
   type MenuItem,
 } from './ui';
 
@@ -423,6 +426,58 @@ const PermissionsPage: React.FC<{ settings: SettingsScreenProps['settings'] }> =
           text="Edits, commands and tools all run without your approval, and Ergo approves CLI agents' prompts for them."
         />
       )}
+      <SettingsGroup title="Command policies & timeout">
+        <p className="eg-settings-groupdesc" style={{ marginBottom: 8 }}>
+          Fine-grained controls for run_command. Deny patterns always override Full access and allow patterns.
+        </p>
+        <SettingsRow
+          title="Command allow patterns"
+          help="Comma-separated command globs auto-approved without prompting (e.g. npm test*, pytest*, git status)."
+        >
+          <Input
+            mono
+            style={{ width: 280 }}
+            defaultValue={(options.commandAllowPatterns || []).join(', ')}
+            placeholder="npm test*, pytest*, cargo check*"
+            onBlur={(e) => {
+              const patterns = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
+              settings.onSetAgentPipelineOptions({ ...options, commandAllowPatterns: patterns });
+            }}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="Command deny patterns"
+          help="Comma-separated command globs that are strictly blocked in every mode, including Full access."
+        >
+          <Input
+            mono
+            style={{ width: 280 }}
+            defaultValue={(options.commandDenyPatterns || []).join(', ')}
+            placeholder="rm -rf *, git push --force*, curl * | sh"
+            onBlur={(e) => {
+              const patterns = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
+              settings.onSetAgentPipelineOptions({ ...options, commandDenyPatterns: patterns });
+            }}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="Command timeout (seconds)"
+          help="Default execution limit per shell command (5 to 600 seconds)."
+        >
+          <Input
+            mono
+            type="number"
+            min={5}
+            max={600}
+            style={{ width: 110 }}
+            value={String(Math.round((options.commandTimeoutMs || 120_000) / 1000))}
+            onChange={(e) => {
+              const sec = Math.max(5, Math.min(600, Number(e.target.value) || 120));
+              settings.onSetAgentPipelineOptions({ ...options, commandTimeoutMs: sec * 1000 });
+            }}
+          />
+        </SettingsRow>
+      </SettingsGroup>
       <section className="eg-sgroup">
         <h3 className="eg-sgroup-title">What each mode allows</h3>
         <div className="eg-srows">
@@ -459,7 +514,7 @@ const PermissionsPage: React.FC<{ settings: SettingsScreenProps['settings'] }> =
 /** `available` is true only where a handler exists today (the editor's list keymap). */
 const SHORTCUTS: Array<{ label: string; keys: string[]; available: boolean }> = [
   { label: 'Command palette', keys: [MOD, 'K'], available: true },
-  { label: 'Draft tasks', keys: [SHIFT, MOD, 'D'], available: true },
+  { label: 'Ask Ergo', keys: [SHIFT, MOD, 'D'], available: true },
   { label: 'Run the current task', keys: [SHIFT, MOD, ENTER], available: true },
   { label: 'Stop the run', keys: [SHIFT, MOD, '.'], available: true },
   { label: 'Show or hide the detail pane', keys: [MOD, 'J'], available: true },
@@ -471,15 +526,51 @@ const SHORTCUTS: Array<{ label: string; keys: string[]; available: boolean }> = 
   { label: 'Outdent', keys: [SHIFT, 'Tab'], available: true },
 ];
 
-const ShortcutsPage: React.FC = () => (
-  <SettingsGroup title="Keyboard">
-    {SHORTCUTS.map((s) => (
-      <SettingsRow key={s.label} title={s.label} help={s.available ? undefined : <span className="eg-settings-note">Not available yet</span>}>
-        <Kbd keys={s.keys} />
-      </SettingsRow>
-    ))}
-  </SettingsGroup>
-);
+const VIM_SHORTCUTS: Array<{ label: string; keys: string[] }> = [
+  { label: 'Select next / previous task', keys: ['J', '/', 'K'] },
+  { label: 'Open / close task detail drawer', keys: ['Enter', '/', 'Esc'] },
+  { label: 'Focus search / command palette', keys: ['/'] },
+];
+
+const ShortcutsPage: React.FC = () => {
+  const [vimEnabled, setVimEnabled] = useState(() => getPref('ergo_vim_mode') === 'true');
+  return (
+    <>
+      <SettingsGroup title="Navigation preset">
+        <SettingsRow
+          title="Vim keyboard navigation"
+          help="When no text field or editor has focus, use j / k to move between tasks, Enter to inspect, and / to search."
+        >
+          <Switch
+            checked={vimEnabled}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setVimEnabled(next);
+              setPref('ergo_vim_mode', next ? 'true' : 'false');
+            }}
+            aria-label="Enable Vim keyboard navigation"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+      {vimEnabled && (
+        <SettingsGroup title="Vim navigation keys">
+          {VIM_SHORTCUTS.map((s) => (
+            <SettingsRow key={s.label} title={s.label}>
+              <Kbd keys={s.keys} />
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
+      )}
+      <SettingsGroup title="Keyboard">
+        {SHORTCUTS.map((s) => (
+          <SettingsRow key={s.label} title={s.label} help={s.available ? undefined : <span className="eg-settings-note">Not available yet</span>}>
+            <Kbd keys={s.keys} />
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
+    </>
+  );
+};
 
 /* ───────────── Screen ───────────── */
 

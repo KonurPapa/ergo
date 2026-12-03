@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { Trash2 } from 'lucide-react';
-import { Button, Dialog, Field, Input, SegmentedControl } from './ui';
+import React, { useEffect, useState } from 'react';
+import { Clock, Trash2 } from 'lucide-react';
+import { Badge, Button, Dialog, Field, Icon, Input, SegmentedControl } from './ui';
 import { type TaskItem } from '../types';
-import { type ScheduledJob } from '../lib/taskScheduler';
+import { computeNextRunLocally, fetchScheduleHistory, type ScheduledJob, type ScheduleHistoryEntry } from '../lib/taskScheduler';
 
 interface ScheduleTaskModalProps {
   isOpen: boolean;
@@ -36,44 +36,58 @@ export const ScheduleTaskModal: React.FC<ScheduleTaskModalProps> = ({
   };
 
   const [dateTime, setDateTime] = useState<string>(defaultDateTime);
-  const [repeatType, setRepeatType] = useState<'once' | 'hourly' | 'daily' | 'weekly'>('once');
+  const [repeatType, setRepeatType] = useState<'once' | 'hourly' | 'daily' | 'weekly' | 'cron'>(
+    existingJob?.cronExpression ? 'cron' : 'once'
+  );
+  const [customCron, setCustomCron] = useState<string>(existingJob?.cronExpression || '0 9 * * 1-5');
+  const [history, setHistory] = useState<ScheduleHistoryEntry[]>([]);
   const [error, setError] = useState<string>('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    void fetchScheduleHistory(String(task.id)).then((entries) => setHistory(entries.slice(0, 5)));
+  }, [isOpen, task.id]);
 
   if (!isOpen) return null;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!dateTime) {
+    if (!dateTime && repeatType !== 'cron') {
       setError('Pick a date and time.');
       return;
     }
 
-    const selectedDate = new Date(dateTime);
-    if (isNaN(selectedDate.getTime())) {
-      setError('That date isn’t valid.');
-      return;
-    }
-
-    const now = new Date();
-    if (selectedDate.getTime() <= now.getTime()) {
-      setError('Pick a time in the future.');
-      return;
-    }
-
     let cronExpr: string | undefined = undefined;
-    const min = selectedDate.getMinutes();
-    const hour = selectedDate.getHours();
-    const dayOfWeek = selectedDate.getDay();
+    let scheduledDate = dateTime ? new Date(dateTime) : new Date();
 
-    if (repeatType === 'hourly') {
-      cronExpr = `${min} * * * *`;
-    } else if (repeatType === 'daily') {
-      cronExpr = `${min} ${hour} * * *`;
-    } else if (repeatType === 'weekly') {
-      cronExpr = `${min} ${hour} * * ${dayOfWeek}`;
+    if (repeatType === 'cron') {
+      const expr = customCron.trim();
+      const nextIso = computeNextRunLocally(expr, new Date());
+      if (!nextIso) {
+        setError('Enter a valid 5-field cron expression (e.g. 0 9 * * 1-5).');
+        return;
+      }
+      cronExpr = expr;
+      scheduledDate = new Date(nextIso);
+    } else {
+      if (isNaN(scheduledDate.getTime())) {
+        setError('That date isn’t valid.');
+        return;
+      }
+      const now = new Date();
+      if (scheduledDate.getTime() <= now.getTime()) {
+        setError('Pick a time in the future.');
+        return;
+      }
+      const min = scheduledDate.getMinutes();
+      const hour = scheduledDate.getHours();
+      const dayOfWeek = scheduledDate.getDay();
+      if (repeatType === 'hourly') cronExpr = `${min} * * * *`;
+      else if (repeatType === 'daily') cronExpr = `${min} ${hour} * * *`;
+      else if (repeatType === 'weekly') cronExpr = `${min} ${hour} * * ${dayOfWeek}`;
     }
 
-    onSchedule(task.id, selectedDate.toISOString(), cronExpr);
+    onSchedule(task.id, scheduledDate.toISOString(), cronExpr);
     onClose();
   };
 
@@ -130,29 +144,33 @@ export const ScheduleTaskModal: React.FC<ScheduleTaskModalProps> = ({
           </span>
         </div>
 
-        <div className="eg-field">
-          <span className="eg-field-label">Quick picks</span>
-          <div className="eg-hstack" style={{ flexWrap: 'wrap', gap: 'var(--space-1)' }}>
-            <Button size="sm" onClick={() => setPreset(15)}>In 15 min</Button>
-            <Button size="sm" onClick={() => setPreset(60)}>In 1 hour</Button>
-            <Button size="sm" onClick={() => setPreset(180)}>In 3 hours</Button>
-            <Button size="sm" onClick={() => setPreset(1440)}>Tomorrow</Button>
-          </div>
-        </div>
+        {repeatType !== 'cron' && (
+          <>
+            <div className="eg-field">
+              <span className="eg-field-label">Quick picks</span>
+              <div className="eg-hstack" style={{ flexWrap: 'wrap', gap: 'var(--space-1)' }}>
+                <Button size="sm" onClick={() => setPreset(15)}>In 15 min</Button>
+                <Button size="sm" onClick={() => setPreset(60)}>In 1 hour</Button>
+                <Button size="sm" onClick={() => setPreset(180)}>In 3 hours</Button>
+                <Button size="sm" onClick={() => setPreset(1440)}>Tomorrow</Button>
+              </div>
+            </div>
 
-        <Field label="Date and time" error={error || undefined}>
-          <Input
-            type="datetime-local"
-            value={dateTime}
-            invalid={!!error}
-            autoFocus
-            onChange={(e) => {
-              setDateTime(e.target.value);
-              setError('');
-            }}
-            style={{ height: 'var(--size-control-lg)' }}
-          />
-        </Field>
+            <Field label="Date and time" error={error || undefined}>
+              <Input
+                type="datetime-local"
+                value={dateTime}
+                invalid={!!error}
+                autoFocus
+                onChange={(e) => {
+                  setDateTime(e.target.value);
+                  setError('');
+                }}
+                style={{ height: 'var(--size-control-lg)' }}
+              />
+            </Field>
+          </>
+        )}
 
         <div className="eg-field">
           <span className="eg-field-label">Repeat</span>
@@ -160,20 +178,68 @@ export const ScheduleTaskModal: React.FC<ScheduleTaskModalProps> = ({
             full
             label="Repeat"
             value={repeatType}
-            onChange={setRepeatType}
+            onChange={(v) => {
+              setRepeatType(v);
+              setError('');
+            }}
             options={[
               { id: 'once', label: 'Once' },
               { id: 'hourly', label: 'Hourly' },
               { id: 'daily', label: 'Daily' },
               { id: 'weekly', label: 'Weekly' },
+              { id: 'cron', label: 'Cron' },
             ]}
           />
           <span className="eg-field-help">
             {repeatType === 'once'
               ? 'Runs once at the time above.'
-              : `Runs ${repeatType}, starting at the time above. If the browser is closed then, it runs when you reopen it.`}
+              : repeatType === 'cron'
+                ? 'Evaluated every minute by the Bridge daemon while running, with catch-up on reconnect.'
+                : `Runs ${repeatType}, starting at the time above (persisted by Bridge daemon).`}
           </span>
         </div>
+
+        {repeatType === 'cron' && (
+          <Field label="Cron expression (5-field)" help="minute hour day-of-month month day-of-week (e.g. */30 9-17 * * 1-5)" error={error || undefined}>
+            <Input
+              mono
+              value={customCron}
+              invalid={!!error}
+              onChange={(e) => {
+                setCustomCron(e.target.value);
+                setError('');
+              }}
+              placeholder="0 9 * * 1-5"
+            />
+          </Field>
+        )}
+
+        {history.length > 0 && (
+          <div className="eg-field">
+            <span className="eg-field-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Icon icon={Clock} size="sm" />
+              Recent runs
+            </span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {history.map((entry) => (
+                <div
+                  key={entry.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    fontSize: 12,
+                    color: 'var(--ink-subtle)',
+                  }}
+                >
+                  <span className="eg-mono">{new Date(entry.recordedAt).toLocaleString()}</span>
+                  <Badge tone={entry.status === 'failed' || entry.status === 'missed' ? 'warning' : 'success'}>{entry.status}</Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </form>
     </Dialog>
   );

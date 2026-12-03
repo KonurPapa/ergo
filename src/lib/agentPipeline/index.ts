@@ -43,7 +43,7 @@ import { runVerifier, type VerifierResult } from './verifier';
 import { runLogger } from './logger';
 import { routeModelsForRun, describeRouting, familyForTarget, EFFORT_LABELS, type RoutingResult } from './modelRouter';
 import { rateTask } from './taskRating';
-import { isMajorCheckpointStep, queueRunCheckpoint } from '../ideLinks';
+import { createRunWorktree, isMajorCheckpointStep, queueRunCheckpoint } from '../ideLinks';
 import { buildRunOutcomeRecord, describeRerunEscalation, rerunEscalation, workEscalation } from './escalation';
 import { isOverviewReusable, overviewTaskFingerprint } from '../overviewUtils';
 import type { SteeringQueue } from './steeringQueue';
@@ -98,6 +98,8 @@ export type ExecuteTaskOptions = Partial<AgentPipelineOptions> & {
   runNotes?: string;
   /** Optional pre-generated runId so the UI can bind checkpoints/diffs before the run completes. */
   runId?: string;
+  /** Run inside an ephemeral Git worktree instead of mutating the live working tree directly. */
+  useWorktree?: boolean;
 };
 
 const PERMISSION_LABELS: Record<PermissionLevel, string> = {
@@ -135,10 +137,10 @@ export async function executeTaskWithAi(
     return runOfflineExecution(task, brief, project, connectedMcps, onStepUpdate, onRequestPermission, onRequestHumanInput);
   }
 
-  const { getPermissionLevel: liveLevelSource, steering, baseUsage, runNotes, runId: providedRunId, ...staticOptions } = options || {};
+  const { getPermissionLevel: liveLevelSource, steering, baseUsage, runNotes, runId: providedRunId, useWorktree, ...staticOptions } = options || {};
   const runId = providedRunId?.trim() || makeRunId();
   const runDir = BibleStore.runDirFor(project.id || slugify(project.name || 'project'), task.id, runId);
-  const checkpointRoot = projectWorkingFolder(project) || undefined;
+  let checkpointRoot = projectWorkingFolder(project) || undefined;
   steering?.attach(runId);
   const resolvedOptions: AgentPipelineOptions = { ...DEFAULT_AGENT_PIPELINE_OPTIONS, ...staticOptions };
   if (aiConfig.provider === 'ollama') {
@@ -220,6 +222,8 @@ export async function executeTaskWithAi(
     return level;
   };
 
+  let pendingCapCheck: Promise<boolean> | null = null;
+
   const ctx: PipelineContext = {
     task,
     brief,
@@ -237,6 +241,7 @@ export async function executeTaskWithAi(
     ...(baseUsage ? { baseUsage } : {}),
     ollamaFailureState: { count: 0 },
     sessionAllowedTools: new Set<string>(),
+    activeCostCapUsd: resolvedOptions.maxTaskCostUsd && resolvedOptions.maxTaskCostUsd > 0 ? resolvedOptions.maxTaskCostUsd : undefined,
     onStepUpdate,
     onRequestPermission,
     onRequestHumanInput,
@@ -269,11 +274,82 @@ export async function executeTaskWithAi(
   };
   const recordedCheckpoints = new Set<string>();
 
+  ctx.checkSpendCap = async (): Promise<boolean> => {
+    const cap = ctx.activeCostCapUsd;
+    if (!cap || cap <= 0) return true;
+    const spent = ctx.liveUsage?.costUsd ?? ctx.usage.costUsd ?? 0;
+    if (spent < cap) return true;
+    if (pendingCapCheck) return pendingCapCheck;
+    pendingCapCheck = (async () => {
+      try {
+        ctx.emit({
+          id: `step-spend-cap-${Date.now().toString(36)}`,
+          stage: 'human_input',
+          title: `Spend cap reached ($${spent.toFixed(3)} / $${cap.toFixed(2)})`,
+          detail: 'Waiting for your decision to raise the spend cap or stop the run.',
+          status: 'warning',
+        });
+        if (!ctx.onRequestHumanInput) return false;
+        const answer = await ctx.onRequestHumanInput({
+          id: `cap-${Date.now()}`,
+          taskId: task.id,
+          question: `This run has reached its $${cap.toFixed(2)} spend cap ($${spent.toFixed(3)} spent). Raise the cap to continue, or stop now?`,
+          options: ['Add $1.00 to cap', 'Add $5.00 to cap', 'Stop run'],
+        });
+        if (/\$1/i.test(answer)) {
+          ctx.activeCostCapUsd = cap + 1;
+          return true;
+        }
+        if (/\$5/i.test(answer)) {
+          ctx.activeCostCapUsd = cap + 5;
+          return true;
+        }
+        const custom = Number(answer.replace(/[^0-9.]/g, ''));
+        if (Number.isFinite(custom) && custom > 0 && !/stop/i.test(answer)) {
+          ctx.activeCostCapUsd = cap + custom;
+          return true;
+        }
+        return false;
+      } finally {
+        pendingCapCheck = null;
+      }
+    })();
+    return pendingCapCheck;
+  };
+
+  const confirmEscalationIfNeeded = async (failedAttempt: number): Promise<'escalate' | 'same' | 'stop'> => {
+    if (!resolvedOptions.confirmBeforeEscalation || !ctx.onRequestHumanInput) return 'escalate';
+    const answer = await ctx.onRequestHumanInput({
+      id: `escalate-${failedAttempt}-${Date.now()}`,
+      taskId: task.id,
+      question: `Attempt ${failedAttempt} failed verification. Escalate Manager and Worker models one tier higher for attempt ${failedAttempt + 1}?`,
+      options: ['Escalate & retry', 'Retry same tier', 'Stop run'],
+    });
+    if (/stop/i.test(answer)) return 'stop';
+    if (/same/i.test(answer)) return 'same';
+    return 'escalate';
+  };
+
   try {
     ctx.allowedRoots = await getAllowedRoots();
+    if (useWorktree) {
+      const wt = await createRunWorktree(runId, { root: checkpointRoot });
+      if (wt.ok && wt.worktreePath) {
+        checkpointRoot = wt.worktreePath;
+        ctx.project = { ...project, folderPath: wt.worktreePath };
+        ctx.allowedRoots = [{ id: `wt-${runId}`, path: wt.worktreePath, name: `Worktree (${wt.branch || runId})` }, ...ctx.allowedRoots];
+        ctx.emit({
+          id: `step-worktree-${runId}`,
+          stage: 'context',
+          title: `Isolated Worktree: ${wt.branch || runId}`,
+          detail: `Running safely inside ${wt.worktreePath}. Review and apply changes when ready.`,
+          status: 'success',
+        });
+      }
+    }
     // The pre-run snapshot runs alongside context gathering; awaited before the manager can write any file.
     const baseReady = queueRunCheckpoint(runId, { initBase: true, root: checkpointRoot }).catch(() => null);
-    ctx.references = await resolveTaskReferences(task, brief, getWorkspaceSkills(), projectWorkingFolder(project));
+    ctx.references = await resolveTaskReferences(task, brief, getWorkspaceSkills(), projectWorkingFolder(ctx.project));
     if (ctx.references) {
       ctx.emit({ id: 'step-task-commands', stage: 'context', title: 'Task Commands', detail: describeTaskReferences(ctx.references), status: 'success' });
     }
@@ -513,7 +589,9 @@ export async function executeTaskWithAi(
             detail: diagnostics.slice(0, 200),
             status: 'warning'
           });
-          await stepUpForRetry(attempt);
+          const allowStep = await confirmEscalationIfNeeded(attempt);
+          if (allowStep === 'stop') break;
+          if (allowStep === 'escalate') await stepUpForRetry(attempt);
           continue;
         }
 
@@ -531,7 +609,9 @@ export async function executeTaskWithAi(
           detail: verifier.failures.map((f) => `✗ ${f.criterion}: ${f.diagnostics.slice(0, 200)}`).join('\n'),
           status: 'warning'
         });
-        await stepUpForRetry(attempt);
+        const allowStep = await confirmEscalationIfNeeded(attempt);
+        if (allowStep === 'stop') break;
+        if (allowStep === 'escalate') await stepUpForRetry(attempt);
       }
       if (attempt > maxAttempts) attempt = maxAttempts;
       if (!mgr || !ctx.steering?.hasPendingForManager() || userPasses >= MAX_USER_PASSES) break;

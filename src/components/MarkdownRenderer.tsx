@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ExternalLink, CheckSquare, Square, FileCode } from 'lucide-react';
@@ -7,6 +7,71 @@ import { openFileRef } from '../lib/ideLinks';
 import { FileLinkText, FileRefLink } from './FileLink';
 
 const REMARK_PLUGINS = [remarkGfm, remarkFileLinks];
+
+let mermaidInitialized = false;
+
+const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
+  const reactId = useId().replace(/:/g, '');
+  const [svg, setSvg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFailed(false);
+    void (async () => {
+      try {
+        const mod = await import('mermaid');
+        const mermaid = mod.default;
+        if (!mermaidInitialized) {
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: 'dark',
+            securityLevel: 'strict',
+          });
+          mermaidInitialized = true;
+        }
+        const renderId = `ergo-mmd-${reactId}-${Date.now().toString(36)}`;
+        const result = await mermaid.render(renderId, code);
+        if (!cancelled) setSvg(result.svg);
+      } catch {
+        if (!cancelled) {
+          setSvg(null);
+          setFailed(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [code, reactId]);
+
+  if (failed || !svg) {
+    return (
+      <div className="md-code-block-wrapper">
+        <div className="md-code-block-header">
+          <span className="md-code-lang">mermaid</span>
+        </div>
+        <pre className="md-pre">
+          <code className="md-code-block">{code}</code>
+        </pre>
+      </div>
+    );
+  }
+
+  return (
+    <div className="md-code-block-wrapper">
+      <div className="md-code-block-header">
+        <span className="md-code-lang">mermaid</span>
+      </div>
+      <div
+        className="eg-mermaid-diagram"
+        style={{ padding: 12, overflowX: 'auto', display: 'flex', justifyContent: 'center' }}
+        // Rendered by mermaid with securityLevel: 'strict'
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+    </div>
+  );
+};
 
 /** The file reference remarkFileLinks put on a linked path. */
 function linkedFileRef(node: unknown): FileRef | null {
@@ -116,7 +181,10 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
             const codeString = String(children).replace(/\n$/, '');
 
             if (isCodeBlock) {
-              const lang = codeClassName ? codeClassName.replace('language-', '') : '';
+              const lang = codeClassName ? codeClassName.replace('language-', '').trim().toLowerCase() : '';
+              if (lang === 'mermaid') {
+                return <MermaidBlock code={codeString} />;
+              }
               return (
                 <div className="md-code-block-wrapper">
                   <div className="md-code-block-header">

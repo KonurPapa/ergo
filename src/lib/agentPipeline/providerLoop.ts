@@ -27,6 +27,7 @@ import {
   resolveCliBinary
 } from './contracts';
 import { bridgeClient } from '../bridgeClient';
+import { assertNetworkAllowed } from '../airGap';
 import { toAnthropicTools, toGeminiTools, toOpenAiTools } from './toolSchemas';
 import {
   applySummary,
@@ -387,8 +388,11 @@ export async function runToolLoop(req: ToolLoopRequest): Promise<ToolLoopResult>
       activeReq.apiKey === 'cli_subscription_active';
 
     if (isSubscriptionMode) {
+      assertNetworkAllowed(activeReq.provider, activeReq.baseUrl);
       return runCliSubscription(activeReq, tools, usage);
     }
+
+    assertNetworkAllowed(activeReq.provider, activeReq.baseUrl);
 
     switch (activeReq.provider) {
       case 'anthropic':
@@ -527,7 +531,14 @@ async function runAnthropic(req: ToolLoopRequest, tools: ToolDefinition[], usage
   // caches them: the tool list's marker moves to the task message, so a compaction (which keeps the task word for word
   // and replaces what follows) re-reads the task from cache instead of re-writing it.
   const systemCached = system.some((b) => b.cache_control);
-  const messages: any[] = [{ role: 'user', content: [{ type: 'text', text: req.initialUserMessage, cache_control: { type: 'ephemeral' } }] }];
+  const initialAnthropicContent: any[] = [
+    ...(req.initialUserImages || []).map((img) => ({
+      type: 'image',
+      source: { type: 'base64', media_type: img.mimeType, data: img.base64Data }
+    })),
+    { type: 'text', text: req.initialUserMessage, cache_control: { type: 'ephemeral' } }
+  ];
+  const messages: any[] = [{ role: 'user', content: initialAnthropicContent }];
   const anthropicTools = tools.length > 0 ? toAnthropicTools(tools) : undefined;
   if (anthropicTools && anthropicTools.length > 0 && !systemCached) {
     // No cached system block: the last tool's marker caches the tool definitions across turns.
@@ -565,6 +576,9 @@ async function runAnthropic(req: ToolLoopRequest, tools: ToolDefinition[], usage
 
   for (let round = 1; round <= req.maxRounds; round++) {
     throwIfAborted(req.signal);
+    if (req.beforeRound && !(await req.beforeRound())) {
+      return makeResult(lastText, round - 1, toolCallCount, usage, 'aborted', 'Stopped by spend cap or user pause.');
+    }
     if (gate.due(lastPromptTokens)) {
       // Marked either way: a compaction that failed or could not shrink the prompt waits until it has grown again.
       await compactConversation(req, messages, 'anthropic', usage, { gate, model: activeModel, summarizeInPlace });
@@ -667,9 +681,28 @@ async function runOpenAiCompatible(req: ToolLoopRequest, tools: ToolDefinition[]
   if (!isOllama) headers.Authorization = `Bearer ${req.apiKey}`;
 
   const gate = compactionGateFor(req, isOllama ? 'ollama' : req.provider);
+  const initialOpenAiUserMessage: any =
+    req.initialUserImages && req.initialUserImages.length > 0
+      ? isOllama
+        ? {
+            role: 'user',
+            content: req.initialUserMessage,
+            images: req.initialUserImages.map((img) => img.base64Data)
+          }
+        : {
+            role: 'user',
+            content: [
+              { type: 'text', text: req.initialUserMessage },
+              ...req.initialUserImages.map((img) => ({
+                type: 'image_url',
+                image_url: { url: `data:${img.mimeType};base64,${img.base64Data}` }
+              }))
+            ]
+          }
+      : { role: 'user', content: req.initialUserMessage };
   const messages: any[] = [
     { role: 'system', content: systemTextFor(req, gate, tools) },
-    { role: 'user', content: req.initialUserMessage }
+    initialOpenAiUserMessage
   ];
   let oaTools: any[] | undefined = tools.length > 0 ? toOpenAiTools(tools) : undefined;
   let lastText = '';
@@ -739,6 +772,9 @@ async function runOpenAiCompatible(req: ToolLoopRequest, tools: ToolDefinition[]
 
   for (let round = 1; round <= req.maxRounds; round++) {
     throwIfAborted(req.signal);
+    if (req.beforeRound && !(await req.beforeRound())) {
+      return makeResult(lastText, round - 1, toolCallCount, usage, 'aborted', 'Stopped by spend cap or user pause.');
+    }
     // Ollama: also count what is about to be sent. Its reported prompt size is the last round's, without the tool
     // output just added (and can leave out cached tokens), and an overflow isn't an error: it drops the start of the prompt.
     const promptTokens = isOllama ? Math.max(lastPromptTokens, estimatePromptTokens(messages, oaTools)) : lastPromptTokens;
@@ -876,7 +912,17 @@ async function runGemini(req: ToolLoopRequest, tools: ToolDefinition[], usage: T
   let activeModel = req.model || 'gemini-4-argon';
   const urlFor = (model: string) =>
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(req.apiKey!)}`;
-  const contents: any[] = [{ role: 'user', parts: [{ text: req.initialUserMessage }] }];
+  const contents: any[] = [
+    {
+      role: 'user',
+      parts: [
+        ...(req.initialUserImages || []).map((img) => ({
+          inlineData: { mimeType: img.mimeType, data: img.base64Data }
+        })),
+        { text: req.initialUserMessage }
+      ]
+    }
+  ];
   const geminiTools = tools.length > 0 ? [{ functionDeclarations: toGeminiTools(tools) }] : undefined;
   let lastText = '';
   let toolCallCount = 0;
@@ -924,6 +970,9 @@ async function runGemini(req: ToolLoopRequest, tools: ToolDefinition[], usage: T
 
   for (let round = 1; round <= req.maxRounds; round++) {
     throwIfAborted(req.signal);
+    if (req.beforeRound && !(await req.beforeRound())) {
+      return makeResult(lastText, round - 1, toolCallCount, usage, 'aborted', 'Stopped by spend cap or user pause.');
+    }
     if (gate.due(lastPromptTokens)) {
       // Marked either way: a compaction that failed or could not shrink the prompt waits until it has grown again.
       await compactConversation(req, contents, 'gemini', usage, { gate, model: activeModel, summarizeInPlace });
@@ -1071,6 +1120,9 @@ async function runCliSubscription(req: ToolLoopRequest, tools: ToolDefinition[],
 
   for (let round = 1; round <= req.maxRounds; round++) {
     throwIfAborted(req.signal);
+    if (req.beforeRound && !(await req.beforeRound())) {
+      return makeResult(lastText, round - 1, toolCallCount, usage, 'aborted', 'Stopped by spend cap or user pause.');
+    }
     // Round boundary: the user's mid-run messages join the end of the conversation.
     const steering = takeSteering(req);
     if (steering.length > 0) conversationHistory += `\n\n${steering.join('\n\n')}`;

@@ -622,28 +622,19 @@ export class StorageManager {
   }
 
   /**
-   * Load App Secrets (config/secrets.json)
+   * Load App Secrets from the Bridge's encrypted secrets vault (/api/secrets).
    */
   public async loadSecrets(): Promise<AppSecrets | null> {
-    // 1. Try Filesystem MCP tool call (Browser-Agnostic Tier)
+    // 1. Dedicated encrypted Bridge vault endpoint (never via mcp-filesystem)
     try {
-      const mcpRes = await callMcpTool('mcp-filesystem', 'read_file', { path: 'config/secrets.json' });
-      if (mcpRes.success && mcpRes.data?.content) {
-        return parseSavedJson(mcpRes.data.content);
+      const res = await this.apiFetch('/api/secrets');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.data) return migrateLegacyVerifier(data.data);
       }
     } catch {}
 
-    if (this.activeHandle && this.folderMetadata.status === 'connected') {
-      try {
-        const configDir = await getOrCreateSubdir(this.activeHandle, 'config');
-        const text = await readFileTextFromDir(configDir, 'secrets.json');
-        if (text) return parseSavedJson(text);
-      } catch (err) {
-        console.warn('[StorageManager] Error reading secrets from FSA handle:', err);
-      }
-    }
-
-    // Try Vite Server API
+    // 2. Fallback to /api/config/read (also backed by secretsVault on protocol 12+)
     try {
       const res = await this.apiFetch('/api/config/read', {
         method: 'POST',
@@ -656,7 +647,21 @@ export class StorageManager {
       }
     } catch {}
 
-    // Fallback to localStorage legacy keys
+    // 3. Browser FSA handle fallback (when running without Bridge)
+    if (this.activeHandle && this.folderMetadata.status === 'connected') {
+      try {
+        const configDir = await getOrCreateSubdir(this.activeHandle, 'config');
+        const text = await readFileTextFromDir(configDir, 'secrets.json');
+        if (text) {
+          const parsed = parseSavedJson(text);
+          if (parsed && !parsed.encrypted) return parsed;
+        }
+      } catch (err) {
+        console.warn('[StorageManager] Error reading secrets from FSA handle:', err);
+      }
+    }
+
+    // 4. Fallback to localStorage legacy keys (when offline/without Bridge)
     const savedKeys = localStorage.getItem('ergo_user_api_keys');
     if (savedKeys) {
       try {
@@ -674,13 +679,9 @@ export class StorageManager {
   }
 
   /**
-   * Save App Secrets (config/secrets.json)
+   * Save App Secrets to the Bridge's encrypted secrets vault (/api/secrets).
    */
   public async saveSecrets(secrets: AppSecrets): Promise<boolean> {
-    try {
-      localStorage.setItem('ergo_user_api_keys', JSON.stringify(secrets.userApiKeys));
-    } catch {}
-
     // Preserve existing mcpSecrets / modelData if not passed
     let payload: AppSecrets = { ...secrets };
     if (!payload.mcpSecrets || payload.modelData === undefined) {
@@ -697,16 +698,35 @@ export class StorageManager {
 
     let saved = false;
 
-    // 1. Filesystem MCP tool write (Browser-Agnostic)
+    // 1. Dedicated encrypted Bridge vault endpoint
     try {
-      const mcpRes = await callMcpTool('mcp-filesystem', 'write_file', {
-        path: 'config/secrets.json',
-        content: JSON.stringify(payload, null, 2)
+      const res = await this.apiFetch('/api/secrets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: payload })
       });
-      if (mcpRes.success) saved = true;
+      if (res.ok) {
+        saved = true;
+        // Clear plaintext localStorage copy once vaulted in Bridge
+        try {
+          localStorage.removeItem('ergo_user_api_keys');
+        } catch {}
+      }
     } catch {}
 
-    if (this.activeHandle && this.folderMetadata.status === 'connected') {
+    // 2. Fallback to /api/config/write
+    if (!saved) {
+      try {
+        const res = await this.apiFetch('/api/config/write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'secrets', data: payload })
+        });
+        if (res.ok) saved = true;
+      } catch {}
+    }
+
+    if (!saved && this.activeHandle && this.folderMetadata.status === 'connected') {
       try {
         const configDir = await getOrCreateSubdir(this.activeHandle, 'config');
         await writeFileTextToDir(configDir, 'secrets.json', JSON.stringify(payload, null, 2));
@@ -716,15 +736,11 @@ export class StorageManager {
       }
     }
 
-    // Also write to server API fallback
-    try {
-      const res = await this.apiFetch('/api/config/write', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'secrets', data: payload })
-      });
-      if (res.ok) saved = true;
-    } catch {}
+    if (!saved) {
+      try {
+        localStorage.setItem('ergo_user_api_keys', JSON.stringify(secrets.userApiKeys));
+      } catch {}
+    }
 
     return saved;
   }

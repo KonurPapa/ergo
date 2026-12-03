@@ -136,6 +136,8 @@ export const INITIAL_MCP_SERVERS: MCPServer[] = [
       { id: 'fs_code_search', name: 'code_search', description: 'Semantic + keyword search over the indexed project code (use first to locate code)', autoApprove: true, serverId: 'mcp-filesystem' },
       { id: 'fs_search_files', name: 'search_files', description: 'Search files by filename substring and/or grep file contents with a regex (contentPattern)', autoApprove: true, serverId: 'mcp-filesystem' },
       { id: 'fs_get_file_info', name: 'get_file_info', description: 'Retrieve file metadata (size, modified date, permissions)', autoApprove: true, serverId: 'mcp-filesystem' },
+      { id: 'fs_read_document', name: 'read_document', description: 'Extract readable text from .pdf, .docx, .xlsx, .csv documents inside allowed roots', autoApprove: true, serverId: 'mcp-filesystem' },
+      { id: 'fs_read_spreadsheet', name: 'read_spreadsheet', description: 'Parse .xlsx, .xls, .csv, .tsv sheets into structured columns and rows', autoApprove: true, serverId: 'mcp-filesystem' },
       { id: 'fs_run_command', name: 'run_command', description: 'Run a shell command (tests, lint, build, scripts) inside an allowed folder; returns exit code, stdout and stderr', autoApprove: false, serverId: 'mcp-filesystem' }
     ]
   },
@@ -268,6 +270,73 @@ export const INITIAL_MCP_SERVERS: MCPServer[] = [
     tools: [
       { id: 'zapier_list_actions', name: 'list_available_zaps', description: 'List connected Zapier AI action triggers and recipes', autoApprove: true, serverId: 'mcp-zapier' },
       { id: 'zapier_run_action', name: 'execute_zap_action', description: 'Trigger automated Zap with custom payload fields', autoApprove: false, serverId: 'mcp-zapier' }
+    ]
+  },
+  {
+    id: 'mcp-linear',
+    name: 'Linear',
+    description: 'List issues, inspect issue details, create tickets, and transition workflow states in Linear.',
+    iconName: 'Kanban',
+    category: 'productivity',
+    status: 'disconnected',
+    transport: 'OAuth 2.0 / API Key',
+    endpoint: 'https://api.linear.app/graphql',
+    serverType: 'external_oauth',
+    tools: [
+      { id: 'linear_list_issues', name: 'list_issues', description: 'List recent Linear issues with optional state or team filter', autoApprove: true, serverId: 'mcp-linear' },
+      { id: 'linear_get_issue', name: 'get_issue', description: 'Get full Linear issue details and comments by ID or identifier', autoApprove: true, serverId: 'mcp-linear' },
+      { id: 'linear_create_issue', name: 'create_issue', description: 'Create a new Linear issue (teamId, title, description)', autoApprove: false, serverId: 'mcp-linear' },
+      { id: 'linear_update_state', name: 'update_issue_state', description: 'Update the workflow stateId of an existing Linear issue', autoApprove: false, serverId: 'mcp-linear' }
+    ]
+  },
+  {
+    id: 'mcp-jira',
+    name: 'Jira Cloud',
+    description: 'Search Jira issues with JQL, inspect tickets, create issues, and post comments.',
+    iconName: 'Briefcase',
+    category: 'productivity',
+    status: 'disconnected',
+    transport: 'REST API / OAuth',
+    endpoint: '',
+    serverType: 'external_oauth',
+    tools: [
+      { id: 'jira_search_issues', name: 'search_issues', description: 'Search Jira issues using a JQL query string', autoApprove: true, serverId: 'mcp-jira' },
+      { id: 'jira_get_issue', name: 'get_issue', description: 'Fetch a Jira issue by key (e.g. ENG-123)', autoApprove: true, serverId: 'mcp-jira' },
+      { id: 'jira_create_issue', name: 'create_issue', description: 'Create a Jira issue in a project (projectKey, summary, description)', autoApprove: false, serverId: 'mcp-jira' },
+      { id: 'jira_add_comment', name: 'add_comment', description: 'Add a plain-text comment to a Jira issue', autoApprove: false, serverId: 'mcp-jira' }
+    ]
+  },
+  {
+    id: 'mcp-figma',
+    name: 'Figma',
+    description: 'Inspect Figma files, nodes, design comments, and rendered asset exports.',
+    iconName: 'Layers',
+    category: 'productivity',
+    status: 'disconnected',
+    transport: 'REST API / OAuth 2.0',
+    endpoint: 'https://api.figma.com/v1',
+    serverType: 'external_oauth',
+    tools: [
+      { id: 'figma_get_file', name: 'get_file', description: 'Fetch Figma file structure and metadata by fileKey', autoApprove: true, serverId: 'mcp-figma' },
+      { id: 'figma_get_file_nodes', name: 'get_file_nodes', description: 'Fetch specific Figma node trees by fileKey and ids', autoApprove: true, serverId: 'mcp-figma' },
+      { id: 'figma_get_comments', name: 'get_comments', description: 'List design review comments on a Figma file', autoApprove: true, serverId: 'mcp-figma' },
+      { id: 'figma_get_images', name: 'get_images', description: 'Render SVG/PNG export URLs for specified Figma node ids', autoApprove: true, serverId: 'mcp-figma' }
+    ]
+  },
+  {
+    id: 'mcp-gsheets',
+    name: 'Google Sheets',
+    description: 'Inspect spreadsheet metadata, read ranges, and append rows via Google Sheets API.',
+    iconName: 'Table2',
+    category: 'productivity',
+    status: 'disconnected',
+    transport: 'PKCE OAuth 2.0',
+    endpoint: 'https://sheets.googleapis.com/v4',
+    serverType: 'external_oauth',
+    tools: [
+      { id: 'gsheets_get_spreadsheet', name: 'get_spreadsheet', description: 'Get sheet titles and properties for a spreadsheetId', autoApprove: true, serverId: 'mcp-gsheets' },
+      { id: 'gsheets_read_range', name: 'read_range', description: 'Read cell values from a spreadsheet range (e.g. Sheet1!A1:D50)', autoApprove: true, serverId: 'mcp-gsheets' },
+      { id: 'gsheets_append_rows', name: 'append_rows', description: 'Append 2D values array to a Google Sheet range', autoApprove: false, serverId: 'mcp-gsheets' }
     ]
   }
 ];
