@@ -31,7 +31,6 @@
     "lowlight": "^3.3.0",
     "lucide-react": "^1.31.0",
     "mammoth": "^1.13.0",
-    "mermaid": "^12.4.0",
     "node-pty": "^1.1.0",
     "pdf-parse": "^2.4.5",
     "react": "^19.2.8",

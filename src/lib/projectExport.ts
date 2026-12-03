@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import type { TaskItem } from '../types';
 import { markdownForExport } from './taskAnchors';
 
@@ -146,6 +145,7 @@ export function buildExecutiveHtmlReport(input: ProjectExportInput): string {
 }
 
 export async function buildProjectZipBlob(input: ProjectExportInput): Promise<Blob> {
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const root = zip.folder(input.folderSlug || 'ergo-project')!;
   for (const lane of input.lanes) {

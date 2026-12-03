@@ -8,7 +8,37 @@ import { FileLinkText, FileRefLink } from './FileLink';
 
 const REMARK_PLUGINS = [remarkGfm, remarkFileLinks];
 
-let mermaidInitialized = false;
+interface MermaidApi {
+  initialize: (config: Record<string, unknown>) => void;
+  render: (id: string, text: string) => Promise<{ svg: string }>;
+}
+
+const MERMAID_CDN_URL = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+let mermaidLoader: Promise<MermaidApi> | null = null;
+
+function loadMermaid(): Promise<MermaidApi> {
+  if (!mermaidLoader) {
+    mermaidLoader = (
+      import(/* @vite-ignore */ MERMAID_CDN_URL) as Promise<{ default: MermaidApi }>
+    )
+      .then((mod) => {
+        const mermaid = mod.default;
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: 'dark',
+          securityLevel: 'strict',
+        });
+        return mermaid;
+      })
+      .catch((err) => {
+        // Allow retry on a subsequent render if the user was temporarily offline.
+        mermaidLoader = null;
+        throw err;
+      });
+  }
+  return mermaidLoader;
+}
 
 const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
   const reactId = useId().replace(/:/g, '');
@@ -20,16 +50,7 @@ const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
     setFailed(false);
     void (async () => {
       try {
-        const mod = await import('mermaid');
-        const mermaid = mod.default;
-        if (!mermaidInitialized) {
-          mermaid.initialize({
-            startOnLoad: false,
-            theme: 'dark',
-            securityLevel: 'strict',
-          });
-          mermaidInitialized = true;
-        }
+        const mermaid = await loadMermaid();
         const renderId = `ergo-mmd-${reactId}-${Date.now().toString(36)}`;
         const result = await mermaid.render(renderId, code);
         if (!cancelled) setSvg(result.svg);
