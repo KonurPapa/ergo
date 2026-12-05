@@ -2334,6 +2334,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
                               hasTerminal={agentSessions.length > 0}
                               onOpenTerminal={() => setViewModeSection2('terminal')}
                               onPreview={previewSupported ? openPreview : undefined}
+                              steering={activeTaskSteering}
                             />
                           </div>
                         )}

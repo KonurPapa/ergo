@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, Trash2 } from 'lucide-react';
-import { Badge, Button, Dialog, Field, Icon, Input, SegmentedControl } from './ui';
+import { Badge, Button, Dialog, Field, Icon, Input, SegmentedControl, Switch } from './ui';
 import { type TaskItem } from '../types';
 import { computeNextRunLocally, fetchScheduleHistory, type ScheduledJob, type ScheduleHistoryEntry } from '../lib/taskScheduler';
 
@@ -9,7 +9,17 @@ interface ScheduleTaskModalProps {
   onClose: () => void;
   task: TaskItem;
   existingJob?: ScheduledJob;
-  onSchedule: (taskId: string | number, scheduledIso: string, cronExpr?: string) => void;
+  onSchedule: (
+    taskId: string | number,
+    scheduledIso: string,
+    cronExpr?: string,
+    options?: {
+      headless?: boolean;
+      alertOn?: 'off' | 'failure' | 'always';
+      alertWebhookUrl?: string;
+      alertSlackChannel?: string;
+    }
+  ) => void;
   onCancelSchedule?: (taskId: string | number) => void;
 }
 
@@ -40,6 +50,10 @@ export const ScheduleTaskModal: React.FC<ScheduleTaskModalProps> = ({
     existingJob?.cronExpression ? 'cron' : 'once'
   );
   const [customCron, setCustomCron] = useState<string>(existingJob?.cronExpression || '0 9 * * 1-5');
+  const [headless, setHeadless] = useState<boolean>(existingJob?.headless ?? true);
+  const [alertOn, setAlertOn] = useState<'off' | 'failure' | 'always'>(existingJob?.alertOn || 'off');
+  const [alertSlackChannel, setAlertSlackChannel] = useState<string>(existingJob?.alertSlackChannel || '');
+  const [alertWebhookUrl, setAlertWebhookUrl] = useState<string>(existingJob?.alertWebhookUrl || '');
   const [history, setHistory] = useState<ScheduleHistoryEntry[]>([]);
   const [error, setError] = useState<string>('');
 
@@ -87,7 +101,14 @@ export const ScheduleTaskModal: React.FC<ScheduleTaskModalProps> = ({
       else if (repeatType === 'weekly') cronExpr = `${min} ${hour} * * ${dayOfWeek}`;
     }
 
-    onSchedule(task.id, scheduledDate.toISOString(), cronExpr);
+    onSchedule(task.id, scheduledDate.toISOString(), cronExpr, {
+      headless,
+      ...(headless ? {
+        alertOn,
+        ...(alertOn !== 'off' && alertSlackChannel.trim() ? { alertSlackChannel: alertSlackChannel.trim() } : {}),
+        ...(headless && alertOn !== 'off' && alertWebhookUrl.trim() ? { alertWebhookUrl: alertWebhookUrl.trim() } : {}),
+      } : { alertOn: 'off' }),
+    });
     onClose();
   };
 
@@ -212,6 +233,44 @@ export const ScheduleTaskModal: React.FC<ScheduleTaskModalProps> = ({
               placeholder="0 9 * * 1-5"
             />
           </Field>
+        )}
+
+        <label className="eg-hstack" style={{ gap: 10, cursor: 'pointer', fontSize: 12, color: 'var(--ink-muted)' }}>
+          <Switch checked={headless} onChange={(e) => setHeadless(e.target.checked)} aria-label="Run headlessly in Ergo Desktop Helper" />
+          <span>Run headlessly via Ergo Desktop Helper (even when browser tab is closed)</span>
+        </label>
+
+        {headless && (
+          <div className="eg-field" style={{ gap: 8 }}>
+            <span className="eg-field-label">Alerts (optional)</span>
+            <SegmentedControl
+              full
+              label="Notify on"
+              value={alertOn}
+              onChange={setAlertOn}
+              options={[
+                { id: 'off', label: 'Off' },
+                { id: 'failure', label: 'On failure' },
+                { id: 'always', label: 'Every run' },
+              ]}
+            />
+            {alertOn !== 'off' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <Input
+                  value={alertSlackChannel}
+                  onChange={(e) => setAlertSlackChannel(e.target.value)}
+                  placeholder="Slack channel (e.g. #ops-alerts)"
+                  aria-label="Slack channel for alerts"
+                />
+                <Input
+                  value={alertWebhookUrl}
+                  onChange={(e) => setAlertWebhookUrl(e.target.value)}
+                  placeholder="Webhook URL (https://…)"
+                  aria-label="Webhook URL for alerts"
+                />
+              </div>
+            )}
+          </div>
         )}
 
         {history.length > 0 && (

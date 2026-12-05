@@ -63,6 +63,7 @@ import { getEffectiveCliAgent } from './lib/cliAgents';
 import { isOverviewReusable, overviewDocumentFor, stampOverview } from './lib/overviewUtils';
 import { FILE_MUTATING_TOOL_NAMES } from './lib/agentPipeline/toolSchemas';
 import { reevaluatePendingPermission } from './lib/agentPipeline/toolExecutor';
+import { isAirGapMode, registerAirGapBridgeSync } from './lib/airGap';
 import { smallModelCallConfig } from './lib/autocompleteService';
 import { useCliAgentRuns, makeCliRunId, isWorkingAgentSession, type CliLaunchConfig, type CliAgentRunsApi } from './hooks/useCliAgentRuns';
 import { Navbar } from './components/Navbar';
@@ -114,6 +115,7 @@ import { extractTaskTokenSummary, type TaskBilling } from './components/BvTokenC
 import { getModelCatalog, setArtificialAnalysisKey } from './lib/modelCatalog/catalog';
 import { decideRunShape, describeRunShape, type RunShapeDecision } from './lib/localModel/decisions';
 import { setLocalModelMode, type LocalModelMode } from './lib/localModel/preference';
+import { getLocalModelStatus } from './lib/localModel/client';
 import {
   type ScheduledJob,
   getScheduledJobs,
@@ -143,6 +145,7 @@ import { AskDialogHost, askConfirm } from './components/ui/askDialogs';
 import { RunTaskDialog, type RunDialogRequest, type RunLane, type RunStartOverrides } from './components/RunTaskDialog';
 import { SETTINGS_PAGES, type SettingsPage } from './lib/settingsPages';
 import { SettingsScreen } from './components/SettingsScreen';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { MOD, SHIFT, matches } from './lib/shortcuts';
 import { ArchiveConfirmModal, type ArchiveConfirmRequest, type ArchiveScope } from './components/ArchiveConfirmModal';
 import { type ArchiveRestorePlan } from './components/ArchivedTasksModal';
@@ -186,7 +189,7 @@ function describePermissionRequest(prompt: McpToolPermissionPrompt): string {
 }
 
 export /** Stable empty lane list (a fresh [] each render would look like a workspace change). */
-const EMPTY_SWIM_LANES: SwimLaneDoc[] = [];
+  const EMPTY_SWIM_LANES: SwimLaneDoc[] = [];
 
 /** handleExecuteTask's options: a follow-up continues the last run; startOver relaunches; runNotes are one-time notes. */
 type ExecuteTaskOpts = { followUp?: string; startOver?: boolean; runNotes?: string; maxTaskCostUsd?: number; useWorktree?: boolean };
@@ -535,7 +538,7 @@ function App() {
 
   // Sync OAuth provider MCP statuses on startup
   useEffect(() => {
-    fetch(bridgeClient.getApiUrl('/api/mcp/providers/status'))
+    bridgeClient.fetch('/api/mcp/providers/status')
       .then((res) => res.json())
       .then((data) => {
         if (data && data.providers) {
@@ -972,6 +975,24 @@ function App() {
     };
   }, []);
 
+  // Sync Air-Gap Mode and active local model tier/capabilities when Desktop Helper connects
+  useEffect(() => {
+    const syncToBridge = (enabled: boolean) => {
+      void bridgeClient
+        .fetch('/api/config/air-gap', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+        })
+        .catch(() => { });
+    };
+    registerAirGapBridgeSync(syncToBridge);
+    syncToBridge(isAirGapMode());
+    if (bridgeStatus.isConnected) {
+      void getLocalModelStatus().catch(() => { });
+    }
+  }, [bridgeStatus.isConnected]);
+
   const handleManualReconnectBridge = useCallback(async () => {
     setIsReconnectingBridge(true);
     try {
@@ -979,7 +1000,7 @@ function App() {
       if (res.success) {
         showToast({
           type: 'success',
-          title: 'Device bridge connected',
+          title: 'Ergo Desktop Helper connected',
           message: `Connected to local environment at ${bridgeClient.getBridgeUrl()}`,
           duration: 3500
         });
@@ -992,7 +1013,7 @@ function App() {
         showToast({
           type: 'error',
           title: 'Connection failed',
-          message: `${res.error || 'Could not reach Ergo Bridge on this computer.'} Open Settings to download Ergo Bridge.`,
+          message: `${res.error || 'Could not reach Ergo Desktop Helper on this computer.'} Open Settings to download Ergo Desktop Helper.`,
           actionLabel: 'Open Settings',
           onAction: () => setSettingsPage('bridge'),
           duration: 10000
@@ -1142,10 +1163,10 @@ function App() {
             p.id !== loadedId
               ? p
               : {
-                  ...p,
-                  swimLanes: p.swimLanes?.map((l) => effectiveSwimLanes.find((e) => e.id === l.id) ?? l),
-                  todoMarkdown: effectiveSwimLanes[0]?.markdown ?? p.todoMarkdown,
-                }
+                ...p,
+                swimLanes: p.swimLanes?.map((l) => effectiveSwimLanes.find((e) => e.id === l.id) ?? l),
+                todoMarkdown: effectiveSwimLanes[0]?.markdown ?? p.todoMarkdown,
+              }
           )
         );
       }
@@ -1299,7 +1320,7 @@ function App() {
     let eventSource: EventSource | null = null;
 
     try {
-      eventSource = new EventSource(bridgeClient.getApiUrl('/api/files/events'));
+      eventSource = new EventSource(bridgeClient.getAuthenticatedUrl('/api/files/events'));
 
       eventSource.onmessage = (event) => {
         try {
@@ -2589,10 +2610,10 @@ function App() {
           ? undefined
           : hasValidOverview && currentBrief
             ? {
-                ...overviewDocumentFor(currentBrief),
-                // The selection resolved for this run (by title, so it survives task reordering).
-                ...(selectedRelatedTaskIds ? savedRelatedSelection(relatedPool, selectedRelatedTaskIds) : {}),
-              }
+              ...overviewDocumentFor(currentBrief),
+              // The selection resolved for this run (by title, so it survives task reordering).
+              ...(selectedRelatedTaskIds ? savedRelatedSelection(relatedPool, selectedRelatedTaskIds) : {}),
+            }
             : currentBrief?.overviewDocument || { raw: overviewText };
         const overviewStep: ExecutionStep = {
           id: overviewStepId,
@@ -2606,7 +2627,7 @@ function App() {
             : overviewFailed || !overviewText
               ? 'Overview generation failed; the agent works from the task title and checklist.'
               : 'Folded the task and its related tasks into a short working brief: the manager works from it.' +
-                briefDirection.map((text) => `\n\n↳ You: "${text}" — written into the brief.`).join(''),
+              briefDirection.map((text) => `\n\n↳ You: "${text}" — written into the brief.`).join(''),
           status: overviewText ? 'success' : 'warning',
           ...(overviewDocument ? { overviewDocument } : {}),
         };
@@ -2848,7 +2869,7 @@ function App() {
 
         const runPipeline = followUp
           ? (...args: Parameters<typeof executeTaskWithAi>) =>
-              continueTaskWithAi(args[0], args[1], args[2], args[3], args[4], followUp, args[5], args[6], args[7], args[8], args[9], args[10])
+            continueTaskWithAi(args[0], args[1], args[2], args[3], args[4], followUp, args[5], args[6], args[7], args[8], args[9], args[10])
           : executeTaskWithAi;
         const res = await runPipeline(
           currentTask,
@@ -3554,25 +3575,72 @@ function App() {
       else queuedRunNotesRef.current.delete(String(t.id));
     }
 
+    batchBudgetRef.current = {
+      maxUsd: overrides?.maxBatchCostUsd,
+      stopOnFailure: overrides?.stopOnFailure,
+      useWorktree: overrides?.useWorktree ?? (mode === 'parallel' && runnable.length > 1),
+      spentUsd: 0,
+    };
+
     if (mode === 'parallel') {
       const chosen = new Set(runnable.map((t) => String(t.id)));
       setQueue(queuedTaskIdsRef.current.filter((id) => !chosen.has(String(id))));
+      const batchCap = batchBudgetRef.current.maxUsd ?? agentPipelineOptionsRef.current.maxBatchCostUsd;
+      const perTaskCap =
+        batchCap && batchCap > 0
+          ? Math.max(0.01, Number((batchCap / runnable.length).toFixed(4)))
+          : undefined;
+      const isolateWorktree = batchBudgetRef.current.useWorktree;
+      let halted = false;
+
+      const haltSiblings = (exceptId: string | number, reasonTitle: string, reasonMessage: string) => {
+        if (halted) return;
+        halted = true;
+        for (const other of runnable) {
+          if (String(other.id) === String(exceptId)) continue;
+          abortControllersRef.current.get(other.id)?.abort();
+          if (cliRunsRef.current.hasActiveCliRun(other.id)) {
+            void cliRunsRef.current.stopCliRun(other.id);
+          }
+        }
+        showToast({ type: 'warning', title: reasonTitle, message: reasonMessage, duration: 6000 });
+      };
+
       for (const task of runnable) {
-        void handleExecuteTaskRef.current(task, {
-          ...(runNotes ? { runNotes } : {}),
-          ...(overrides?.useWorktree ? { useWorktree: true } : {}),
-        });
+        const beforeCost = tasksRef.current.find((x) => String(x.id) === String(task.id))?.totalUsage?.costUsd ?? 0;
+        void (async () => {
+          const started = await handleExecuteTaskRef.current(task, {
+            ...(runNotes ? { runNotes } : {}),
+            ...(isolateWorktree ? { useWorktree: true } : {}),
+            ...(perTaskCap !== undefined ? { maxTaskCostUsd: perTaskCap } : {}),
+          });
+          if (started && cliRunsRef.current.hasActiveCliRun(task.id)) {
+            await cliRunsRef.current.waitForCliRun(task.id);
+          }
+          const afterCost = tasksRef.current.find((x) => String(x.id) === String(task.id))?.totalUsage?.costUsd ?? 0;
+          if (afterCost > beforeCost) batchBudgetRef.current.spentUsd += afterCost - beforeCost;
+          if (batchCap && batchCap > 0 && batchBudgetRef.current.spentUsd >= batchCap) {
+            haltSiblings(
+              task.id,
+              'Batch spend cap reached',
+              `Stopped remaining sibling runs after spending $${batchBudgetRef.current.spentUsd.toFixed(2)} (cap $${batchCap.toFixed(2)}).`
+            );
+            return;
+          }
+          const failedOutcome = briefsRef.current.find((b) => String(b.sourceTaskId) === String(task.id))?.lastRunOutcome?.outcome;
+          const taskFailed = !started || failedOutcome === 'failed' || failedOutcome === 'verifier_failed';
+          if (batchBudgetRef.current.stopOnFailure && taskFailed) {
+            haltSiblings(
+              task.id,
+              'Batch halted',
+              `"${task.title}" failed, so remaining sibling runs were stopped.`
+            );
+          }
+        })();
       }
       showToast({ type: 'info', title: 'Tasks started', message: `Running ${runnable.length} tasks at once.`, duration: 3500 });
       return;
     }
-
-    batchBudgetRef.current = {
-      maxUsd: overrides?.maxBatchCostUsd,
-      stopOnFailure: overrides?.stopOnFailure,
-      useWorktree: overrides?.useWorktree,
-      spentUsd: 0,
-    };
 
     // They join the end of the line; a task already in it keeps its place.
     const inLine = new Set(queuedTaskIdsRef.current.map(String));
@@ -3701,8 +3769,10 @@ function App() {
       setIsAiPanelOpen(true);
       ensureBriefsForTasks([task], lane.id, lane.title);
       queuedRunNotesRef.current.delete(String(task.id));
+      const singleCap = overrides?.maxTaskCostUsd ?? overrides?.maxBatchCostUsd;
       void handleExecuteTaskRef.current(task, {
         ...(notes ? { runNotes: notes } : {}),
+        ...(singleCap !== undefined ? { maxTaskCostUsd: singleCap } : {}),
         ...(overrides?.useWorktree ? { useWorktree: true } : {}),
       });
       return;
@@ -4152,14 +4222,34 @@ function App() {
   };
 
   // Schedule Task Handler
-  const handleScheduleTask = (taskId: string | number, scheduledIso: string, cronExpr?: string) => {
-    const task = tasks.find((t) => String(t.id) === String(taskId)) || briefs.find((b) => String(b.sourceTaskId || b.id) === String(taskId));
-    const title = task?.title || 'Scheduled Task';
+  const handleScheduleTask = (
+    taskId: string | number,
+    scheduledIso: string,
+    cronExpr?: string,
+    options?: {
+      headless?: boolean;
+      alertOn?: 'off' | 'failure' | 'always';
+      alertWebhookUrl?: string;
+      alertSlackChannel?: string;
+    }
+  ) => {
+    const task = tasks.find((t) => String(t.id) === String(taskId));
+    const briefMatch = briefs.find((b) => String(b.sourceTaskId || b.id) === String(taskId));
+    const title = task?.title || briefMatch?.title || 'Scheduled Task';
+    const subtaskLines = (task?.subtasks || []).map((s) => `- ${s.text}`).join('\n');
+    const prompt = subtaskLines ? `${title}\n\nSubtasks:\n${subtaskLines}` : title;
     const created = addScheduledJob({
       taskId,
       taskTitle: title,
       scheduledTime: scheduledIso,
       cronExpression: cronExpr,
+      projectId: activeProject?.id,
+      folderPath: activeProject?.folderPath,
+      prompt,
+      headless: options?.headless ?? true,
+      ...(options?.alertOn ? { alertOn: options.alertOn } : {}),
+      ...(options?.alertWebhookUrl ? { alertWebhookUrl: options.alertWebhookUrl } : {}),
+      ...(options?.alertSlackChannel ? { alertSlackChannel: options.alertSlackChannel } : {}),
     });
     setScheduledJobs(getScheduledJobs());
     void upsertScheduledJobRemote(created);
@@ -4202,6 +4292,8 @@ function App() {
 
       for (const job of jobs) {
         if (job.status !== 'pending' && job.status !== 'due') continue;
+        // Headless jobs are executed directly by the Bridge daemon; avoid duplicate client execution.
+        if (job.headless) continue;
 
         const scheduledTime = new Date(job.scheduledTime).getTime();
         if (isNaN(scheduledTime)) {
@@ -4300,13 +4392,13 @@ function App() {
         const lanes = swimLanesRef.current && swimLanesRef.current.length > 0
           ? swimLanesRef.current
           : [
-              {
-                id: 'lane-default',
-                title: 'Human Workspace',
-                filePath: proj?.todoFilePath || `${proj?.folderPath || ''}/TODO.md`,
-                markdown: proj?.todoMarkdown || ''
-              }
-            ];
+            {
+              id: 'lane-default',
+              title: 'Human Workspace',
+              filePath: proj?.todoFilePath || `${proj?.folderPath || ''}/TODO.md`,
+              markdown: proj?.todoMarkdown || ''
+            }
+          ];
         return {
           tasks: tasksRef.current,
           briefs: briefsRef.current,
@@ -4361,7 +4453,7 @@ function App() {
       saveLaneRules: (laneId, next) => saveLaneScope(laneId, next),
       searchMemory: async (query, topK = 5) => {
         try {
-          const res = await fetch(bridgeClient.getApiUrl('/api/memory/search'), {
+          const res = await bridgeClient.fetch('/api/memory/search', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -4436,7 +4528,7 @@ function App() {
     if (!projectFolderPath) return;
     const view = { ...activeView, ...patch };
     setProjectView({ folder: projectFolderPath, view });
-    void saveProjectView(projectFolderPath, view).catch(() => {});
+    void saveProjectView(projectFolderPath, view).catch(() => { });
   };
   // Lanes keep their order across loads (the bridge lists files in no set order): a lane added or renamed takes its
   // place in the saved order, which is written back.
@@ -4448,7 +4540,7 @@ function App() {
     if (sameLaneOrder(ordered, projectView.view.laneOrder)) return;
     const view = { ...projectView.view, laneOrder: ordered.map((l) => laneFileName(l.filePath)) };
     setProjectView({ folder: projectFolderPath, view });
-    void saveProjectView(projectFolderPath, view).catch(() => {});
+    void saveProjectView(projectFolderPath, view).catch(() => { });
   }, [activeProject?.swimLanes, projectFolderPath, projectView]);
 
   // Save Archived Brief Edit
@@ -4849,7 +4941,7 @@ function App() {
     if (oldFilePath !== newFilePath) {
       void renameLaneScope(oldFilePath, newFilePath); // the lane's skills & rules follow its file
       // Call rename API to move old file to new file on disk
-      fetch(bridgeClient.getApiUrl('/api/files/rename'), {
+      bridgeClient.fetch('/api/files/rename', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -4945,7 +5037,7 @@ function App() {
       const base = (removedLane.filePath.split('/').pop() || 'list.md').replace(/\.md$/i, '');
       const stamp = new Date().toISOString().replace(/[:T]/g, '-').replace(/\..*$/, '');
       const movedTo = `${activeProject.folderPath}/removed-lists/${base}-${stamp}.md`;
-      fetch(bridgeClient.getApiUrl('/api/files/rename'), {
+      bridgeClient.fetch('/api/files/rename', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ oldPath: removedLane.filePath, newPath: movedTo }),
@@ -5108,7 +5200,7 @@ function App() {
         layout: view.layout,
         laneOrder: (newProj.swimLanes || []).map((l) => laneFileName(l.filePath)),
       };
-      await saveProjectView(newProj.folderPath, projectView).catch(() => {});
+      await saveProjectView(newProj.folderPath, projectView).catch(() => { });
       setProjectView({ folder: newProj.folderPath, view: projectView });
     }
     setProjects((prev) => [...prev, newProj]);
@@ -5361,6 +5453,7 @@ function App() {
 
   // ── Settings page (replaces the old settings-type modals) ──
   const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const openSettings = useCallback((page: SettingsPage) => setSettingsPage(page), []);
   const closeSettings = useCallback(() => setSettingsPage(null), []);
   const settingsScreen: React.ReactNode = settingsPage === null ? null : (
@@ -5370,50 +5463,60 @@ function App() {
       onClose={closeSettings}
       projectName={activeProject?.name || 'Project'}
       settings={{
-          activeProject: activeProject,
-          folderMetadata: folderMetadata,
-          onOpenFolderPicker: () => setIsFolderPickerOpen(true),
-          onRescanProjects: handleRescanProjects,
-          onUpdateStorageDirectory: handleUpdateStorageDirectory,
-          autosaveStatus: autosave.status,
-          autosaveDelaySec: autosave.delaySec,
-          isAutosaveEnabled: autosave.isEnabled,
-          lastSavedAt: autosave.lastSavedAt,
-          onSetAutosaveDelay: autosave.setDelaySec,
-          onToggleAutosave: autosave.setIsEnabled,
-          onSaveImmediately: handleManualSaveNow,
-          theme: theme,
-          onThemeChange: setTheme,
-          agentPipelineOptions: agentPipelineOptions,
-          onSetAgentPipelineOptions: updateAgentPipelineOptions,
-          autocompleteSettings: autocompleteSettings,
-          onSetAutocompleteSettings: setAutocompleteSettings,
-          localModelMode: localModelMode,
-          onSetLocalModelMode: handleSetLocalModelMode,
-          tinyCloudModelLabel: tinyCloudModelLabel,
-          modelData: modelData,
-          onSetModelData: handleSetModelData,
-          onClearProjectMemory: handleClearActiveProjectMemory,
-          onClearAllMemory: handleClearAllMemory,
-          onExportProject: handleExportProject,
-          tasks: tasks,
-          briefs: briefs,
-          onRemoveProject: () => void handleRemoveProject(),
-          onOpenRawMarkdownModal: () => setIsRawMarkdownOpen(true),
-        }}
+        activeProject: activeProject,
+        folderMetadata: folderMetadata,
+        onOpenFolderPicker: () => setIsFolderPickerOpen(true),
+        onRescanProjects: handleRescanProjects,
+        onUpdateStorageDirectory: handleUpdateStorageDirectory,
+        autosaveStatus: autosave.status,
+        autosaveDelaySec: autosave.delaySec,
+        isAutosaveEnabled: autosave.isEnabled,
+        lastSavedAt: autosave.lastSavedAt,
+        onSetAutosaveDelay: autosave.setDelaySec,
+        onToggleAutosave: autosave.setIsEnabled,
+        onSaveImmediately: handleManualSaveNow,
+        theme: theme,
+        onThemeChange: setTheme,
+        agentPipelineOptions: agentPipelineOptions,
+        onSetAgentPipelineOptions: updateAgentPipelineOptions,
+        autocompleteSettings: autocompleteSettings,
+        onSetAutocompleteSettings: setAutocompleteSettings,
+        localModelMode: localModelMode,
+        onSetLocalModelMode: handleSetLocalModelMode,
+        tinyCloudModelLabel: tinyCloudModelLabel,
+        modelData: modelData,
+        onSetModelData: handleSetModelData,
+        onClearProjectMemory: handleClearActiveProjectMemory,
+        onClearAllMemory: handleClearAllMemory,
+        onExportProject: handleExportProject,
+        tasks: tasks,
+        briefs: briefs,
+        allProjectsUsage: namedProjects.map((p) => {
+          const isActive = p.id === activeProject?.id;
+          return {
+            id: p.id,
+            name: p.name,
+            folderSlug: p.folderPath ? p.folderPath.replace(/^projects\//, '') : p.id,
+            tasks: isActive ? tasks : [],
+            briefs: isActive ? briefs : (p.runningJobsDoc?.tasks || []),
+          };
+        }),
+        onRemoveProject: () => void handleRemoveProject(),
+        onOpenRawMarkdownModal: () => setIsRawMarkdownOpen(true),
+      }}
       credentials={{
-          userApiKeys: userApiKeys,
-          activeKeyId: activeKeyId,
-          onSaveUserKey: handleSaveUserKey,
-          onDeleteUserKey: handleDeleteUserKey,
-          onSelectActiveKey: handleSelectUserKey,
-        }}
+        userApiKeys: userApiKeys,
+        activeKeyId: activeKeyId,
+        onSaveUserKey: handleSaveUserKey,
+        onDeleteUserKey: handleDeleteUserKey,
+        onSelectActiveKey: handleSelectUserKey,
+      }}
       mcp={{
-          mcpServers: mcpServers,
-          activeProject: activeProject && projectStorageId ? { id: projectStorageId, name: activeProject.name } : undefined,
-          onProjectFoldersChange: (folders) =>
+        mcpServers: mcpServers,
+        activeProject: activeProject && projectStorageId ? { id: projectStorageId, name: activeProject.name } : undefined,
+        onProjectFoldersChange: (folders) =>
           setProjects((prev) => prev.map((p) => (p.id === activeProjectId ? { ...p, folders: folders.length > 0 ? folders : undefined } : p))),
-          onToggleConnectServer: (serverId) =>
+        onToggleConnectServer: (serverId) =>
           setMcpServers((prev) => {
             markMcpServerToggled(serverId);
             const next = prev.map((s) => {
@@ -5434,7 +5537,7 @@ function App() {
             }
             return next;
           }),
-          onToggleToolAutoApprove: (serverId, toolId) =>
+        onToggleToolAutoApprove: (serverId, toolId) =>
           setMcpServers((prev) =>
             prev.map((s) =>
               s.id === serverId
@@ -5445,18 +5548,18 @@ function App() {
                 : s
             )
           ),
-          onAddCustomServer: (newServer) => setMcpServers([...mcpServers, newServer]),
-          onDeleteCustomServer: (serverId) => setMcpServers((prev) => prev.filter((s) => s.id !== serverId)),
-          onUpdateServer: (updatedServer) =>
+        onAddCustomServer: (newServer) => setMcpServers([...mcpServers, newServer]),
+        onDeleteCustomServer: (serverId) => setMcpServers((prev) => prev.filter((s) => s.id !== serverId)),
+        onUpdateServer: (updatedServer) =>
           setMcpServers((prev) => prev.map((s) => (s.id === updatedServer.id ? updatedServer : s))),
-        }}
+      }}
       archive={{
-          projectId: activeProjectId,
-          projectName: activeProject?.name || activeProjectId,
-          tasks: tasks,
-          planRestore: planArchiveRestore,
-          onRestore: handleRestoreArchive,
-        }}
+        projectId: activeProjectId,
+        projectName: activeProject?.name || activeProjectId,
+        tasks: tasks,
+        planRestore: planArchiveRestore,
+        onRestore: handleRestoreArchive,
+      }}
     />
   );
 
@@ -5576,26 +5679,26 @@ function App() {
     const laneItems: PaletteItem[] =
       runLanes.length > 1
         ? runLanes.map((l) => {
-            const openInLane = l.tasks.filter((t) => !t.isDone);
-            return {
-              id: `lane:${l.id}`,
-              kind: 'lane',
-              label: l.title,
-              context: `${openInLane.length} open`,
-              icon: LayoutList,
-              laneId: l.id,
-              allTasks: l.tasks,
-              resolvedTasks: openInLane.length > 0 ? openInLane : l.tasks,
-              run: () => {
-                const firstTask = l.tasks[0];
-                if (firstTask) {
-                  openTask(firstTask);
-                } else {
-                  window.dispatchEvent(new CustomEvent('ergo:focus-lane', { detail: { laneId: l.id } }));
-                }
-              },
-            };
-          })
+          const openInLane = l.tasks.filter((t) => !t.isDone);
+          return {
+            id: `lane:${l.id}`,
+            kind: 'lane',
+            label: l.title,
+            context: `${openInLane.length} open`,
+            icon: LayoutList,
+            laneId: l.id,
+            allTasks: l.tasks,
+            resolvedTasks: openInLane.length > 0 ? openInLane : l.tasks,
+            run: () => {
+              const firstTask = l.tasks[0];
+              if (firstTask) {
+                openTask(firstTask);
+              } else {
+                window.dispatchEvent(new CustomEvent('ergo:focus-lane', { detail: { laneId: l.id } }));
+              }
+            },
+          };
+        })
         : [];
     const commandItems: PaletteItem[] = [
       { id: 'cmd:draft', kind: 'command', label: 'Run an AI command (Ask Ergo)', icon: Sparkles, keywords: 'draft prompt assistant skill tasks ask ergo', kbd: [SHIFT, MOD, 'D'], run: () => setPaletteMode('command') },
@@ -5625,7 +5728,8 @@ function App() {
         keywords: 'appearance',
         run: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
       },
-      { id: 'cmd:reconnect', kind: 'command', label: 'Reconnect bridge', icon: RefreshCw, context: 'Bridge', run: handleManualReconnectBridge },
+      { id: 'cmd:reconnect', kind: 'command', label: 'Reconnect desktop helper', icon: RefreshCw, context: 'Desktop helper', run: handleManualReconnectBridge },
+      { id: 'cmd:shortcuts', kind: 'command', label: 'Keyboard shortcuts', icon: Settings, keywords: 'keys cheatsheet help', kbd: [MOD, '/'], run: () => setIsShortcutsOpen(true) },
       ...SETTINGS_PAGES.map<PaletteItem>((pg) => ({
         id: `cmd:settings:${pg.id}`,
         kind: 'command',
@@ -5666,6 +5770,16 @@ function App() {
       } else if (matches(e, ',', { mod: true })) {
         e.preventDefault();
         setSettingsPage((p) => (p === null ? 'general' : null));
+      } else if (matches(e, '/', { mod: true }) || matches(e, '?', { mod: true, shift: true })) {
+        e.preventDefault();
+        setIsShortcutsOpen((v) => !v);
+      } else if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        const inEditable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+        if (!inEditable) {
+          e.preventDefault();
+          setIsShortcutsOpen((v) => !v);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -5829,9 +5943,9 @@ function App() {
         onOpenLiveTask={
           liveAgentSession
             ? () => {
-                showTaskDetail(liveAgentSession.session.taskId);
-                if (!isAiPanelOpen) handleToggleAiPanel();
-              }
+              showTaskDetail(liveAgentSession.session.taskId);
+              if (!isAiPanelOpen) handleToggleAiPanel();
+            }
             : undefined
         }
         queuedCount={queuedTaskIds.length}
@@ -5881,7 +5995,7 @@ function App() {
 
 
 
-      
+
 
 
       {/* Modal 5: Raw Markdown Sync & Download Preview */}
@@ -5902,22 +6016,22 @@ function App() {
         exportInput={
           activeProject
             ? {
-                projectName: activeProject.name,
-                folderSlug: activeProject.folderPath ? activeProject.folderPath.replace(/^projects\//, '') : activeProject.id,
-                lanes:
-                  activeProject.swimLanes && activeProject.swimLanes.length > 0
-                    ? activeProject.swimLanes
-                    : [{ title: 'Human Workspace', filePath: 'TODO.md', markdown: activeProject.todoMarkdown }],
-                tasks,
-                briefs,
-              }
+              projectName: activeProject.name,
+              folderSlug: activeProject.folderPath ? activeProject.folderPath.replace(/^projects\//, '') : activeProject.id,
+              lanes:
+                activeProject.swimLanes && activeProject.swimLanes.length > 0
+                  ? activeProject.swimLanes
+                  : [{ title: 'Human Workspace', filePath: 'TODO.md', markdown: activeProject.todoMarkdown }],
+              tasks,
+              briefs,
+            }
             : null
         }
       />
 
-      
 
-      
+
+
 
       {/* Modal 8: Local Root Directory Picker */}
       <FolderPickerModal
@@ -5941,7 +6055,7 @@ function App() {
         tinyCloudModelLabel={tinyCloudModelLabel}
       />
 
-      
+
 
       <ArchiveConfirmModal
         request={archiveConfirm}
@@ -5951,6 +6065,8 @@ function App() {
           setArchiveConfirm(null);
         }}
       />
+
+      <ShortcutsDialog isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
 
       {/* Global Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={handleDismissToast} />

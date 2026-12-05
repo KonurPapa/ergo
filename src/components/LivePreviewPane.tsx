@@ -277,8 +277,8 @@ export const LivePreviewPane: React.FC<LivePreviewPaneProps> = ({ runId, runActi
     return (
       <EmptyState
         icon={MonitorSmartphone}
-        title="Preview needs a newer Ergo Bridge"
-        text="Update the Ergo Bridge to preview web pages and dev servers here."
+        title="Preview needs a newer Ergo Desktop Helper"
+        text="Update Ergo Desktop Helper to preview web pages and dev servers here."
       />
     );
   }

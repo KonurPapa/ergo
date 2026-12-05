@@ -7,6 +7,7 @@ import { app, dialog, Menu, Notification, safeStorage, Tray, nativeImage, shell,
 import { autoUpdater } from 'electron-updater';
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import type { BridgeUpdateState } from '../../src/lib/bridgeProtocol.ts';
 
 const APP_ID = 'network.appwrite.ergo.bridge';
@@ -38,8 +39,9 @@ let installTimer: ReturnType<typeof setInterval> | null = null;
 let pendingBusyQuery: ((sessions: number) => void) | null = null;
 let log: (text: string) => void = (text) => void process.stdout.write(text);
 
+const bridgeSessionToken = randomBytes(32).toString('base64url');
 const isProtocolLaunch = (argv: string[]) => argv.some((arg) => arg.startsWith(`${PROTOCOL}:`));
-const openErgo = () => void shell.openExternal(ERGO_URL);
+const openErgo = () => void shell.openExternal(`${ERGO_URL}#bridge_token=${encodeURIComponent(bridgeSessionToken)}`);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -104,6 +106,7 @@ function startBridge() {
     env: {
       ...process.env,
       ERGO_BRIDGE_HOME: path.join(app.getPath('userData'), 'bridge'),
+      ERGO_BRIDGE_TOKEN: bridgeSessionToken,
       // Reported to the web app (with the bridge's protocol), which asks an older bridge to update.
       ERGO_BRIDGE_VERSION: app.getVersion(),
       // Built-in skill guides: extraResources when packaged, the repo's own docs/ under `npm start`.

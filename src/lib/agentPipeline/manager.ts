@@ -43,6 +43,19 @@ export interface ManagerRunResult {
   usedToolCalling: boolean;
 }
 
+/** Computes delta TokenUsage between two snapshots, preserving `costUsd` when available. */
+export function computePieceUsageDelta(after: TokenUsage, before: TokenUsage): TokenUsage {
+  const hasCost = typeof after.costUsd === 'number' || typeof before.costUsd === 'number';
+  return {
+    inputTokens: after.inputTokens - before.inputTokens,
+    outputTokens: after.outputTokens - before.outputTokens,
+    cachedInputTokens: after.cachedInputTokens - before.cachedInputTokens,
+    cacheWriteTokens: after.cacheWriteTokens - before.cacheWriteTokens,
+    calls: after.calls - before.calls,
+    ...(hasCost ? { costUsd: Math.max(0, (after.costUsd || 0) - (before.costUsd || 0)) } : {}),
+  };
+}
+
 const PIECE_KINDS: PuzzlePieceKind[] = ['setup', 'build', 'verify', 'edge'];
 const MAX_PIECES = 12;
 
@@ -409,7 +422,10 @@ export async function runManager(
     onRequestOllamaFallback: ctx.onRequestOllamaFallback,
     onSwitchToCloud: async () => resolveRoleTarget(ctx.aiConfig, 'manager'),
     onUsage: trackLiveUsage(ctx),
-    beforeRound: async () => (ctx.checkSpendCap ? ctx.checkSpendCap() : true),
+    beforeRound: async () => {
+      if (ctx.steering) await ctx.steering.waitIfPaused(ctx.signal);
+      return ctx.checkSpendCap ? ctx.checkSpendCap() : true;
+    },
     // The user's mid-run messages reach every manager loop at its next round boundary.
     drainSteering: () => ctx.steering?.drainTexts('manager') ?? []
   } as const;
@@ -971,13 +987,7 @@ export async function runManager(
             });
           }
         }
-        const pieceUsage: TokenUsage = {
-          inputTokens: workerUsage.inputTokens - usageBefore.inputTokens,
-          outputTokens: workerUsage.outputTokens - usageBefore.outputTokens,
-          cachedInputTokens: workerUsage.cachedInputTokens - usageBefore.cachedInputTokens,
-          cacheWriteTokens: workerUsage.cacheWriteTokens - usageBefore.cacheWriteTokens,
-          calls: workerUsage.calls - usageBefore.calls
-        };
+        const pieceUsage = computePieceUsageDelta(workerUsage, usageBefore);
         addUsage(ctx.usage, pieceUsage);
         piece.summary = outcome.summary;
         piece.status = outcome.ok ? 'done' : 'failed';
@@ -1184,13 +1194,7 @@ export async function runManager(
     await bible.persist();
     const before = { ...workerUsage };
     await runWaves(newPieces);
-    addUsage(usage, {
-      inputTokens: workerUsage.inputTokens - before.inputTokens,
-      outputTokens: workerUsage.outputTokens - before.outputTokens,
-      cachedInputTokens: workerUsage.cachedInputTokens - before.cachedInputTokens,
-      cacheWriteTokens: workerUsage.cacheWriteTokens - before.cacheWriteTokens,
-      calls: workerUsage.calls - before.calls
-    });
+    addUsage(usage, computePieceUsageDelta(workerUsage, before));
   }
 
   console.log('%c[Ergo Agent Pipeline] ── Step 3: Manager complete ──', 'color: #10b981; font-weight: bold;');

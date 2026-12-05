@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assertNetworkAllowed,
+  assertUrlAllowedInAirGap,
   getUserRole,
   isAirGapMode,
   isLocalProvider,
@@ -27,6 +28,9 @@ test('airGap mode blocks cloud providers while allowing Ollama and localhost end
   assert.throws(() => assertNetworkAllowed('anthropic'), /Air-Gap Mode is enabled/i);
   assert.throws(() => assertNetworkAllowed('openai'), /Air-Gap Mode is enabled/i);
   assert.throws(() => assertNetworkAllowed('gemini'), /Air-Gap Mode is enabled/i);
+
+  assert.doesNotThrow(() => assertUrlAllowedInAirGap('http://127.0.0.1:11434/api/chat', 'Ollama'));
+  assert.throws(() => assertUrlAllowedInAirGap('https://cdn.jsdelivr.net/npm/mermaid', 'Mermaid CDN'), /Air-Gap Mode is enabled/i);
 
   setAirGapMode(false);
 });

@@ -80,11 +80,16 @@ test('handleDevServerProxy injects CONSOLE_BRIDGE_SCRIPT into localhost HTML and
     assert.equal(htmlRes.status, 200);
     const htmlBody = await htmlRes.text();
     assert.match(htmlBody, /ergoPreview:'console'/);
+    assert.match(htmlBody, /Fetch failed/);
     assert.match(htmlBody, /<h1>Hello<\/h1>/);
 
     const jsonRes = await fetch(`http://127.0.0.1:${proxyPort}/proxy/${targetPort}/data.json`);
     assert.equal(jsonRes.status, 200);
     assert.deepEqual(await jsonRes.json(), { ok: true });
+
+    // Refuses mutating HTTP methods (POST/DELETE) on dev-server proxy
+    const postRes = await fetch(`http://127.0.0.1:${proxyPort}/proxy/${targetPort}/`, { method: 'POST', body: 'x' });
+    assert.equal(postRes.status, 405);
 
     // Refuses proxying own bridge port
     const selfRes = await fetch(`http://127.0.0.1:${proxyPort}/proxy/${proxyPort}/`);

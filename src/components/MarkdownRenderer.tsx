@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { ExternalLink, CheckSquare, Square, FileCode } from 'lucide-react';
 import { FILE_LINK_PROPS, parseFileRef, remarkFileLinks, splitFileLinks, type FileRef } from '../lib/fileLinks';
 import { openFileRef } from '../lib/ideLinks';
+import { isAirGapMode } from '../lib/airGap';
 import { FileLinkText, FileRefLink } from './FileLink';
 
 const REMARK_PLUGINS = [remarkGfm, remarkFileLinks];
@@ -18,6 +19,9 @@ const MERMAID_CDN_URL = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.es
 let mermaidLoader: Promise<MermaidApi> | null = null;
 
 function loadMermaid(): Promise<MermaidApi> {
+  if (isAirGapMode()) {
+    return Promise.reject(new Error('Air-Gap Mode: external Mermaid CDN disabled'));
+  }
   if (!mermaidLoader) {
     mermaidLoader = (
       import(/* @vite-ignore */ MERMAID_CDN_URL) as Promise<{ default: MermaidApi }>

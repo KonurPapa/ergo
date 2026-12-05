@@ -39,6 +39,8 @@ export interface SplitDiffCell {
 export interface SplitDiffRow {
   isHunk?: boolean;
   hunkHeader?: string;
+  hunkIndex?: number;
+  hunk?: ParsedDiffHunk;
   left?: SplitDiffCell;
   right?: SplitDiffCell;
 }
@@ -104,8 +106,9 @@ export function parseUnifiedDiff(raw: string): ParsedUnifiedDiff {
 export function buildSplitRows(parsed: ParsedUnifiedDiff): SplitDiffRow[] {
   const rows: SplitDiffRow[] = [];
 
-  for (const hunk of parsed.hunks) {
-    rows.push({ isHunk: true, hunkHeader: hunk.header });
+  for (let hIdx = 0; hIdx < parsed.hunks.length; hIdx++) {
+    const hunk = parsed.hunks[hIdx];
+    rows.push({ isHunk: true, hunkHeader: hunk.header, hunkIndex: hIdx, hunk });
     const lines = hunk.lines;
     let i = 0;
     while (i < lines.length) {

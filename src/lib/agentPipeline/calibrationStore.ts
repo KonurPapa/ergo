@@ -8,7 +8,8 @@
 import type { AIProviderConfig, EffortLevel, RunOutcome, TaskRating, TokenUsage } from '../../types';
 import { storageManager } from '../storageManager';
 import { callAiEngine, parseJsonLoose } from '../llmClient';
-import { timeoutSignal } from '../localModel/client';
+import { localSteeringCheck, timeoutSignal } from '../localModel/client';
+import { hasLocalCapability } from '../localModel/preference';
 import { tinyCloudCallConfig } from './modelRouter';
 import { onSteeringMessage, type SteeringMessage } from './steeringLog';
 import {
@@ -199,6 +200,13 @@ export async function classifySteeringMessage(text: string, aiConfig: AIProvider
   const trimmed = text.trim();
   if (!trimmed || !CUE.test(trimmed)) return null;
   const fallback = heuristicSteeringSignal(trimmed);
+  if (hasLocalCapability('steeringCheck')) {
+    const local = await localSteeringCheck(trimmed).catch(() => null);
+    if (local?.success && local.handled) {
+      if (local.signal === 'too_weak' || local.signal === 'too_strong') return local.signal;
+      return null;
+    }
+  }
   const config = tinyCloudCallConfig(aiConfig);
   if (!config) return fallback;
   const { signal, cancel } = timeoutSignal(8_000);

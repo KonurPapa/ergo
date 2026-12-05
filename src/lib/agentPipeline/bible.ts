@@ -105,7 +105,7 @@ export function doneWhenCriteria(spec: string): string[] {
 
 export async function writeStorageFile(filePath: string, content: string): Promise<void> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl('/api/files/write'), {
+    const res = await bridgeClient.fetch('/api/files/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ files: [{ filePath, content }] })

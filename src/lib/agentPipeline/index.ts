@@ -50,6 +50,7 @@ import type { SteeringQueue } from './steeringQueue';
 import { pipelineRunKey, rememberPipelineRun } from './runRegistry';
 import { describeTaskReferences, formatReferenceSections, projectWorkingFolder, resolveTaskReferences } from '../taskReferences';
 import { getWorkspaceSkills } from '../skillsManager';
+import { createSpendCapChecker } from './costEstimate';
 
 export interface VerifierEvaluation {
   shouldRun: boolean;
@@ -222,8 +223,6 @@ export async function executeTaskWithAi(
     return level;
   };
 
-  let pendingCapCheck: Promise<boolean> | null = null;
-
   const ctx: PipelineContext = {
     task,
     brief,
@@ -274,48 +273,7 @@ export async function executeTaskWithAi(
   };
   const recordedCheckpoints = new Set<string>();
 
-  ctx.checkSpendCap = async (): Promise<boolean> => {
-    const cap = ctx.activeCostCapUsd;
-    if (!cap || cap <= 0) return true;
-    const spent = ctx.liveUsage?.costUsd ?? ctx.usage.costUsd ?? 0;
-    if (spent < cap) return true;
-    if (pendingCapCheck) return pendingCapCheck;
-    pendingCapCheck = (async () => {
-      try {
-        ctx.emit({
-          id: `step-spend-cap-${Date.now().toString(36)}`,
-          stage: 'human_input',
-          title: `Spend cap reached ($${spent.toFixed(3)} / $${cap.toFixed(2)})`,
-          detail: 'Waiting for your decision to raise the spend cap or stop the run.',
-          status: 'warning',
-        });
-        if (!ctx.onRequestHumanInput) return false;
-        const answer = await ctx.onRequestHumanInput({
-          id: `cap-${Date.now()}`,
-          taskId: task.id,
-          question: `This run has reached its $${cap.toFixed(2)} spend cap ($${spent.toFixed(3)} spent). Raise the cap to continue, or stop now?`,
-          options: ['Add $1.00 to cap', 'Add $5.00 to cap', 'Stop run'],
-        });
-        if (/\$1/i.test(answer)) {
-          ctx.activeCostCapUsd = cap + 1;
-          return true;
-        }
-        if (/\$5/i.test(answer)) {
-          ctx.activeCostCapUsd = cap + 5;
-          return true;
-        }
-        const custom = Number(answer.replace(/[^0-9.]/g, ''));
-        if (Number.isFinite(custom) && custom > 0 && !/stop/i.test(answer)) {
-          ctx.activeCostCapUsd = cap + custom;
-          return true;
-        }
-        return false;
-      } finally {
-        pendingCapCheck = null;
-      }
-    })();
-    return pendingCapCheck;
-  };
+  ctx.checkSpendCap = createSpendCapChecker(ctx);
 
   const confirmEscalationIfNeeded = async (failedAttempt: number): Promise<'escalate' | 'same' | 'stop'> => {
     if (!resolvedOptions.confirmBeforeEscalation || !ctx.onRequestHumanInput) return 'escalate';

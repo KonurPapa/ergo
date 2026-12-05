@@ -43,8 +43,13 @@
  *      hunk-level diff revert (/api/git/revert-hunk), commit & PR (/api/git/commit-pr, /api/git/workspace-sync),
  *      daemon cron scheduler (/api/schedules), localhost dev-server console proxy (/api/preview/proxy/<port>/...),
  *      PKCE OAuth (/api/mcp/oauth/pkce/*), local document extraction (/api/docs/extract), and Ollama tags (/api/ollama/tags).
+ * 13 — Hardware specs probe (/api/system/specs), dynamic multi-tier local models (Tiers 0–3, Metal/Vulkan GPU offload),
+ *      and benchmark-earned tertiary local endpoints (/api/local-model/steering-check, optional rate-task/summarize).
  */
-export const BRIDGE_PROTOCOL = 12;
+export const BRIDGE_PROTOCOL = 13;
+
+/** First protocol with hardware specs probe and dynamic multi-tier local models. */
+export const PROTOCOL_13_FEATURES = 13;
 
 /** First protocol with encrypted secrets vault, worktrees, daemon cron, dev-server proxy, PKCE OAuth, and doc extraction. */
 export const PROTOCOL_12_FEATURES = 12;

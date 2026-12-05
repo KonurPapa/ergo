@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { FileArchive, FileSpreadsheet, FileText } from 'lucide-react';
+import { FileArchive, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import { Badge, Button, Dialog, SettingsGroup, SettingsRow } from './ui';
 import {
   buildExecutiveHtmlReport,
   buildProjectZipBlob,
   buildTasksCsv,
+  printExecutiveReport,
   type ProjectExportInput,
 } from '../lib/projectExport';
 
@@ -106,6 +107,20 @@ export const ExportProjectModal: React.FC<ExportProjectModalProps> = ({ isOpen, 
               onClick={handleHtml}
             >
               Download .html
+            </Button>
+          </SettingsRow>
+          <SettingsRow
+            title="Print / Save as PDF"
+            help="Opens the formatted executive report in the system print / Save-as-PDF dialog."
+          >
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Printer}
+              disabled={busyFormat !== null}
+              onClick={() => printExecutiveReport(exportInput)}
+            >
+              Print / PDF
             </Button>
           </SettingsRow>
           <SettingsRow

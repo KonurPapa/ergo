@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { buildAstSections, extractNotebookText } from '../src/lib/codeIndex/astChunker.ts';
-import { CodeIndex, compileIgnorePatterns, matchesIndexConfig } from '../src/lib/codeIndex/codeIndex.ts';
+import { CodeIndex, compileIgnorePatterns, createIgnoreMatcher, detectAutoPresets, matchesIndexConfig } from '../src/lib/codeIndex/codeIndex.ts';
 
 test('buildAstSections keeps functions intact and sub-chunks >150-line bodies with header preserved', () => {
   const lines: string[] = [
@@ -106,5 +106,26 @@ test('CodeIndex end-to-end respects .ergoignore and indexes .ipynb and .gd files
     idx.dispose(true);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('createIgnoreMatcher supports ordered ! negation rules and detectAutoPresets enables domain presets', async () => {
+  const matcher = createIgnoreMatcher(['vendor/**', '!vendor/my-hal/**']);
+  assert.equal(matcher('vendor/other/lib.c'), true);
+  assert.equal(matcher('vendor/my-hal/gpio.c'), false);
+
+  const godotDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-preset-godot-'));
+  try {
+    await fs.writeFile(path.join(godotDir, 'project.godot'), '[application]\nconfig/name="Hero"\n', 'utf8');
+    await fs.mkdir(path.join(godotDir, 'notebooks'), { recursive: true });
+    await fs.writeFile(path.join(godotDir, 'notebooks', 'train.ipynb'), '{}', 'utf8');
+    await fs.writeFile(path.join(godotDir, 'paper.tex'), '\\documentclass{article}', 'utf8');
+
+    const presets = detectAutoPresets(godotDir);
+    assert.ok(presets.includes('gamedev'));
+    assert.ok(presets.includes('notebooks'));
+    assert.ok(presets.includes('research'));
+  } finally {
+    await fs.rm(godotDir, { recursive: true, force: true });
   }
 });

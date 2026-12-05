@@ -13,45 +13,19 @@
   user-select: none;
 }
 
-/* Background: soft accent-subtle radial glow and a faint dot grid fading out from top centre */
+/* Background: subtle dot grid fading out from top centre (no glow/gradient wash per design rules) */
 .eg-onb::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -2;
-  background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
   background-size: 24px 24px;
   background-position: center top;
   -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 20%, transparent 100%);
   mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 20%, transparent 100%);
-  opacity: 0.55;
+  opacity: 0.45;
   pointer-events: none;
-}
-
-.eg-onb::after {
-  content: "";
-  position: absolute;
-  top: -80px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 900px;
-  height: 520px;
-  max-width: 100vw;
-  z-index: -1;
-  background: radial-gradient(ellipse 480px 320px at 50% 20%, var(--accent-subtle), transparent 75%);
-  pointer-events: none;
-  animation: eg-onb-glow-in 600ms var(--ease-out) forwards;
-}
-
-@keyframes eg-onb-glow-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) scale(1);
-  }
 }
 
 /* Header */
@@ -93,10 +67,11 @@
   flex-direction: column;
   justify-content: center;
   width: 100%;
-  max-width: 560px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 0 var(--space-4, 16px);
+  padding: var(--space-4, 16px);
   min-height: 0;
+  overflow-y: auto;
 }
 
 /* Steps progress bars */
@@ -515,7 +490,7 @@
   }
 }
 
-/* Local model gradient progress meter */
+/* Local model progress meter (solid accent per design rules) */
 .eg-onb-meter {
   height: 4px;
   border-radius: 2px;
@@ -528,7 +503,7 @@
 .eg-onb-meter > i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-text));
+  background: var(--accent);
   transition: width 160ms var(--ease-out);
 }
 
@@ -601,13 +576,195 @@
 @media (max-width: 600px) {
   .eg-onb-main {
     max-width: 100%;
-    padding: 0 var(--space-4);
+    padding: var(--space-4);
   }
   .eg-onb-title {
     font-size: 24px;
     line-height: 32px;
   }
-  .eg-onb-tiles {
+  .eg-onb-tiles,
+  .eg-onb-trust,
+  .eg-onb-split {
     grid-template-columns: 1fr;
   }
+}
+
+/* ─── Trust strip, guided 3-micro-step handoff & hardware tier cards ───────── */
+
+.eg-onb-trust {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2, 8px);
+}
+
+.eg-onb-trust-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+}
+
+.eg-onb-trust-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-subtle);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.eg-onb-trust-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.eg-onb-trust-sub {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-subtle);
+  margin-top: 2px;
+}
+
+.eg-onb-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+}
+
+.eg-onb-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3, 12px);
+  padding: var(--space-2, 8px);
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid transparent;
+}
+
+.eg-onb-guide-step.is-active {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+
+.eg-onb-guide-num {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.eg-onb-guide-step.is-active .eg-onb-guide-num {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.eg-onb-guide-step.is-done .eg-onb-guide-num {
+  background: var(--success-subtle);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.eg-onb-guide-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.eg-onb-guide-desc {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.eg-onb-guide-visual {
+  margin-top: var(--space-2, 8px);
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+
+.eg-onb-spec-card {
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+
+.eg-onb-spec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.eg-onb-spec-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.eg-onb-split {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3, 12px);
+}
+
+.eg-onb-split-col {
+  padding: var(--space-3, 12px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+}
+
+.eg-onb-split-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.eg-onb-split-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-muted);
+}
+
+.eg-onb-disclosures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
 }

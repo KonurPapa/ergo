@@ -44,6 +44,7 @@ import {
   pollPkceOAuth,
   type DeviceFlowStartResult
 } from '../lib/mcpClient';
+import { bridgeClient } from '../lib/bridgeClient';
 import { GITHUB_MCP_TOOLS } from '../lib/githubMcpTools';
 
 export interface OAuthConnectModalProps {
@@ -187,13 +188,29 @@ const PROVIDER_METADATA: Record<string, ProviderMeta> = {
     title: 'Connect Salesforce CRM',
     subtitle: 'Query CRM accounts, sync deals, and update pipeline stages using Model Context Protocol.',
     accentColor: '#00a1e0',
+    requiresEndpoint: true,
+    endpointPlaceholder: 'https://your-org.my.salesforce.com',
     docsUrl: 'https://help.salesforce.com',
-    tokenLabel: 'Access Token / Connected App Key',
-    tokenPlaceholder: 'Paste Salesforce OAuth token or Connected App secret',
-    tokenHelp: 'Obtain from your Salesforce Connected App with API permissions.',
+    tokenLabel: 'Access Token',
+    tokenPlaceholder: 'Paste Salesforce OAuth access token',
+    tokenHelp: 'Verified via /services/oauth2/userinfo against your Salesforce instance URL.',
     scopes: [
       { icon: Building2, label: 'Accounts & Leads', desc: 'Run SOQL queries to view pipeline records' },
       { icon: Briefcase, label: 'Opportunities', desc: 'Update deal stages and close dates' }
+    ]
+  },
+  'mcp-zapier': {
+    title: 'Connect Zapier Actions',
+    subtitle: 'List available Zapier AI actions and trigger automated multi-app Zaps or webhooks.',
+    accentColor: '#ff4f00',
+    requiresEndpoint: true,
+    endpointPlaceholder: 'https://mcp.zapier.com/actions/v1',
+    docsUrl: 'https://actions.zapier.com/docs/',
+    tokenLabel: 'Zapier Actions API / MCP Key',
+    tokenPlaceholder: 'sk-ak-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    tokenHelp: 'Bearer token for Zapier AI Actions / MCP endpoint.',
+    scopes: [
+      { icon: Zap, label: 'List & Trigger Zaps', desc: 'Inspect available actions and run automated Zap workflows' }
     ]
   }
 };
@@ -229,6 +246,8 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
   const [accountEmailInput, setAccountEmailInput] = useState('');
   const [isSubmittingPkce, setIsSubmittingPkce] = useState(false);
   const [pkceCallbackHint, setPkceCallbackHint] = useState<string | null>(null);
+  const [pkceCapabilities, setPkceCapabilities] = useState<Record<string, { supportsPkce: boolean; hasDefaultClientId: boolean }>>({});
+  const [showCustomPkceForm, setShowCustomPkceForm] = useState(false);
 
   const pollTimerRef = useRef<any>(null);
 
@@ -242,6 +261,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
       setIsPolling(false);
       setIsSubmittingPkce(false);
       setPkceCallbackHint(null);
+      setShowCustomPkceForm(false);
       setManualToken('');
       setAccountEmailInput('');
       if (pollTimerRef.current) {
@@ -249,10 +269,22 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
         pollTimerRef.current = null;
       }
     } else {
-      const canPkce = server?.id === 'mcp-github' || Boolean(PROVIDER_METADATA[server?.id || '']?.supportsPkce);
-      setActiveTab(canPkce ? 'oauth' : 'token');
+      const isGh = server?.id === 'mcp-github';
+      setActiveTab(isGh ? 'oauth' : 'token');
       setProviderEndpoint(server?.endpoint || '');
       setErrorMsg(null);
+      void bridgeClient
+        .fetch('/api/mcp/providers/status')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.pkceCapabilities && typeof data.pkceCapabilities === 'object') {
+            setPkceCapabilities(data.pkceCapabilities);
+            if (!isGh && server?.id && data.pkceCapabilities[server.id]?.hasDefaultClientId) {
+              setActiveTab('oauth');
+            }
+          }
+        })
+        .catch(() => {});
     }
   }, [isOpen, server?.id, server?.endpoint]);
 
@@ -267,6 +299,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
   if (!isOpen || !server) return null;
 
   const isGitHub = server.id === 'mcp-github';
+  const hasBundledOAuth = isGitHub || Boolean(pkceCapabilities[server.id]?.hasDefaultClientId);
   const meta: ProviderMeta = PROVIDER_METADATA[server.id] || {
     title: `Connect ${server.name}`,
     subtitle: server.description || 'Connect your account to allow AI agents access to these tools.',
@@ -435,8 +468,8 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
   // 4. Real PKCE OAuth 2.0 flow with localhost callback
   const handleStartPkceOAuth = async () => {
     const cid = pkceClientId.trim();
-    if (!cid) {
-      setErrorMsg('Enter your OAuth Client ID (registered with the redirect URI below), or switch to the API Token tab.');
+    if (!cid && !hasBundledOAuth) {
+      setErrorMsg('Enter your OAuth Client ID (registered with the redirect URI below), or switch to the Verified Token tab.');
       return;
     }
     setIsSubmittingPkce(true);
@@ -656,7 +689,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
             }}
           >
             <Sparkles size={14} color={activeTab === 'oauth' ? 'var(--accent, #00d492)' : 'currentColor'} />
-            <span>1-Click Sign In (Recommended)</span>
+            <span>{hasBundledOAuth ? '1-Click Sign In (Recommended)' : meta.supportsPkce ? 'OAuth 2.0 (Custom App)' : 'OAuth Info'}</span>
           </button>
 
           <button
@@ -669,7 +702,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
               border: 'none',
               padding: '0.5rem 0.2rem',
               fontSize: '0.8rem',
-              fontWeight: 500,
+              fontWeight: !hasBundledOAuth ? 600 : 500,
               color: activeTab === 'token' ? 'var(--text-bright, #fafafa)' : 'var(--text-muted, #71717a)',
               borderBottom: activeTab === 'token' ? '2px solid var(--accent-cyan, #06b6d4)' : '2px solid transparent',
               cursor: isPolling ? 'not-allowed' : 'pointer',
@@ -680,7 +713,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
             }}
           >
             <Key size={14} />
-            <span>Manual Token (Advanced)</span>
+            <span>{!hasBundledOAuth ? 'Verified Token / API Key (Recommended)' : 'Manual Token (Advanced)'}</span>
           </button>
         </div>
 
@@ -926,79 +959,130 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   {meta.supportsPkce ? (
                     <>
-                      {meta.requiresEndpoint && (
-                        <div>
-                          <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
-                            Workspace / Site Base URL
-                          </label>
-                          <input
-                            type="text"
-                            placeholder={meta.endpointPlaceholder || 'https://your-org.atlassian.net'}
-                            value={providerEndpoint}
-                            onChange={(e) => setProviderEndpoint(e.target.value)}
-                            style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
-                          />
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.5 }}>
+                        {hasBundledOAuth ? (
+                          <span>Sign in securely in your browser using Ergo&apos;s verified OAuth app.</span>
+                        ) : (
+                          <span>
+                            1-click sign-in isn&apos;t pre-configured in this build for {server.name}. Use the{' '}
+                            <strong style={{ color: 'var(--text-main, #e4e4e7)' }}>Verified Token / API Key</strong> tab for a 3-step setup.
+                          </span>
+                        )}
+                      </div>
+                      {(hasBundledOAuth || showCustomPkceForm) ? (
+                        <>
+                          {meta.requiresEndpoint && (
+                            <div>
+                              <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                                Workspace / Site Base URL
+                              </label>
+                              <input
+                                type="text"
+                                placeholder={meta.endpointPlaceholder || 'https://your-org.atlassian.net'}
+                                value={providerEndpoint}
+                                onChange={(e) => setProviderEndpoint(e.target.value)}
+                                style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                              />
+                            </div>
+                          )}
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                              OAuth App Client ID {!hasBundledOAuth && <span style={{ color: 'var(--danger, #ef4444)' }}>*</span>}
+                              {hasBundledOAuth && <span style={{ color: 'var(--text-dim, #52525b)', fontWeight: 400 }}> (optional — bundled app configured)</span>}
+                            </label>
+                            <input
+                              type="text"
+                              placeholder={hasBundledOAuth ? 'Optional override (leave blank for 1-click app)' : 'Paste your OAuth Client ID'}
+                              value={pkceClientId}
+                              onChange={(e) => setPkceClientId(e.target.value)}
+                              style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
+                              Client Secret <span style={{ color: 'var(--text-dim, #52525b)', fontWeight: 400 }}>(optional, required by Google Desktop/Web apps)</span>
+                            </label>
+                            <input
+                              type="password"
+                              placeholder="Optional OAuth client secret"
+                              value={pkceClientSecret}
+                              onChange={(e) => setPkceClientSecret(e.target.value)}
+                              style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
+                            />
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717a)' }}>
+                            Register redirect URI <code className="eg-mono">{pkceCallbackHint || 'http://127.0.0.1:<helper-port>/api/mcp/oauth/pkce/callback'}</code> in your OAuth app.
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleStartPkceOAuth}
+                            disabled={isSubmittingPkce || isPolling || (!pkceClientId.trim() && !hasBundledOAuth)}
+                            style={{
+                              width: '100%',
+                              height: '40px',
+                              borderRadius: '8px',
+                              background: 'var(--accent-primary, #2563eb)',
+                              border: '1px solid rgba(255, 255, 255, 0.15)',
+                              color: '#ffffff',
+                              fontSize: '0.85rem',
+                              fontWeight: 600,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '0.5rem',
+                              cursor: isSubmittingPkce || isPolling || (!pkceClientId.trim() && !hasBundledOAuth) ? 'not-allowed' : 'pointer'
+                            }}
+                          >
+                            {isSubmittingPkce || isPolling ? (
+                              <>
+                                <RefreshCw size={15} className="animate-spin" />
+                                <span>Waiting for browser OAuth callback…</span>
+                              </>
+                            ) : (
+                              <>
+                                <Shield size={16} />
+                                <span>Sign In with OAuth (PKCE)</span>
+                              </>
+                            )}
+                          </button>
+                        </>
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('token')}
+                            style={{
+                              flex: 1,
+                              height: '38px',
+                              borderRadius: '8px',
+                              background: 'var(--accent-primary, #2563eb)',
+                              border: 'none',
+                              color: '#ffffff',
+                              fontSize: '0.82rem',
+                              fontWeight: 600,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Use Guided Token Setup
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowCustomPkceForm(true)}
+                            style={{
+                              background: 'transparent',
+                              border: '1px solid var(--border-subtle, #27272a)',
+                              borderRadius: '8px',
+                              height: '38px',
+                              padding: '0 0.75rem',
+                              color: 'var(--text-muted, #71717a)',
+                              fontSize: '0.76rem',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Use your own OAuth app (advanced)
+                          </button>
                         </div>
                       )}
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
-                          OAuth App Client ID <span style={{ color: 'var(--danger, #ef4444)' }}>*</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Paste your OAuth Client ID (or use API Token tab)"
-                          value={pkceClientId}
-                          onChange={(e) => setPkceClientId(e.target.value)}
-                          style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
-                        />
-                      </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted, #71717a)', marginBottom: '0.35rem' }}>
-                          Client Secret <span style={{ color: 'var(--text-dim, #52525b)', fontWeight: 400 }}>(optional, required by Google Desktop/Web apps)</span>
-                        </label>
-                        <input
-                          type="password"
-                          placeholder="Optional OAuth client secret"
-                          value={pkceClientSecret}
-                          onChange={(e) => setPkceClientSecret(e.target.value)}
-                          style={{ width: '100%', height: '36px', padding: '0 0.75rem', borderRadius: '6px', background: 'var(--bg-canvas, #12141a)', border: '1px solid var(--border-subtle, #27272a)', color: 'var(--text-bright, #fafafa)', fontSize: '0.82rem' }}
-                        />
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717a)' }}>
-                        Register redirect URI <code className="eg-mono">{pkceCallbackHint || 'http://127.0.0.1:<bridge-port>/api/mcp/oauth/pkce/callback'}</code> in your OAuth app.
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleStartPkceOAuth}
-                        disabled={isSubmittingPkce || isPolling || !pkceClientId.trim()}
-                        style={{
-                          width: '100%',
-                          height: '40px',
-                          borderRadius: '8px',
-                          background: 'var(--accent-primary, #2563eb)',
-                          border: '1px solid rgba(255, 255, 255, 0.15)',
-                          color: '#ffffff',
-                          fontSize: '0.85rem',
-                          fontWeight: 600,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '0.5rem',
-                          cursor: isSubmittingPkce || isPolling || !pkceClientId.trim() ? 'not-allowed' : 'pointer'
-                        }}
-                      >
-                        {isSubmittingPkce || isPolling ? (
-                          <>
-                            <RefreshCw size={15} className="animate-spin" />
-                            <span>Waiting for browser OAuth callback…</span>
-                          </>
-                        ) : (
-                          <>
-                            <Shield size={16} />
-                            <span>Sign In with OAuth (PKCE)</span>
-                          </>
-                        )}
-                      </button>
                     </>
                   ) : (
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.5 }}>
@@ -1026,8 +1110,8 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                     gap: '0.75rem'
                   }}
                 >
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #71717a)' }}>
-                    Need to generate a token with appropriate permissions?
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.45 }}>
+                    <strong style={{ color: 'var(--text-main, #e4e4e7)' }}>3-step setup:</strong> 1. Open {server.name} token settings → 2. Create &amp; copy a token → 3. Paste it below to verify.
                   </div>
                   <a
                     href={meta.docsUrl}
@@ -1110,7 +1194,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                   }}
                 />
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #71717a)', marginTop: '0.35rem' }}>
-                  {meta.tokenHelp || 'Encrypted in your Bridge secrets vault (OS safeStorage / AES-256-GCM in config/secrets.json).'}
+                  {meta.tokenHelp || 'Encrypted in your local Desktop Helper secrets vault (OS keychain / AES-256-GCM in config/secrets.json).'}
                 </div>
               </div>
 

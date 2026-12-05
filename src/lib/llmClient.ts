@@ -53,7 +53,7 @@ export async function callAiEngine(
       if (config.providerKeys.grok?.apiKey && binary !== 'grok') env['XAI_API_KEY'] = config.providerKeys.grok.apiKey.trim();
     }
 
-    const res = await fetch(bridgeClient.getApiUrl('/api/cli/execute'), {
+    const res = await bridgeClient.fetch('/api/cli/execute', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

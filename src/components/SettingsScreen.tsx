@@ -102,7 +102,7 @@ const PAGE_DESCRIPTIONS: Record<SettingsPage, string> = {
   permissions: 'How much agents may do before they ask you.',
   skills: 'Reusable workflows the agent can follow.',
   integrations: "Services agents can use through MCP, and Ergo's built-in tools.",
-  bridge: 'The small app that connects Ergo to this computer.',
+  bridge: 'The small helper app that connects Ergo to this computer.',
   editor: 'Which app opens files, lines and diffs from Ergo.',
   appearance: 'How Ergo looks.',
   shortcuts: `Keyboard shortcuts. Ergo uses ${MOD} as the main modifier on this computer.`,

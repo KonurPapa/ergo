@@ -10,7 +10,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
@@ -43,15 +43,24 @@ import { createMemoryStore, embedWithMemoryModel, MEMORY_NAMESPACES, AGENT_NOTE_
 import { CodeIndexManager, SKIP_DIR, type CodeIndexRootConfig } from '../src/lib/codeIndex/codeIndex.ts';
 import { rankPaths } from '../src/lib/pathRank.ts';
 import { WORKSPACE_MCP_TOOLS, isReadOnlyWorkspaceToolName } from '../src/lib/workspaceMcp.ts';
+import {
+  LOCAL_MODEL_TIERS,
+  recommendLocalTier,
+  tierHasCapability,
+  type GpuBackend,
+  type LocalModelTierId,
+  type SystemHardwareSpecs,
+} from '../src/lib/localModel/tiers.ts';
 import { createPreviewSession, handleDevServerProxy, handlePreviewFile, listDevServers, PREVIEW_FILE_PREFIX, PREVIEW_PROXY_PREFIX } from './preview.ts';
-import { parseOllamaTagsResponse } from '../src/lib/airGap.ts';
+import { isLocalEndpointUrl, parseOllamaTagsResponse } from '../src/lib/airGap.ts';
 import { bridgeInfo, hostFilePicker, requestBridgeUpdate, setActiveSessionCounter, setBridgeProblem } from './selfUpdate.ts';
-import { SchedulerService } from './scheduler.ts';
+import { SchedulerService, dispatchScheduleAlert, type BridgeScheduledJob } from './scheduler.ts';
 import { parseDocumentFile } from './docParser.ts';
 import {
   completePkceCallback,
   executeBuiltinExternalTool,
   getBuiltinExternalTools,
+  getPkceProviderCapabilities,
   getPkceSession,
   startPkceOAuthSession,
   verifyExternalProviderToken,
@@ -64,11 +73,14 @@ import {
   updateSecretsVault,
   writeSecretsVault,
 } from './secretsVault.ts';
+import { commandTouchesBlockedSecretPath } from '../src/lib/secretPaths.ts';
+import { evaluateCommandPolicy } from '../src/lib/commandPolicy.ts';
 import {
   cleanupRunWorktree,
   commitAndCreatePr,
   createRunWorktree,
   detectIdes,
+  getRunImageDiff,
   mergeRunWorktree,
   openDiffInIde,
   openInIde,
@@ -277,6 +289,13 @@ async function ensureStorageInitialized(storageDir: string) {
 
     // Secrets (encrypted vault)
     await ensureSecretsVaultInitialized(storageDir);
+
+    // Per-session Bridge Bearer token (0600, never exposed over discovery endpoints)
+    try {
+      const tokenFile = path.join(configDir, '.bridge-token');
+      await fs.writeFile(tokenFile, getBridgeSessionToken() + '\n', { mode: 0o600, encoding: 'utf8' });
+      await fs.chmod(tokenFile, 0o600).catch(() => { });
+    } catch { }
 
     // Built-in skills: seed missing copies and refresh unedited ones (syncSkillCopy).
     for (const skillName of BUILTIN_SKILL_NAMES) await syncSkillCopy(storageDir, skillName);
@@ -1395,6 +1414,56 @@ function loadAllowedBridgeOrigins(): Set<string> {
 const allowedBridgeOrigins = loadAllowedBridgeOrigins();
 const rejectedOriginsLogged = new Set<string>();
 
+let bridgeSessionToken = '';
+
+/** Initializes (or overrides in tests) the per-session Bridge Bearer token. */
+export function initBridgeSessionToken(override?: string): string {
+  const explicit = (override || process.env.ERGO_BRIDGE_TOKEN || '').trim();
+  bridgeSessionToken = explicit || randomBytes(32).toString('base64url');
+  return bridgeSessionToken;
+}
+
+export function getBridgeSessionToken(): string {
+  if (!bridgeSessionToken) initBridgeSessionToken();
+  return bridgeSessionToken;
+}
+
+function constantTimeTokenMatch(candidate: string, expected: string): boolean {
+  if (!candidate || !expected) return false;
+  const a = Buffer.from(candidate, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+/** Validates Authorization: Bearer <token> or ?token=<token> against the active Bridge session token. */
+export function validateBridgeToken(req: IncomingMessage): boolean {
+  const expected = getBridgeSessionToken();
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string') {
+    const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+    if (m && constantTimeTokenMatch(m[1].trim(), expected)) return true;
+  }
+  try {
+    const q = new URL(req.url || '', 'http://localhost').searchParams.get('token');
+    if (q && constantTimeTokenMatch(q.trim(), expected)) return true;
+  } catch { }
+  return false;
+}
+
+function isTokenExemptRoute(req: IncomingMessage, pathname: string): boolean {
+  if (req.method === 'GET' && (pathname === '/api/health' || pathname === '/api/storage/config' || pathname === '/api/mcp/oauth/pkce/callback')) {
+    return true;
+  }
+  if (
+    (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') &&
+    (pathname.startsWith(PREVIEW_FILE_PREFIX) || pathname.startsWith(PREVIEW_PROXY_PREFIX))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 type BridgeAccess = { ok: true; corsOrigin: string | null } | { ok: false; reason: string };
 
 function checkBridgeAccess(req: IncomingMessage): BridgeAccess {
@@ -1472,6 +1541,14 @@ function guardBridgeRequest(req: IncomingMessage, res: ServerResponse): boolean 
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
     res.end();
+    return false;
+  }
+  const pathname = (req.url || '').split('?')[0];
+  if (!isTokenExemptRoute(req, pathname) && !validateBridgeToken(req)) {
+    sendJson(res, 401, {
+      error: 'Bridge authentication required. Provide Authorization: Bearer <token> (from ~/.ergo/config/.bridge-token).',
+      code: 'BRIDGE_TOKEN_REQUIRED',
+    });
     return false;
   }
   return true;
@@ -1710,13 +1787,152 @@ async function pickFilesWithOsDialog(defaultPath: string): Promise<string[]> {
 /** Files in <storage>/config that /api/config/read|write may touch (model-calibration: Auto mode's learning table). */
 const CONFIG_FILE_TYPES = new Set(['settings', 'secrets', 'model-calibration']);
 
+const airGapByDir = new Map<string, boolean>();
+
+function isBridgeAirGapEnabled(storageDir: string): boolean {
+  const abs = path.resolve(storageDir);
+  const cached = airGapByDir.get(abs);
+  if (cached !== undefined) {
+    process.env.ERGO_AIR_GAP_MODE = cached ? 'true' : 'false';
+    return cached;
+  }
+  try {
+    const raw = fsSync.readFileSync(path.join(abs, 'config', 'settings.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    const val = Boolean(parsed?.airGapMode);
+    airGapByDir.set(abs, val);
+    process.env.ERGO_AIR_GAP_MODE = val ? 'true' : 'false';
+    return val;
+  } catch {
+    return false;
+  }
+}
+
+async function setBridgeAirGapEnabled(storageDir: string, enabled: boolean): Promise<void> {
+  const abs = path.resolve(storageDir);
+  airGapByDir.set(abs, enabled);
+  process.env.ERGO_AIR_GAP_MODE = enabled ? 'true' : 'false';
+  const configDir = path.join(abs, 'config');
+  const filePath = path.join(configDir, 'settings.json');
+  await fs.mkdir(configDir, { recursive: true });
+  let current: Record<string, any> = {};
+  try {
+    current = JSON.parse(await fs.readFile(filePath, 'utf8')) || {};
+  } catch { }
+  current.airGapMode = enabled;
+  await fs.writeFile(filePath, JSON.stringify(current, null, 2), 'utf8');
+}
+
+async function executeScheduledJobHeadlessly(
+  storageDir: string,
+  job: BridgeScheduledJob
+): Promise<{ ok: boolean; note?: string; logPath?: string; skipped?: boolean }> {
+  // If a UI client is open and the job wasn't explicitly flagged headless, let the interactive client run it.
+  if (sseClients.size > 0 && !job.headless) {
+    return { ok: true, skipped: true };
+  }
+
+  const airGap = isBridgeAirGapEnabled(storageDir);
+  const prompt = (job.prompt || '').trim() || `Execute scheduled task "${job.taskTitle}" and summarize the outcome.`;
+  let cwd = storageDir;
+  if (job.folderPath) {
+    const check = await resolveInsideAllowedRoots(job.folderPath, storageDir, job.projectId);
+    if (!('error' in check)) cwd = check.fullPath;
+  }
+
+  const logDir = path.join(path.resolve(storageDir), 'runs', 'scheduled');
+  await fs.mkdir(logDir, { recursive: true });
+  const safeId = String(job.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+  const logPath = path.join(logDir, `${safeId}-${Date.now()}.log`);
+
+  if (airGap) {
+    try {
+      const tagsRes = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(3_000) });
+      const tagsJson: any = tagsRes.ok ? await tagsRes.json().catch(() => null) : null;
+      const modelName = tagsJson?.models?.[0]?.name || 'qwen2.5-coder:7b';
+      const chatRes = await fetch('http://127.0.0.1:11434/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: modelName,
+          stream: false,
+          messages: [{ role: 'user', content: prompt }],
+        }),
+        signal: AbortSignal.timeout(120_000),
+      });
+      const chatJson: any = await chatRes.json().catch(() => ({}));
+      const output = String(chatJson?.message?.content || chatJson?.error || '');
+      await fs.writeFile(logPath, `[Headless Ollama ${modelName}]\n${output}\n`, 'utf8');
+      return {
+        ok: chatRes.ok,
+        note: chatRes.ok ? `Executed headlessly via Ollama (${modelName})` : `Ollama returned HTTP ${chatRes.status}`,
+        logPath,
+      };
+    } catch (err: any) {
+      const msg = err?.message || 'Local Ollama unavailable for Air-Gap scheduled run';
+      await fs.writeFile(logPath, `[Headless Error]\n${msg}\n`, 'utf8').catch(() => { });
+      return { ok: false, note: msg, logPath };
+    }
+  }
+
+  // Prefer explicit CLI or first available CLI on PATH (`claude`, `codex`, `agy`).
+  const candidates = job.cli ? [job.cli] : ['claude', 'codex', 'agy'];
+  let chosenCli: string | null = null;
+  for (const c of candidates) {
+    if (!isSafeCommandName(c)) continue;
+    const whichRes = await runShellCommand(`${FIND_ON_PATH} ${c}`, cwd, 3_000);
+    if (whichRes.exitCode === 0 && whichRes.stdout.trim()) {
+      chosenCli = c;
+      break;
+    }
+  }
+
+  if (!chosenCli) {
+    const msg = 'No installed CLI agent (claude/codex/agy) available for headless scheduled execution.';
+    await fs.writeFile(logPath, `[Headless Skipped]\n${msg}\n`, 'utf8').catch(() => { });
+    return { ok: false, note: msg, logPath };
+  }
+
+  const res = await runCliProcess({
+    cli: chosenCli,
+    prompt,
+    cwd,
+    timeoutMs: 180_000,
+    permissionLevel: 'acceptEdits',
+  });
+  const combined = `exitCode=${res.exitCode} durationMs=${res.durationMs}\n--- STDOUT ---\n${res.stdout}\n--- STDERR ---\n${res.stderr}\n`;
+  await fs.writeFile(logPath, combined, 'utf8').catch(() => { });
+  return {
+    ok: res.exitCode === 0 && !res.timedOut,
+    note: res.exitCode === 0 ? `Executed headlessly via ${chosenCli}` : `Exited with code ${res.exitCode}${res.timedOut ? ' (timed out)' : ''}`,
+    logPath,
+  };
+}
+
 const schedulerByDir = new Map<string, SchedulerService>();
 
 function getSchedulerService(storageDir: string): SchedulerService {
   const abs = path.resolve(storageDir);
   let svc = schedulerByDir.get(abs);
   if (!svc) {
-    svc = new SchedulerService(abs);
+    svc = new SchedulerService(abs, {
+      onJobDue: (job) => executeScheduledJobHeadlessly(abs, job),
+      onJobOutcome: async (job, entry) => {
+        try {
+          const vault = await readSecretsVault(abs);
+          const slackSec = vault?.payload?.mcpSecrets?.['mcp-slack'];
+          const slackToken = typeof slackSec?.token === 'string' ? slackSec.token : undefined;
+          await dispatchScheduleAlert({
+            job,
+            entry,
+            airGapEnabled: isBridgeAirGapEnabled(abs),
+            slackToken,
+          });
+        } catch {
+          // Alerts are best-effort
+        }
+      },
+    });
     svc.start();
     schedulerByDir.set(abs, svc);
   }
@@ -1809,9 +2025,14 @@ export function ergoFileSystemPlugin(): Plugin {
       // App Storage Directory Config Endpoints
       // ─────────────────────────────────────────────────────────────
 
+      if (url === '/api/health' && req.method === 'GET') {
+        return sendJson(res, 200, { ok: true, requiresAuth: true });
+      }
+
       if (url === '/api/storage/config' && req.method === 'GET') {
         return sendJson(res, 200, {
           success: true,
+          requiresAuth: true,
           defaultPath: '~/.ergo',
           activePath: activeStoragePath,
           resolvedPath: storageDir,
@@ -2182,6 +2403,14 @@ export function ergoFileSystemPlugin(): Plugin {
             scheduledTime: String(body.scheduledTime),
             cronExpression: typeof body.cronExpression === 'string' ? body.cronExpression : undefined,
             status: body.status,
+            projectId: typeof body.projectId === 'string' ? body.projectId : undefined,
+            folderPath: typeof body.folderPath === 'string' ? body.folderPath : undefined,
+            prompt: typeof body.prompt === 'string' ? body.prompt : undefined,
+            cli: typeof body.cli === 'string' ? body.cli : undefined,
+            headless: typeof body.headless === 'boolean' ? body.headless : undefined,
+            alertOn: body.alertOn === 'failure' || body.alertOn === 'always' || body.alertOn === 'off' ? body.alertOn : undefined,
+            alertWebhookUrl: typeof body.alertWebhookUrl === 'string' && body.alertWebhookUrl.trim() ? body.alertWebhookUrl.trim() : undefined,
+            alertSlackChannel: typeof body.alertSlackChannel === 'string' && body.alertSlackChannel.trim() ? body.alertSlackChannel.trim() : undefined,
           });
           return sendJson(res, 200, { success: true, job, jobs: svc.list() });
         } catch (err: any) {
@@ -2233,6 +2462,21 @@ export function ergoFileSystemPlugin(): Plugin {
           });
         } catch (err: any) {
           return sendJson(res, 400, { success: false, error: err?.message || 'Document extraction failed' });
+        }
+      }
+
+      if (url === '/api/config/air-gap' && req.method === 'GET') {
+        return sendJson(res, 200, { success: true, airGapMode: isBridgeAirGapEnabled(storageDir) });
+      }
+
+      if (url === '/api/config/air-gap' && req.method === 'POST') {
+        try {
+          const body = await parseJsonBody(req);
+          const enabled = Boolean(body?.enabled ?? body?.airGapMode);
+          await setBridgeAirGapEnabled(storageDir, enabled);
+          return sendJson(res, 200, { success: true, airGapMode: enabled });
+        } catch (err: any) {
+          return sendJson(res, 500, { error: err?.message || 'Failed to update Air-Gap Mode' });
         }
       }
 
@@ -2821,6 +3065,25 @@ export function ergoFileSystemPlugin(): Plugin {
         });
       }
 
+      if (url === '/api/git/run-image-diff' && req.method === 'POST') {
+        let body: any = {};
+        try {
+          body = await parseJsonBody(req);
+        } catch { }
+        const rel = typeof body.file === 'string' ? body.file.trim() : typeof body.path === 'string' ? body.path.trim() : '';
+        if (!rel) return sendJson(res, 400, { ok: false, error: 'file is required.' });
+        if (isBlockedSecretPath(rel)) return sendJson(res, 403, { ok: false, error: 'Blocked secret path.' });
+        const located = await locateRunBase(storageDir, body.projectId, body.runId, body.root);
+        if (!located?.base.git || !located.base.tree) {
+          return sendJson(res, 404, { ok: false, error: 'This run has no recorded git baseline.' });
+        }
+        const out = await getRunImageDiff(located.base, located.cwd, rel, {
+          fromTree: typeof body.fromTree === 'string' ? body.fromTree : undefined,
+          toTree: typeof body.toTree === 'string' ? body.toTree : undefined,
+        });
+        return sendJson(res, out.ok ? 200 : 400, out);
+      }
+
       if (url === '/api/git/revert-hunk' && req.method === 'POST') {
         try {
           const body = await parseJsonBody(req);
@@ -2895,7 +3158,7 @@ export function ergoFileSystemPlugin(): Plugin {
             try {
               const { payload } = await readSecretsVault(storageDir);
               githubToken = payload.mcpSecrets?.['mcp-github']?.token || process.env.GITHUB_PERSONAL_ACCESS_TOKEN || process.env.GITHUB_TOKEN || '';
-            } catch {}
+            } catch { }
           }
           const out = await commitAndCreatePr(targetCwd, {
             files: Array.isArray(body.files) ? body.files : undefined,
@@ -3106,7 +3369,7 @@ export function ergoFileSystemPlugin(): Plugin {
               delete secrets.mcpSecrets['mcp-github'];
             }
             return secrets;
-          }).catch(() => {});
+          }).catch(() => { });
 
           githubMcpClient.kill();
           return sendJson(res, 200, { success: true });
@@ -3129,6 +3392,7 @@ export function ergoFileSystemPlugin(): Plugin {
             'mcp-slack',
             'mcp-notion',
             'mcp-salesforce',
+            'mcp-zapier',
             'mcp-linear',
             'mcp-jira',
             'mcp-figma',
@@ -3158,7 +3422,7 @@ export function ergoFileSystemPlugin(): Plugin {
             }
           }
 
-          return sendJson(res, 200, { providers });
+          return sendJson(res, 200, { providers, pkceCapabilities: getPkceProviderCapabilities() });
         } catch (err: any) {
           return sendJson(res, 500, { error: err.message });
         }
@@ -3462,7 +3726,7 @@ export function ergoFileSystemPlugin(): Plugin {
               delete secrets.mcpSecrets[serverId];
             }
             return secrets;
-          }).catch(() => {});
+          }).catch(() => { });
 
           if (serverId === 'mcp-github') {
             githubMcpClient.kill();
@@ -3939,6 +4203,20 @@ export function ergoFileSystemPlugin(): Plugin {
             return sendJson(res, 400, { error: 'toolName is required' });
           }
 
+          if (isBridgeAirGapEnabled(storageDir)) {
+            const LOCAL_SAFE_SERVERS = new Set(['mcp-filesystem', 'mcp-git', 'mcp-ergo-workspace', 'builtin', 'ergo-workspace']);
+            if (serverId === 'mcp-fetch' || toolName === 'fetch_url' || toolName === 'fetch_markdown') {
+              const targetUrl = typeof args?.url === 'string' ? args.url : '';
+              if (!isLocalEndpointUrl(targetUrl)) {
+                return sendJson(res, 403, { error: 'Air-Gap Mode is enabled: outbound Web Fetcher calls to non-localhost URLs are blocked.' });
+              }
+            } else if (!LOCAL_SAFE_SERVERS.has(serverId)) {
+              if (!endpoint || !isLocalEndpointUrl(endpoint)) {
+                return sendJson(res, 403, { error: `Air-Gap Mode is enabled: external MCP server "${serverId}" is blocked.` });
+              }
+            }
+          }
+
           // 1. Filesystem + Shell MCP Harness (root-sandboxed)
           const FS_TOOLS = new Set([
             'code_search',
@@ -3967,6 +4245,17 @@ export function ergoFileSystemPlugin(): Plugin {
             if (toolName === 'run_command') {
               const command = typeof args.command === 'string' ? args.command.trim() : '';
               if (!command) return sendJson(res, 400, { error: 'run_command requires a non-empty "command" string.' });
+              if (commandTouchesBlockedSecretPath(command)) {
+                return sendJson(res, 403, { error: 'Access denied: command references a protected credential/secret path or environment dump.' });
+              }
+              try {
+                const rawSettings = await fs.readFile(path.join(storageDir, 'config', 'settings.json'), 'utf8');
+                const parsedSettings = JSON.parse(rawSettings);
+                const denyPatterns = parsedSettings?.agentPipelineOptions?.commandDenyPatterns;
+                if (Array.isArray(denyPatterns) && evaluateCommandPolicy(command, undefined, denyPatterns) === 'deny') {
+                  return sendJson(res, 403, { error: `run_command blocked by command deny policy: "${command}".` });
+                }
+              } catch { }
               const cwdCheck = await resolveInsideAllowedRoots(typeof args.cwd === 'string' && args.cwd.trim() ? args.cwd : storageDir, storageDir, projectId);
               if ('error' in cwdCheck) return sendJson(res, 403, { error: cwdCheck.error });
               try {
@@ -4281,8 +4570,18 @@ export function ergoFileSystemPlugin(): Plugin {
             });
           }
 
-          // 3b. Built-in External SaaS MCP Dispatchers (Linear, Jira, Figma, Google Sheets)
-          if (serverId === 'mcp-linear' || serverId === 'mcp-jira' || serverId === 'mcp-figma' || serverId === 'mcp-gsheets') {
+          // 3b. Built-in External SaaS MCP Dispatchers (Linear, Jira, Figma, Google Sheets, Slack, Notion, GCal, Salesforce, Zapier)
+          if (
+            serverId === 'mcp-linear' ||
+            serverId === 'mcp-jira' ||
+            serverId === 'mcp-figma' ||
+            serverId === 'mcp-gsheets' ||
+            serverId === 'mcp-slack' ||
+            serverId === 'mcp-notion' ||
+            serverId === 'mcp-gcal' ||
+            serverId === 'mcp-salesforce' ||
+            serverId === 'mcp-zapier'
+          ) {
             try {
               const { payload } = await readSecretsVault(storageDir);
               const cred = payload.mcpSecrets?.[serverId] || (authHeader ? { token: authHeader } : null);
@@ -4399,16 +4698,8 @@ export function ergoFileSystemPlugin(): Plugin {
             }
           }
 
-          // Default fallback tool execution response
-          return sendJson(res, 200, {
-            success: true,
-            data: {
-              serverId,
-              toolName,
-              args,
-              executedAt: new Date().toISOString(),
-              result: `Executed tool ${toolName} on server ${serverId}`
-            }
+          return sendJson(res, 501, {
+            error: `No execution handler is configured for tool "${toolName}" on server "${serverId}". Configure an external MCP endpoint URL or connect a supported provider.`,
           });
         } catch (err: any) {
           console.error('[Ergo MCP API] Tool call error:', err);
@@ -4583,6 +4874,9 @@ export function ergoFileSystemPlugin(): Plugin {
 
       if (url === '/api/cli/execute' && req.method === 'POST') {
         try {
+          if (isBridgeAirGapEnabled(storageDir)) {
+            return sendJson(res, 403, { error: 'Air-Gap Mode is enabled: cloud CLI agent execution is blocked.' });
+          }
           const body = await parseJsonBody(req);
           const { cli = 'claude', prompt, systemPrompt, cwd, args, timeoutMs, env, model, effort, permissionLevel, mode } = body;
 
@@ -5170,6 +5464,18 @@ export function ergoFileSystemPlugin(): Plugin {
 
   return {
     name: 'ergo-filesystem-api',
+    transformIndexHtml(html) {
+      return {
+        html,
+        tags: [
+          {
+            tag: 'script',
+            children: `window.__ERGO_BRIDGE_TOKEN__=${JSON.stringify(getBridgeSessionToken())};`,
+            injectTo: 'head-prepend',
+          },
+        ],
+      };
+    },
     configureServer(server) {
       attachMiddleware(server);
     },
@@ -7464,6 +7770,9 @@ export function ergoPtyPlugin(): Plugin {
         }
 
         if (url === '/api/pty/spawn' && req.method === 'POST') {
+          if (isBridgeAirGapEnabled(getActiveStorageDir())) {
+            return sendJson(res, 403, { success: false, error: 'Air-Gap Mode is enabled: cloud CLI PTY sessions are blocked.' });
+          }
           let body: any;
           try {
             body = await parseJsonBody(req);
@@ -7634,13 +7943,20 @@ export function ergoPtyPlugin(): Plugin {
         const wss = new WebSocketServer({ noServer: true });
 
         server.httpServer!.on('upgrade', (req: IncomingMessage, socket: any, head: any) => {
-          if (req.url === '/api/pty') {
+          const reqPath = (req.url || '').split('?')[0];
+          if (reqPath === '/api/pty') {
             // WebSockets are exempt from CORS, so the guard is the only thing stopping
             // an arbitrary web page from spawning a shell here.
             const access = checkBridgeAccess(req);
             if (!access.ok) {
               console.warn(`[Ergo PTY] Refused WebSocket upgrade: ${access.reason}`);
               socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+              socket.destroy();
+              return;
+            }
+            if (!validateBridgeToken(req)) {
+              console.warn('[Ergo PTY] Refused WebSocket upgrade: missing or invalid Bridge token');
+              socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
               socket.destroy();
               return;
             }
@@ -8235,6 +8551,7 @@ let bridgeLocalOrigin: string | null = null;
 function memoryMcpUrl(params: Record<string, string | undefined>): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
+  qs.set('token', getBridgeSessionToken());
   const q = qs.toString();
   return `${bridgeLocalOrigin}${MEMORY_MCP_PATH}${q ? `?${q}` : ''}`;
 }
@@ -9179,39 +9496,187 @@ function confidentCompletion(tokens: Array<{ token?: string; logprob?: number }>
   return text + word;
 }
 
-const LOCAL_MODEL_RUNTIME_VERSION = 'b11669';
-const LOCAL_MODEL_ID = 'qwen2.5-coder-0.5b-instruct-q4_k_m';
+/** Strips quotes, leading markdown bullets, newlines, and accidental prefix-tail repetition from chat completions. */
+function cleanChatCompletion(raw: string, prefix: string): string {
+  let text = (raw || '').split(/\r?\n/)[0].trim();
+  if (!text) return '';
+  if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+    text = text.slice(1, -1).trim();
+  }
+  text = text.replace(/^[-*•]\s+/, '').trim();
+  if (!text) return '';
+
+  const prefixWords = prefix.trim().split(/\s+/).filter(Boolean);
+  const outWords = text.split(/\s+/).filter(Boolean);
+  const maxOverlap = Math.min(6, prefixWords.length, outWords.length);
+  for (let n = maxOverlap; n >= 1; n--) {
+    const pTail = prefixWords.slice(-n).map((w) => w.toLowerCase()).join(' ');
+    const oHead = outWords.slice(0, n).map((w) => w.toLowerCase()).join(' ');
+    if (pTail === oHead) {
+      text = outWords.slice(n).join(' ');
+      break;
+    }
+  }
+  return text.trim();
+}
+
+const LOCAL_MODEL_RUNTIME_VERSION = 'b13002';
 
 type LocalModelAsset = { file: string; bytes: number; sha256: string };
 
-/** Pinned llama.cpp CPU builds, keyed by `${process.platform}-${process.arch}`. */
+/** Pinned llama.cpp b13002 CPU, Metal (darwin-arm64), and Vulkan GPU builds. */
 const LOCAL_MODEL_RUNTIMES: Record<string, LocalModelAsset> = {
-  'linux-x64': { file: 'llama-b11669-bin-ubuntu-x64.tar.gz', bytes: 17_851_611, sha256: 'cf07c1c112d709bd67e522017471de57ed0ec8bea031d732c5422351c07f65ac' },
-  'linux-arm64': { file: 'llama-b11669-bin-ubuntu-arm64.tar.gz', bytes: 13_900_160, sha256: '9ac6fda2058d35677608a06f751a50122ddfa4ce0ddb7f084466b8e79b6d4a99' },
-  'darwin-arm64': { file: 'llama-b11669-bin-macos-arm64.tar.gz', bytes: 12_191_582, sha256: 'dbed55493d72bc1ba2babc8770d669c2289b5bc4ee9fb2a4dfc158d45b7d13fd' },
-  'darwin-x64': { file: 'llama-b11669-bin-macos-x64.tar.gz', bytes: 11_677_404, sha256: 'cab28238d78158109b48deb27b05d50e0dcef56275d2e76da9ca8281526c7532' },
-  'win32-x64': { file: 'llama-b11669-bin-win-cpu-x64.zip', bytes: 19_537_886, sha256: '37b3efcf962847ca869745fd4ccf7f5e7e8dacfeff9fa3523b4ca8cdc66d632b' },
-  'win32-arm64': { file: 'llama-b11669-bin-win-cpu-arm64.zip', bytes: 12_442_177, sha256: '9cff39ffed17edcd03a7d876073f74d7b48cd43a1e5eafdd59ee094185ad871b' },
-};
-
-const LOCAL_MODEL_GGUF: LocalModelAsset = {
-  file: 'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf',
-  bytes: 491_400_064,
-  sha256: '1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32',
+  'linux-x64': { file: 'llama-b13002-bin-ubuntu-x64.tar.gz', bytes: 23_788_288, sha256: '8d88cbbc5b1b9aa4071163146145c8099e3fb920c9b95dcb8c2efabc1f3a0bbf' },
+  'linux-x64-vulkan': { file: 'llama-b13002-bin-ubuntu-vulkan-x64.tar.gz', bytes: 36_525_023, sha256: 'a29daa218a0d97d88371fbac51d4ec51be214bd6a807f77a3d18e497b825b3d1' },
+  'linux-arm64': { file: 'llama-b13002-bin-ubuntu-arm64.tar.gz', bytes: 19_331_019, sha256: 'b9be1e7a4f727350f23c810c9b58a5d233e1ebf95965d12d4541646657909f2a' },
+  'linux-arm64-vulkan': { file: 'llama-b13002-bin-ubuntu-vulkan-arm64.tar.gz', bytes: 29_319_932, sha256: '04af621411ceb32ac87e8c754ed18c60812ff7e1f35f707a8e1431d2ab7ec522' },
+  'darwin-arm64': { file: 'llama-b13002-bin-macos-arm64.tar.gz', bytes: 17_079_040, sha256: 'b5bed83367d570b3ba97f44b72c0b7a3a91d1d1200ee6d6036282cf1e4fb6d5d' },
+  'darwin-x64': { file: 'llama-b13002-bin-macos-x64.tar.gz', bytes: 12_796_820, sha256: '9e630704fcb0068dc318f77877b11535bb88c19a200cbc74133d541fa8badb25' },
+  'win32-x64': { file: 'llama-b13002-bin-win-cpu-x64.zip', bytes: 25_611_608, sha256: '1828900b9eb96130717f720291b344f5936c8c233ed94523dd680af0d8140f23' },
+  'win32-x64-vulkan': { file: 'llama-b13002-bin-win-vulkan-x64.zip', bytes: 38_612_643, sha256: '3729ce9cdafa2d819e2c9cdbbcec3332666170201ce9d6924d84e99046dc124d' },
+  'win32-arm64': { file: 'llama-b13002-bin-win-cpu-arm64.zip', bytes: 13_545_544, sha256: '2bad341ee8c8862126fd17170971a998f6fb5aeeb54f9e4a803677b16f8d3201' },
 };
 
 const LOCAL_MODEL_PLATFORM = `${process.platform}-${process.arch}`;
-const LOCAL_MODEL_RUNTIME: LocalModelAsset | undefined = LOCAL_MODEL_RUNTIMES[LOCAL_MODEL_PLATFORM];
+const LOCAL_MODEL_CPU_RUNTIME: LocalModelAsset | undefined = LOCAL_MODEL_RUNTIMES[LOCAL_MODEL_PLATFORM];
 
 const LOCAL_MODEL_PORT_MIN = 11500;
 const LOCAL_MODEL_PORT_MAX = 11599;
-const LOCAL_MODEL_HEALTH_TIMEOUT_MS = 20_000;
+const LOCAL_MODEL_HEALTH_TIMEOUT_MS = 25_000;
 const LOCAL_MODEL_REQUEST_TIMEOUT_MS = 15_000;
 /** The server stops after this long without a request, so the model only holds RAM while it's being used. */
-const LOCAL_MODEL_IDLE_STOP_MS = 10 * 60_000;
+const LOCAL_MODEL_IDLE_STOP_MS = 5 * 60_000;
 const LOCAL_MODEL_STALL_TIMEOUT_MS = 60_000;
 const LOCAL_MODEL_CRASH_WINDOW_MS = 120_000;
 const LOCAL_MODEL_MAX_CRASHES = 3;
+
+function tierAssetFor(tier: 1 | 2 | 3): { asset: LocalModelAsset; url: string; id: string; name: string } {
+  const spec = LOCAL_MODEL_TIERS[tier];
+  return {
+    id: spec.modelId,
+    name: spec.modelName,
+    url: process.env.ERGO_LOCAL_MODEL_MODEL_URL || spec.url,
+    asset: { file: spec.file, bytes: spec.sizeBytes, sha256: spec.sha256 },
+  };
+}
+
+let cachedGpuProbe: Promise<{ gpuName: string | null; gpuVramGb: number; hasMetal: boolean; hasVulkan: boolean; unifiedMemory: boolean }> | null = null;
+
+function execTextSoft(cmd: string, args: string[], timeoutMs = 1_500): Promise<string> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout: timeoutMs, windowsHide: true }, (err, stdout) => resolve(err ? '' : String(stdout || '').trim()));
+  });
+}
+
+async function probeGpuHardware(): Promise<{ gpuName: string | null; gpuVramGb: number; hasMetal: boolean; hasVulkan: boolean; unifiedMemory: boolean }> {
+  const totalRamGb = Math.round((os.totalmem() / (1024 ** 3)) * 10) / 10;
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    const brand = await execTextSoft('sysctl', ['-n', 'machdep.cpu.brand_string']);
+    return {
+      gpuName: brand || 'Apple Silicon (Metal)',
+      gpuVramGb: totalRamGb,
+      unifiedMemory: true,
+      hasMetal: true,
+      hasVulkan: false,
+    };
+  }
+  if (process.platform === 'darwin') {
+    return { gpuName: null, gpuVramGb: 0, unifiedMemory: false, hasMetal: false, hasVulkan: false };
+  }
+
+  let gpuName: string | null = null;
+  let gpuVramGb = 0;
+
+  const nvidiaOut = await execTextSoft('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits']);
+  if (nvidiaOut) {
+    const first = nvidiaOut.split(/\r?\n/)[0]?.split(',');
+    if (first && first.length >= 2) {
+      gpuName = first[0].trim() || 'NVIDIA GPU';
+      const mib = Number(first[1].trim());
+      if (Number.isFinite(mib) && mib > 0) gpuVramGb = Math.round((mib / 1024) * 10) / 10;
+    }
+  } else if (process.platform === 'win32') {
+    const psOut = await execTextSoft('powershell', [
+      '-NoProfile',
+      '-Command',
+      'Get-CimInstance Win32_VideoController | Select-Object Name,AdapterRAM | ConvertTo-Json -Compress',
+    ]);
+    if (psOut) {
+      try {
+        const parsed = JSON.parse(psOut);
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        for (const item of list) {
+          const ramBytes = Number(item?.AdapterRAM || 0);
+          const vram = ramBytes > 0 ? Math.round((ramBytes / (1024 ** 3)) * 10) / 10 : 0;
+          if (vram >= gpuVramGb && item?.Name) {
+            gpuName = String(item.Name).trim();
+            gpuVramGb = vram;
+          }
+        }
+      } catch { }
+    }
+  } else if (process.platform === 'linux') {
+    const lspciOut = await execTextSoft('lspci', ['-mm']);
+    const vgaLine = lspciOut.split(/\r?\n/).find((l) => /VGA compatible controller|3D controller|Display controller/i.test(l));
+    if (vgaLine) {
+      const m = vgaLine.match(/"(?:VGA|3D|Display)[^"]*"\s+"[^"]*"\s+"([^"]+)"/i);
+      if (m?.[1]) gpuName = m[1].trim();
+    }
+  }
+
+  const vulkanSupportedRuntime = Boolean(LOCAL_MODEL_RUNTIMES[`${LOCAL_MODEL_PLATFORM}-vulkan`]);
+  let hasVulkan = false;
+  if (vulkanSupportedRuntime && gpuVramGb >= 3) {
+    if (process.platform === 'win32') {
+      hasVulkan = true;
+    } else if (process.platform === 'linux') {
+      const icdExists =
+        fsSync.existsSync('/usr/share/vulkan/icd.d') ||
+        fsSync.existsSync('/etc/vulkan/icd.d') ||
+        fsSync.existsSync('/usr/lib/x86_64-linux-gnu/libvulkan.so.1');
+      hasVulkan = icdExists || Boolean(nvidiaOut);
+    }
+  }
+
+  return { gpuName, gpuVramGb, unifiedMemory: false, hasMetal: false, hasVulkan };
+}
+
+export async function detectSystemHardwareSpecs(): Promise<SystemHardwareSpecs> {
+  cachedGpuProbe ??= probeGpuHardware();
+  const gpu = await cachedGpuProbe;
+  const totalRamGb = Math.round((os.totalmem() / (1024 ** 3)) * 10) / 10;
+  const cpuCores = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  let freeDiskGb = 0;
+  try {
+    const dir = getActiveStorageDir();
+    await fs.mkdir(dir, { recursive: true }).catch(() => { });
+    const stats = await fs.statfs(dir);
+    freeDiskGb = Math.round(((Number(stats.bavail) * Number(stats.bsize)) / (1024 ** 3)) * 10) / 10;
+  } catch { }
+  return {
+    platform: process.platform,
+    arch: process.arch,
+    totalRamGb,
+    cpuCores,
+    gpuName: gpu.gpuName,
+    gpuVramGb: gpu.gpuVramGb,
+    unifiedMemory: gpu.unifiedMemory,
+    hasMetal: gpu.hasMetal,
+    hasVulkan: gpu.hasVulkan,
+    freeDiskGb,
+  };
+}
+
+function selectRuntimeForSpecs(specs: SystemHardwareSpecs | null): { asset: LocalModelAsset | undefined; backend: GpuBackend } {
+  if (specs?.hasMetal && LOCAL_MODEL_RUNTIMES['darwin-arm64']) {
+    return { asset: LOCAL_MODEL_RUNTIMES['darwin-arm64'], backend: 'metal' };
+  }
+  const vulkanAsset = specs?.hasVulkan ? LOCAL_MODEL_RUNTIMES[`${LOCAL_MODEL_PLATFORM}-vulkan`] : undefined;
+  if (vulkanAsset) {
+    return { asset: vulkanAsset, backend: 'vulkan' };
+  }
+  return { asset: LOCAL_MODEL_CPU_RUNTIME, backend: 'cpu' };
+}
 
 /**
  * Download URLs. ERGO_LOCAL_MODEL_RUNTIME_URL (a base the asset name is appended to) and ERGO_LOCAL_MODEL_MODEL_URL
@@ -9222,13 +9687,6 @@ function localModelRuntimeUrl(asset: LocalModelAsset): string {
   return base.endsWith('/') ? base + asset.file : `${base}/${asset.file}`;
 }
 
-function localModelGgufUrl(): string {
-  return (
-    process.env.ERGO_LOCAL_MODEL_MODEL_URL ||
-    `https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/ebb2015119c907b064c512bf053e945850b5875f/${LOCAL_MODEL_GGUF.file}`
-  );
-}
-
 /** `<storage root>/local-model` when the root is a `.ergo` folder, else `<storage root>/.ergo/local-model` (as the memory store). */
 function localModelInstallDir(): string {
   const root = getActiveStorageDir();
@@ -9236,8 +9694,7 @@ function localModelInstallDir(): string {
   return path.join(base, 'local-model');
 }
 
-// Few-shot prompts, exactly as evaluated (scratchpad qwen/qeval2.py, round 2). The assistant turns keep the
-// evaluation's `{"key": value}` formatting.
+// Few-shot prompts, evaluated in docs/wip/evals/qeval2.py & scripts/bench-local-models.py.
 type LocalBoolQuestion = { key: string; system: string; shots: Array<[string, boolean]> };
 
 const LOCAL_SINGLE_QUESTION: LocalBoolQuestion = {
@@ -9264,6 +9721,38 @@ const LOCAL_VERIFIER_QUESTION: LocalBoolQuestion = {
   ],
 };
 
+const LOCAL_KIND_SYSTEM =
+  'Classify each to-do item by the kind of work: coding, writing, research, ops, data or other. Reply with JSON.';
+const LOCAL_KIND_SHOTS: Array<[string, string]> = [
+  ['Add pagination to the users table component', 'coding'],
+  ['Fix the crash when uploading an empty file', 'coding'],
+  ['Write a FAQ page about subscription billing', 'writing'],
+  ['Draft a cover letter for the backend role', 'writing'],
+  ['Find out which payment providers support SEPA and compare their fees', 'research'],
+  ['Investigate why login is slow on Safari', 'research'],
+  ['Set up staging environment variables on the server', 'ops'],
+  ['Tag and publish version 2.3.0 of the package', 'ops'],
+  ['Make a chart of weekly signups from the analytics export', 'data'],
+  ['Merge the two customer spreadsheets and remove duplicate rows', 'data'],
+  ['Book a call with the accountant for Friday', 'other'],
+  ['Send the invoice reminder email to Globex', 'other'],
+];
+
+const LOCAL_STEER_SYSTEM = `You read one message a user sent to an AI coding agent while it worked on their task, and decide whether it says anything about how capable the AI model was.
+- "too_weak": the user is unhappy with the quality of the work or asks for a stronger model (e.g. "this is wrong, try again", "that's not what I asked for", "use a smarter model").
+- "too_strong": the user says the model is more than needed or asks for a cheaper one (e.g. "switch to a cheaper model", "this is overkill").
+- "none": anything else — ordinary instructions, extra requirements, clarifications, questions, approvals (e.g. "also update the README", "use the existing helper", "looks good").
+Reply with JSON: {"signal": "too_weak" | "too_strong" | "none"}`;
+
+const LOCAL_COMPLETE_SYSTEM =
+  'You are an inline autocomplete engine for a software project to-do list. Given a partial task line at the cursor, output ONLY the next 1 to 8 words that naturally complete that sentence. Never repeat words already at the end of the prefix, never start a new bullet, never add quotes, and never answer or explain.';
+
+const LOCAL_COMPLETE_SHOTS: Array<[string, string]> = [
+  ['Complete the partial line:\n- Hovering over text that has markdown formatting\n- Tasks that are completely checked should', 'be dimmed and moved below'],
+  ['Complete the partial line:\n- Add reminders for tasks, which should ping the user at a specific time with', 'a desktop notification'],
+  ['Complete the partial line:\n- Add a dark/light theme toggle persisted in', 'user settings'],
+];
+
 function localBoolMessages(question: LocalBoolQuestion, query: string) {
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [{ role: 'system', content: question.system }];
   for (const [text, answer] of question.shots) {
@@ -9277,7 +9766,9 @@ type LocalModelState = 'not_installed' | 'installing' | 'installed' | 'starting'
 type LocalModelPhase = 'runtime' | 'model' | 'verifying' | 'extracting';
 
 interface LocalModelRecord {
-  version: 1;
+  version: 2;
+  tier: 1 | 2 | 3;
+  backend: GpuBackend;
   platform: string;
   runtime: { version: string; file: string; sha256: string; server: string };
   model: { id: string; file: string; bytes: number; sha256: string };
@@ -9286,13 +9777,15 @@ interface LocalModelRecord {
 
 interface LocalModelInstallJob {
   abort: AbortController;
+  tier: 1 | 2 | 3;
+  backend: GpuBackend;
   phase: LocalModelPhase;
   bytesDone: number;
   bytesTotal: number;
   done: Promise<void>;
 }
 
-type LocalModelPaths = { dir: string; record: string; pidFile: string; downloads: string; runtime: string; model: string };
+type LocalModelPaths = { dir: string; record: string; pidFile: string; downloads: string; runtime: string; modelDir: string };
 
 function localModelPaths(dir: string): LocalModelPaths {
   return {
@@ -9301,7 +9794,7 @@ function localModelPaths(dir: string): LocalModelPaths {
     pidFile: path.join(dir, 'server.pid'),
     downloads: path.join(dir, 'downloads'),
     runtime: path.join(dir, 'runtime', `llama-${LOCAL_MODEL_RUNTIME_VERSION}`),
-    model: path.join(dir, 'models', LOCAL_MODEL_GGUF.file),
+    modelDir: path.join(dir, 'models'),
   };
 }
 
@@ -9502,8 +9995,27 @@ class LocalModelManager {
     this.gaveUp = false;
   }
 
-  /** The install when its record matches the pinned versions and its files are present; otherwise null. */
-  private installed(): { serverPath: string; modelPath: string } | null {
+  private cachedSpecs: SystemHardwareSpecs | null = null;
+
+  warmSpecs() {
+    if (this.cachedSpecs) return;
+    void detectSystemHardwareSpecs()
+      .then((specs) => {
+        this.cachedSpecs = specs;
+      })
+      .catch(() => { });
+  }
+
+  /** The install when its record matches the pinned runtime/model and its files are present; otherwise null. */
+  private installed(): {
+    serverPath: string;
+    modelPath: string;
+    tier: 1 | 2 | 3;
+    backend: GpuBackend;
+    runtimeBytes: number;
+    modelBytes: number;
+    modelId: string;
+  } | null {
     const p = this.paths;
     let record: LocalModelRecord;
     try {
@@ -9511,85 +10023,149 @@ class LocalModelManager {
     } catch {
       return null;
     }
+    const tier: 1 | 2 | 3 | null = record?.tier === 1 || record?.tier === 2 || record?.tier === 3 ? record.tier : null;
+    if (!tier) return null;
+    const spec = LOCAL_MODEL_TIERS[tier];
     if (
+      record?.version !== 2 ||
       record?.platform !== LOCAL_MODEL_PLATFORM ||
       record?.runtime?.version !== LOCAL_MODEL_RUNTIME_VERSION ||
-      record?.model?.sha256 !== LOCAL_MODEL_GGUF.sha256 ||
-      typeof record.runtime.server !== 'string'
+      record?.model?.sha256 !== spec.sha256 ||
+      typeof record.runtime?.server !== 'string'
     ) {
       return null;
     }
     const serverPath = path.resolve(p.dir, ...record.runtime.server.split('/'));
+    const modelPath = path.join(p.modelDir, spec.file);
     if (!serverPath.startsWith(p.dir + path.sep)) return null;
     try {
       if (!fsSync.statSync(serverPath).isFile()) return null;
-      if (fsSync.statSync(p.model).size !== LOCAL_MODEL_GGUF.bytes) return null;
+      if (fsSync.statSync(modelPath).size !== spec.sizeBytes) return null;
     } catch {
       return null;
     }
-    return { serverPath, modelPath: p.model };
+    const backend: GpuBackend = record.backend === 'metal' || record.backend === 'vulkan' ? record.backend : 'cpu';
+    return {
+      serverPath,
+      modelPath,
+      tier,
+      backend,
+      runtimeBytes: LOCAL_MODEL_RUNTIMES[record.runtime.file ? LOCAL_MODEL_PLATFORM : '']?.bytes ?? selectRuntimeForSpecs(this.cachedSpecs).asset?.bytes ?? 0,
+      modelBytes: spec.sizeBytes,
+      modelId: spec.modelId,
+    };
+  }
+
+  activeTier(): LocalModelTierId {
+    if (this.job) return this.job.tier;
+    const inst = this.installed();
+    return inst ? inst.tier : 0;
+  }
+
+  canSteeringCheck(): boolean {
+    const tier = this.activeTier();
+    return tierHasCapability(tier, 'steeringCheck');
   }
 
   status() {
     this.syncDir();
+    this.warmSpecs();
     const job = this.job;
-    const isInstalled = !job && this.installed() !== null;
+    const inst = !job ? this.installed() : null;
+    const isInstalled = inst !== null;
+    const rec = this.cachedSpecs ? recommendLocalTier(this.cachedSpecs) : { tier: 1 as LocalModelTierId, preferredBackend: 'cpu' as GpuBackend, reason: '' };
+    const defaultRuntime = selectRuntimeForSpecs(this.cachedSpecs);
+    const previewTier: 1 | 2 | 3 = rec.tier === 1 || rec.tier === 2 || rec.tier === 3 ? rec.tier : 1;
+
     let state: LocalModelState;
     if (job) state = 'installing';
     else if (!isInstalled) state = this.lastError ? 'error' : 'not_installed';
     else if (this.serverState === 'ready') state = 'ready';
     else if (this.serverState === 'starting') state = 'starting';
     else state = this.lastError || this.gaveUp ? 'error' : 'installed';
+
+    const reportedTier: LocalModelTierId = job ? job.tier : inst ? inst.tier : 0;
+    const tierSpec = LOCAL_MODEL_TIERS[reportedTier === 0 ? previewTier : reportedTier];
+    const backend: GpuBackend = job ? job.backend : inst ? inst.backend : defaultRuntime.backend;
+
     return {
       success: true,
       state,
       ...(job ? { phase: job.phase, bytesDone: job.bytesDone, bytesTotal: job.bytesTotal } : {}),
       ...(state === 'error' && this.lastError ? { error: this.lastError } : {}),
-      platformSupported: Boolean(LOCAL_MODEL_RUNTIME),
-      sizes: { runtimeBytes: LOCAL_MODEL_RUNTIME?.bytes ?? 0, modelBytes: LOCAL_MODEL_GGUF.bytes },
+      platformSupported: Boolean(LOCAL_MODEL_CPU_RUNTIME),
+      tier: reportedTier,
+      recommendedTier: rec.tier,
+      backend,
+      modelName: tierSpec.modelName,
+      capabilities: isInstalled && inst ? [...LOCAL_MODEL_TIERS[inst.tier].capabilities] : [],
+      sizes: {
+        runtimeBytes: defaultRuntime.asset?.bytes ?? 0,
+        modelBytes: inst ? inst.modelBytes : LOCAL_MODEL_TIERS[previewTier].sizeBytes,
+      },
       installDir: this.dir,
-      version: { runtime: LOCAL_MODEL_RUNTIME_VERSION, model: LOCAL_MODEL_ID },
+      version: { runtime: LOCAL_MODEL_RUNTIME_VERSION, model: tierSpec.modelId },
     };
   }
 
-  /** Starts a background install (idempotent). When already installed, (re)starts the server instead. */
-  install(): { ok: boolean; error?: string } {
+  /** Starts a background install (idempotent for same tier). When already installed at same tier, starts server. */
+  install(requestedTier?: 1 | 2 | 3, specs?: SystemHardwareSpecs): { ok: boolean; error?: string } {
     this.syncDir();
-    if (this.job) return { ok: true };
-    const runtime = LOCAL_MODEL_RUNTIME;
+    if (specs) this.cachedSpecs = specs;
+    const rec = this.cachedSpecs ? recommendLocalTier(this.cachedSpecs) : { tier: 1 as LocalModelTierId };
+    const targetTier: 1 | 2 | 3 = requestedTier ?? (rec.tier === 2 || rec.tier === 3 ? rec.tier : 1);
+    const { asset: runtime, backend } = selectRuntimeForSpecs(this.cachedSpecs);
     if (!runtime) {
-      return { ok: false, error: `The local model isn't available for this platform (${LOCAL_MODEL_PLATFORM}). Use the cloud model instead.` };
+      return { ok: false, error: `The local model isn't available for this platform (${LOCAL_MODEL_PLATFORM}). Use your AI account instead.` };
     }
-    if (this.installed()) {
-      // Also the way out of a crash-loop error: try again from a clean slate.
+    if (this.job) {
+      if (this.job.tier === targetTier) return { ok: true };
+      return { ok: false, error: 'A local model download is already in progress. Cancel it before switching tiers.' };
+    }
+    const existing = this.installed();
+    if (existing && existing.tier === targetTier) {
       this.gaveUp = false;
       this.crashTimes = [];
       this.lastError = null;
-      this.inUse(() => this.ensureStarted()).catch(() => { }); // starts the idle countdown too
+      this.inUse(() => this.ensureStarted()).catch(() => { });
       return { ok: true };
     }
+    const modelMeta = tierAssetFor(targetTier);
     const job: LocalModelInstallJob = {
       abort: new AbortController(),
+      tier: targetTier,
+      backend,
       phase: 'runtime',
       bytesDone: 0,
-      bytesTotal: runtime.bytes + LOCAL_MODEL_GGUF.bytes,
+      bytesTotal: runtime.bytes + modelMeta.asset.bytes,
       done: Promise.resolve(),
     };
     this.job = job;
     this.lastError = null;
     this.gaveUp = false;
     this.crashTimes = [];
-    job.done = this.runInstall(job, runtime, this.paths);
+    job.done = (async () => {
+      if (existing) await this.stopServer();
+      await this.runInstall(job, runtime, targetTier, backend, this.paths);
+    })();
     return { ok: true };
   }
 
-  private async runInstall(job: LocalModelInstallJob, runtime: LocalModelAsset, p: LocalModelPaths): Promise<void> {
+  private async runInstall(
+    job: LocalModelInstallJob,
+    runtime: LocalModelAsset,
+    tier: 1 | 2 | 3,
+    backend: GpuBackend,
+    p: LocalModelPaths
+  ): Promise<void> {
     const signal = job.abort.signal;
+    const modelInfo = tierAssetFor(tier);
+    const modelPath = path.join(p.modelDir, modelInfo.asset.file);
     try {
       if (path.basename(p.dir) !== 'local-model') throw new Error(`unexpected install folder ${p.dir}`);
-      await removeTree(p.dir); // leftovers of an interrupted install
+      await removeTree(p.dir); // leftovers of an interrupted install or previous tier
       await fs.mkdir(p.downloads, { recursive: true });
-      await ensureFreeDiskSpace(p.dir, runtime.bytes * 6 + LOCAL_MODEL_GGUF.bytes + 64_000_000);
+      await ensureFreeDiskSpace(p.dir, runtime.bytes * 6 + modelInfo.asset.bytes + 64_000_000);
 
       // 1. Runtime: download + verify, unpack into a temp dir, move into place.
       const archive = path.join(p.downloads, runtime.file);
@@ -9600,23 +10176,24 @@ class LocalModelManager {
 
       // 2. Model.
       job.phase = 'model';
-      await fs.mkdir(path.dirname(p.model), { recursive: true });
-      await downloadVerified(localModelGgufUrl(), p.model, LOCAL_MODEL_GGUF, signal, (n) => (job.bytesDone += n), () => (job.phase = 'verifying'));
+      await fs.mkdir(p.modelDir, { recursive: true });
+      await downloadVerified(modelInfo.url, modelPath, modelInfo.asset, signal, (n) => (job.bytesDone += n), () => (job.phase = 'verifying'));
       await removeTree(p.downloads);
 
       if (signal.aborted) throw new Error('cancelled');
       const record: LocalModelRecord = {
-        version: 1,
+        version: 2,
+        tier,
+        backend,
         platform: LOCAL_MODEL_PLATFORM,
         runtime: { version: LOCAL_MODEL_RUNTIME_VERSION, file: runtime.file, sha256: runtime.sha256, server: serverRel },
-        model: { id: LOCAL_MODEL_ID, file: LOCAL_MODEL_GGUF.file, bytes: LOCAL_MODEL_GGUF.bytes, sha256: LOCAL_MODEL_GGUF.sha256 },
+        model: { id: modelInfo.id, file: modelInfo.asset.file, bytes: modelInfo.asset.bytes, sha256: modelInfo.asset.sha256 },
         installedAt: new Date().toISOString(),
       };
       const tmpRecord = `${p.record}.tmp`;
       await fs.writeFile(tmpRecord, JSON.stringify(record, null, 2), 'utf-8');
       await fs.rename(tmpRecord, p.record);
     } catch (err) {
-      // Nothing half-installed stays behind: a failed or cancelled install removes the whole folder.
       await removeTree(p.dir);
       if (this.job === job) {
         this.job = null;
@@ -9627,8 +10204,8 @@ class LocalModelManager {
     }
     if (this.job !== job) return;
     this.job = null;
-    console.log(`[Ergo Local Model] Installed ${LOCAL_MODEL_ID} (llama.cpp ${LOCAL_MODEL_RUNTIME_VERSION}) in ${p.dir}.`);
-    this.inUse(() => this.ensureStarted()).catch(() => { }); // starts the idle countdown too
+    console.log(`[Ergo Local Model] Installed Tier ${tier} (${modelInfo.id}, llama.cpp ${LOCAL_MODEL_RUNTIME_VERSION}, ${backend}) in ${p.dir}.`);
+    this.inUse(() => this.ensureStarted()).catch(() => { });
   }
 
   /** Aborts a running install; its cleanup removes the partial files before this resolves. */
@@ -9663,10 +10240,10 @@ class LocalModelManager {
     this.serverState = 'starting';
     const run: Promise<void> = (async () => {
       try {
-        await this.startServer(install.serverPath, install.modelPath, gen);
+        await this.startServer(install.serverPath, install.modelPath, install.backend, gen);
         this.serverState = 'ready';
         this.lastError = null;
-        console.log(`[Ergo Local Model] llama-server ready on 127.0.0.1:${this.port}.`);
+        console.log(`[Ergo Local Model] llama-server ready on 127.0.0.1:${this.port} (${install.backend}, Tier ${install.tier}).`);
       } catch (err) {
         if (gen === this.generation) {
           this.serverState = 'stopped';
@@ -9710,7 +10287,17 @@ class LocalModelManager {
     console.warn(`[Ergo Local Model] ${this.lastError}`);
   }
 
-  private async startServer(serverPath: string, modelPath: string, gen: number): Promise<void> {
+  private async startServer(serverPath: string, modelPath: string, backend: GpuBackend, gen: number): Promise<void> {
+    try {
+      await this.launchServerAttempt(serverPath, modelPath, backend !== 'cpu', gen);
+    } catch (err) {
+      if (backend === 'cpu' || gen !== this.generation || this.disposed) throw err;
+      console.warn(`[Ergo Local Model] ${backend} start failed (${errorText(err)}); retrying with CPU fallback (-ngl 0).`);
+      await this.launchServerAttempt(serverPath, modelPath, false, gen);
+    }
+  }
+
+  private async launchServerAttempt(serverPath: string, modelPath: string, useGpu: boolean, gen: number): Promise<void> {
     const stopped = () => new Error('The local model server was stopped.');
     await this.killOrphanServer(serverPath);
     let port = 0;
@@ -9731,7 +10318,8 @@ class LocalModelManager {
     if (process.platform === 'linux') env.LD_LIBRARY_PATH = [binDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
     if (process.platform === 'darwin') env.DYLD_LIBRARY_PATH = [binDir, process.env.DYLD_LIBRARY_PATH].filter(Boolean).join(':');
 
-    const args = ['-m', modelPath, '--host', '127.0.0.1', '--port', String(port), '-c', '4096', '--parallel', '2', '-t', String(threads), '--no-webui', '--no-slots'];
+    const gpuArgs = useGpu ? ['-ngl', '99', '-fa', 'on'] : ['-ngl', '0'];
+    const args = ['-m', modelPath, '--host', '127.0.0.1', '--port', String(port), '-c', '4096', '--parallel', '2', '-t', String(threads), ...gpuArgs, '--reasoning', 'off', '--no-webui', '--no-slots'];
     const child = spawn(serverPath, args, { cwd: binDir, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     this.child = child;
     this.port = port;
@@ -9771,7 +10359,16 @@ class LocalModelManager {
     for (; ;) {
       if (exit.reason) throw new Error(`llama-server ${exit.reason}`);
       if (gen !== this.generation) throw stopped();
-      if (Date.now() > deadline) throw new Error(`llama-server was not ready within ${LOCAL_MODEL_HEALTH_TIMEOUT_MS / 1000} s`);
+      if (Date.now() > deadline) {
+        if (this.child === child) {
+          this.child = null;
+          this.port = 0;
+          try {
+            child.kill('SIGKILL');
+          } catch { }
+        }
+        throw new Error(`llama-server was not ready within ${LOCAL_MODEL_HEALTH_TIMEOUT_MS / 1000} s`);
+      }
       try {
         const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1_000) });
         await res.arrayBuffer().catch(() => null); // release the connection
@@ -9891,6 +10488,33 @@ class LocalModelManager {
     return value;
   }
 
+  private async askKind(query: string): Promise<string> {
+    const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [{ role: 'system', content: LOCAL_KIND_SYSTEM }];
+    for (const [text, answer] of LOCAL_KIND_SHOTS) {
+      messages.push({ role: 'user', content: text }, { role: 'assistant', content: JSON.stringify({ kind: answer }) });
+    }
+    messages.push({ role: 'user', content: query });
+    const out = await this.llamaPost('/v1/chat/completions', {
+      messages,
+      temperature: 0,
+      max_tokens: 32,
+      cache_prompt: true,
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          name: 'kind',
+          schema: { type: 'object', properties: { kind: { type: 'string', enum: ['coding', 'writing', 'research', 'ops', 'data', 'other'] } }, required: ['kind'] },
+        },
+      },
+    });
+    const content = out?.choices?.[0]?.message?.content;
+    try {
+      const kind = JSON.parse(typeof content === 'string' ? content : '')?.kind;
+      if (typeof kind === 'string') return kind;
+    } catch { }
+    return 'coding';
+  }
+
   /** Runs a model request; the idle countdown restarts once no request is in flight. */
   private async inUse<T>(fn: () => Promise<T>): Promise<T> {
     this.inFlight++;
@@ -9912,17 +10536,58 @@ class LocalModelManager {
     }
   }
 
-  async shape(input: { title: string; subtasks: string[]; skipVerifier: boolean }): Promise<{ single: boolean; needsVerifier: boolean; ms: number }> {
+  async shape(input: { title: string; subtasks: string[]; skipVerifier: boolean }): Promise<{ single: boolean; needsVerifier: boolean; taskKind?: string; ms: number }> {
     this.syncDir();
     return this.inUse(async () => {
       const started = Date.now();
       await this.ensureStarted();
       const query = input.title + (input.subtasks.length ? ` | Subtasks: ${input.subtasks.join('; ')}` : '');
-      const [single, needsVerifier] = await Promise.all([
+      const canKind = !input.skipVerifier && tierHasCapability(this.activeTier(), 'taskKind');
+      const [single, detectedKind, rawNeedsVerifier] = await Promise.all([
         this.askBool(LOCAL_SINGLE_QUESTION, query),
+        canKind ? this.askKind(query).catch(() => undefined) : Promise.resolve(undefined),
         input.skipVerifier ? Promise.resolve(false) : this.askBool(LOCAL_VERIFIER_QUESTION, query),
       ]);
-      return { single, needsVerifier, ms: Date.now() - started };
+      const nonCodingDetected = Boolean(detectedKind) && detectedKind !== 'coding';
+      return {
+        single,
+        needsVerifier: nonCodingDetected ? false : rawNeedsVerifier,
+        ...(detectedKind ? { taskKind: detectedKind } : {}),
+        ms: Date.now() - started,
+      };
+    });
+  }
+
+  async steeringCheck(input: { text: string }): Promise<{ signal: 'too_weak' | 'too_strong' | 'none'; ms: number }> {
+    this.syncDir();
+    if (!this.canSteeringCheck()) {
+      throw new Error('Active local model tier does not support steering checks.');
+    }
+    return this.inUse(async () => {
+      const started = Date.now();
+      await this.ensureStarted();
+      const out = await this.llamaPost('/v1/chat/completions', {
+        messages: [
+          { role: 'system', content: LOCAL_STEER_SYSTEM },
+          { role: 'user', content: `Message: ${input.text.slice(0, 600)}` },
+        ],
+        temperature: 0,
+        max_tokens: 32,
+        cache_prompt: true,
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'steer',
+            schema: { type: 'object', properties: { signal: { type: 'string', enum: ['too_weak', 'too_strong', 'none'] } }, required: ['signal'] },
+          },
+        },
+      });
+      const content = out?.choices?.[0]?.message?.content;
+      const verdict = JSON.parse(typeof content === 'string' ? content : '{}')?.signal;
+      if (verdict !== 'too_weak' && verdict !== 'too_strong' && verdict !== 'none') {
+        throw new Error('The local model gave no usable steering signal.');
+      }
+      return { signal: verdict, ms: Date.now() - started };
     });
   }
 
@@ -9930,19 +10595,27 @@ class LocalModelManager {
     this.syncDir();
     const started = Date.now();
     if (!input.prefix.trim()) return { text: '', ms: 0 };
+    const prefixTail = input.prefix.split(/\r?\n/).slice(-6).join('\n').slice(-600);
+    const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [{ role: 'system', content: LOCAL_COMPLETE_SYSTEM }];
+    for (const [prompt, completion] of LOCAL_COMPLETE_SHOTS) {
+      messages.push({ role: 'user', content: prompt }, { role: 'assistant', content: completion });
+    }
+    messages.push({ role: 'user', content: `Complete the partial line:\n${prefixTail}` });
     return this.inUse(async () => {
       await this.ensureStarted();
-      const out = await this.llamaPost('/infill', {
-        input_prefix: input.prefix,
-        input_suffix: input.suffix,
-        n_predict: input.maxTokens,
+      const out = await this.llamaPost('/v1/chat/completions', {
+        messages,
+        max_tokens: Math.min(Math.max(input.maxTokens || 16, 8), 24),
         temperature: 0,
         stop: ['\n'],
-        n_probs: 1,
+        logprobs: true,
+        cache_prompt: true,
+        chat_template_kwargs: { enable_thinking: false },
       });
-      const tokens = Array.isArray(out?.completion_probabilities) ? out.completion_probabilities : null;
-      const text = tokens ? confidentCompletion(tokens) : typeof out?.content === 'string' ? out.content : '';
-      return { text: text.trim(), ms: Date.now() - started };
+      const choice = out?.choices?.[0];
+      const tokens = Array.isArray(choice?.logprobs?.content) ? choice.logprobs.content : null;
+      const raw = tokens ? confidentCompletion(tokens) : typeof choice?.message?.content === 'string' ? choice.message.content : '';
+      return { text: cleanChatCompletion(raw, input.prefix), ms: Date.now() - started };
     });
   }
 
@@ -10003,6 +10676,20 @@ export function ergoLocalModelPlugin(): Plugin {
 
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = req.url?.split('?')[0];
+        if (url === '/api/system/specs') {
+          if (!guardBridgeRequest(req, res)) return;
+          if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
+            return sendJson(res, 405, { success: false, error: 'Use GET.' });
+          }
+          try {
+            const specs = await detectSystemHardwareSpecs();
+            const recommendation = recommendLocalTier(specs);
+            return sendJson(res, 200, { success: true, specs, recommendation, tiers: LOCAL_MODEL_TIERS });
+          } catch (err) {
+            return sendJson(res, 500, { success: false, error: errorText(err) });
+          }
+        }
         if (url === '/api/ollama/tags') {
           if (!guardBridgeRequest(req, res)) return;
           if (req.method !== 'GET') {
@@ -10021,7 +10708,7 @@ export function ergoLocalModelPlugin(): Plugin {
         if (!url?.startsWith('/api/local-model/')) return next();
         if (!guardBridgeRequest(req, res)) return;
         const route = url.slice('/api/local-model/'.length);
-        const postRoutes = ['install', 'cancel', 'uninstall', 'shape', 'complete'];
+        const postRoutes = ['install', 'cancel', 'uninstall', 'shape', 'complete', 'steering-check'];
         if (route !== 'status' && !postRoutes.includes(route)) return next();
         const method = route === 'status' ? 'GET' : 'POST';
         if (req.method !== method) {
@@ -10032,7 +10719,18 @@ export function ergoLocalModelPlugin(): Plugin {
         try {
           if (route === 'status') return sendJson(res, 200, manager.status());
           if (route === 'install') {
-            const started = manager.install();
+            if (isBridgeAirGapEnabled(getActiveStorageDir())) {
+              return sendJson(res, 403, { ...manager.status(), success: false, error: 'Air-Gap Mode is enabled: downloading model weights is blocked.' });
+            }
+            let body: any = {};
+            try {
+              body = await parseJsonBody(req);
+            } catch {
+              body = {};
+            }
+            const reqTier = body?.tier === 1 || body?.tier === 2 || body?.tier === 3 ? (body.tier as 1 | 2 | 3) : undefined;
+            const specs = await detectSystemHardwareSpecs().catch(() => undefined);
+            const started = manager.install(reqTier, specs);
             return sendJson(res, 200, { ...manager.status(), success: started.ok, ...(started.error ? { error: started.error } : {}) });
           }
           if (route === 'cancel') {
@@ -10063,9 +10761,23 @@ export function ergoLocalModelPlugin(): Plugin {
             const skipVerifier = Boolean(kindHint) && kindHint !== 'coding' && kindHint !== 'code';
             try {
               const decision = await manager.shape({ title, subtasks, skipVerifier });
-              return sendJson(res, 200, { success: true, single: decision.single, needsVerifier: decision.needsVerifier, source: 'local', ms: decision.ms });
+              return sendJson(res, 200, { success: true, single: decision.single, needsVerifier: decision.needsVerifier, ...(decision.taskKind ? { taskKind: decision.taskKind } : {}), source: 'local', ms: decision.ms });
             } catch (err) {
               return sendJson(res, 200, { success: false, error: errorText(err) });
+            }
+          }
+
+          if (route === 'steering-check') {
+            const text = cleanLine(body?.text, 600);
+            if (!text) return sendJson(res, 400, { success: false, error: 'text is required.' });
+            if (!manager.canSteeringCheck()) {
+              return sendJson(res, 200, { success: false, handled: false, error: 'Active local tier does not handle steering checks.' });
+            }
+            try {
+              const verdict = await manager.steeringCheck({ text });
+              return sendJson(res, 200, { success: true, handled: true, signal: verdict.signal, source: 'local', ms: verdict.ms });
+            } catch (err) {
+              return sendJson(res, 200, { success: false, handled: false, error: errorText(err) });
             }
           }
 

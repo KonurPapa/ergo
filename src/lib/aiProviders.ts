@@ -1,5 +1,6 @@
 import { type AIProviderId, type AgentRole, type ProviderCredentials, type CliDetectedAgent, type CliExecutionResult } from '../types';
 import { bridgeClient, isNetworkError } from './bridgeClient';
+import { assertNetworkAllowed } from './airGap';
 
 export interface ProviderModel {
   id: string;
@@ -388,6 +389,7 @@ export async function executeCliHeadless(options: {
   timeoutMs?: number;
   env?: Record<string, string>;
 }): Promise<CliExecutionResult> {
+  assertNetworkAllowed(`cli:${options.cli || 'claude'}`);
   const res = await bridgeClient.fetch('/api/cli/execute', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  commandTouchesBlockedSecretPath,
   ensureSecretsVaultInitialized,
   isBlockedSecretPath,
   readSecretsVault,
@@ -12,6 +13,7 @@ import {
   updateSecretsVault,
   writeSecretsVault,
 } from '../bridge/secretsVault.ts';
+import { initBridgeSessionToken, validateBridgeToken } from '../bridge/plugins.ts';
 
 // Construct synthetic test tokens dynamically so secret scanners (e.g. GitHub
 // push protection) do not flag this test file for containing real credentials.
@@ -131,4 +133,37 @@ test('redactSecrets masks provider keys, MCP tokens, and PEM blocks', () => {
   assert.equal(redacted.includes('MIIEowIBAAKCAQEA'), false);
   assert.ok(redacted.includes('[REDACTED_ANTHROPIC_KEY]'));
   assert.ok(redacted.includes('[REDACTED_PRIVATE_KEY]'));
+});
+
+test('isBlockedSecretPath blocks .bridge-token and commandTouchesBlockedSecretPath catches secret shell reads', () => {
+  assert.equal(isBlockedSecretPath('.bridge-token'), true);
+  assert.equal(isBlockedSecretPath('/home/user/.ergo/config/.bridge-token'), true);
+
+  assert.equal(commandTouchesBlockedSecretPath('cat .env'), true);
+  assert.equal(commandTouchesBlockedSecretPath('grep API_KEY config/secrets.json'), true);
+  assert.equal(commandTouchesBlockedSecretPath('printenv'), true);
+  assert.equal(commandTouchesBlockedSecretPath('head -n 5 ~/.ssh/id_rsa'), true);
+
+  assert.equal(commandTouchesBlockedSecretPath('cat README.md'), false);
+  assert.equal(commandTouchesBlockedSecretPath('cat .env.example'), false);
+  assert.equal(commandTouchesBlockedSecretPath('npm test'), false);
+});
+
+test('validateBridgeToken validates Bearer headers and query tokens with constant-time match', () => {
+  const token = initBridgeSessionToken('unit-test-bridge-token-123456');
+  assert.equal(token, 'unit-test-bridge-token-123456');
+
+  assert.equal(
+    validateBridgeToken({ url: '/api/secrets', headers: { authorization: `Bearer ${token}` } } as any),
+    true
+  );
+  assert.equal(
+    validateBridgeToken({ url: `/api/pty?token=${encodeURIComponent(token)}`, headers: {} } as any),
+    true
+  );
+  assert.equal(validateBridgeToken({ url: '/api/secrets', headers: {} } as any), false);
+  assert.equal(
+    validateBridgeToken({ url: '/api/secrets', headers: { authorization: 'Bearer wrong-token' } } as any),
+    false
+  );
 });

@@ -47,6 +47,7 @@ export type LoopbackPermission = PermissionState | 'unsupported';
 const STORAGE_KEY_BRIDGE_URL = 'ergo_local_bridge_url';
 const STORAGE_KEY_AUTO_CONNECT = 'ergo_bridge_auto_connect';
 const STORAGE_KEY_APP_DIR = 'ergo_bridge_app_dir';
+const STORAGE_KEY_BRIDGE_TOKEN = 'ergo_bridge_session_token';
 export const DEFAULT_BRIDGE_URL = 'http://localhost:5173';
 // Vite silently moves to the next free port when 5173 is taken, so the bridge is often on 5174, 5175, ...
 const FALLBACK_BRIDGE_PORTS = [5173, 5174, 5175, 5176, 5177, 5178, 5179, 5180, 3000];
@@ -159,9 +160,31 @@ class BridgeClient {
   private lastCheckedAt: string = '';
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
   private listeners: Set<(status: BridgeStatus) => void> = new Set();
+  private bridgeToken: string = '';
 
   constructor() {
     if (typeof window !== 'undefined') {
+      const injected = (window as any).__ERGO_BRIDGE_TOKEN__;
+      if (typeof injected === 'string' && injected.trim()) {
+        this.bridgeToken = injected.trim();
+      }
+      // Check URL hash (#bridge_token=...) handed off from Ergo Bridge tray launch and scrub from address bar.
+      try {
+        const hash = window.location.hash || '';
+        const match = /(?:#|&)bridge_token=([^&]+)/.exec(hash);
+        if (match && match[1]) {
+          this.bridgeToken = decodeURIComponent(match[1]).trim();
+          sessionStorage.setItem(STORAGE_KEY_BRIDGE_TOKEN, this.bridgeToken);
+          const cleanedHash = hash.replace(/(?:^#|&)bridge_token=[^&]+/, '').replace(/^&/, '#');
+          const nextUrl = `${window.location.pathname}${window.location.search}${cleanedHash === '#' ? '' : cleanedHash}`;
+          window.history.replaceState(null, '', nextUrl);
+        }
+      } catch {}
+      if (!this.bridgeToken) {
+        try {
+          this.bridgeToken = sessionStorage.getItem(STORAGE_KEY_BRIDGE_TOKEN) || localStorage.getItem(STORAGE_KEY_BRIDGE_TOKEN) || '';
+        } catch {}
+      }
       const savedUrl = localStorage.getItem(STORAGE_KEY_BRIDGE_URL);
       if (savedUrl) {
         this.bridgeUrl = savedUrl.replace(/\/+$/, '');
@@ -212,6 +235,24 @@ class BridgeClient {
     this.notify();
   }
 
+  public getBridgeToken(): string {
+    return this.bridgeToken;
+  }
+
+  public setBridgeToken(token: string): void {
+    this.bridgeToken = (token || '').trim();
+    try {
+      if (this.bridgeToken) {
+        sessionStorage.setItem(STORAGE_KEY_BRIDGE_TOKEN, this.bridgeToken);
+        localStorage.setItem(STORAGE_KEY_BRIDGE_TOKEN, this.bridgeToken);
+      } else {
+        sessionStorage.removeItem(STORAGE_KEY_BRIDGE_TOKEN);
+        localStorage.removeItem(STORAGE_KEY_BRIDGE_TOKEN);
+      }
+    } catch {}
+    this.notify();
+  }
+
   /**
    * Build a full endpoint URL routing to the local bridge when on hosted web.
    */
@@ -226,21 +267,35 @@ class BridgeClient {
   }
 
   /**
+   * Build a Bridge URL with `?token=...` appended for channels that cannot set Authorization headers
+   * (`EventSource` SSE streams and `<img>` media tags).
+   */
+  public getAuthenticatedUrl(endpoint: string): string {
+    const base = this.getApiUrl(endpoint);
+    if (!this.bridgeToken) return base;
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}token=${encodeURIComponent(this.bridgeToken)}`;
+  }
+
+  /**
    * Build a WebSocket URL for PTY terminals.
    */
   public getWsUrl(endpoint = '/api/pty'): string {
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const tokenSuffix = this.bridgeToken
+      ? `${cleanEndpoint.includes('?') ? '&' : '?'}token=${encodeURIComponent(this.bridgeToken)}`
+      : '';
     if (!this.isHostedWeb()) {
       const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      return `${protocol}://${window.location.host}${cleanEndpoint}`;
+      return `${protocol}://${window.location.host}${cleanEndpoint}${tokenSuffix}`;
     }
     // Hosted web: convert http(s)://localhost:5173 to ws(s)://localhost:5173
     try {
       const parsed = new URL(this.bridgeUrl);
       const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${wsProtocol}//${parsed.host}${cleanEndpoint}`;
+      return `${wsProtocol}//${parsed.host}${cleanEndpoint}${tokenSuffix}`;
     } catch {
-      return `ws://localhost:5173${cleanEndpoint}`;
+      return `ws://localhost:5173${cleanEndpoint}${tokenSuffix}`;
     }
   }
 
@@ -260,22 +315,22 @@ class BridgeClient {
           `Update your local Ergo copy (git pull), restart it (npm run dev), then try again. ` +
           `If you host Ergo on another domain, add ${origin} to ERGO_ALLOWED_ORIGINS in .env.local.`;
       case 'permission-denied':
-        return `Your browser is blocking ${site} from accessing apps on this device, so it can't reach your local Ergo bridge. ` +
+        return `Your browser is blocking ${site} from accessing apps on this device, so it can't reach Ergo Desktop Helper. ` +
           `To allow it, ${unblockInstructions()}`;
       case 'permission-prompt':
         return `Your browser is asking whether ${site} may "access other apps and services on this device". ` +
-          `Click Allow in that prompt next to the address bar: that is how this page reaches the Ergo bridge running on your computer.`;
+          `Click Allow in that prompt next to the address bar: that is how this page reaches Ergo Desktop Helper on your computer.`;
       case 'ok':
-        return 'Your local Ergo bridge is running, but this request to it failed before an answer came back. ' +
+        return 'Ergo Desktop Helper is running, but this request failed before an answer came back. ' +
           'Check the terminal running npm run dev for errors, then try again.';
       default:
         if (isWebKitOnlyBrowser()) {
-          return `Safari (like every browser on iPhone and iPad) blocks websites from reaching apps on your computer, so ${site} can't reach your local Ergo bridge. ` +
+          return `Safari (like every browser on iPhone and iPad) blocks websites from reaching apps on your computer, so ${site} can't reach Ergo Desktop Helper. ` +
             'Use Chrome, Edge or Firefox, or open Ergo directly at http://localhost:5173.';
         }
         // Browsers only ask for local access once something answers, so "nothing answered" means nothing is running.
-        return "Ergo Bridge isn't running on this computer, so this page can't reach your files or run AI tools here " +
-          `(nothing answered at ${this.bridgeUrl} or the nearby ports Ergo checks). Install Ergo Bridge, or open it if you ` +
+        return "Ergo Desktop Helper isn't running on this computer, so this page can't reach your files or run AI tools here " +
+          `(nothing answered at ${this.bridgeUrl} or the nearby ports Ergo checks). Install Ergo Desktop Helper, or open it if you ` +
           `already have it: Ergo connects as soon as it's running, once you allow ${site} to access apps on this device.`;
     }
   }
@@ -563,8 +618,17 @@ class BridgeClient {
    */
   public async fetch(endpoint: string, init?: RequestInit): Promise<Response> {
     const permission = await this.getLoopbackPermission();
+    const withAuth = (opts?: RequestInit): RequestInit | undefined => {
+      if (!this.bridgeToken) return opts;
+      const headers = new Headers(opts?.headers);
+      if (!headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${this.bridgeToken}`);
+      }
+      return { ...opts, headers };
+    };
+    const authInit = withAuth(init);
     try {
-      return await this.trackHeld(fetch(this.getApiUrl(endpoint), init), permission === 'prompt');
+      return await this.trackHeld(fetch(this.getApiUrl(endpoint), authInit), permission === 'prompt');
     } catch (err: any) {
       if (!this.isHostedWeb() || !isNetworkError(err)) throw err;
       const before = this.bridgeUrl;
@@ -573,7 +637,7 @@ class BridgeClient {
       // Retry only when the first attempt can't have reached the bridge: it was on another port, or the browser blocked
       // it before the user allowed local access. A request that did reach the bridge (e.g. a POST) must not run twice.
       if (this.bridgeUrl === before && permission !== 'prompt' && permission !== 'denied') throw err;
-      return fetch(this.getApiUrl(endpoint), init);
+      return fetch(this.getApiUrl(endpoint), authInit);
     }
   }
 

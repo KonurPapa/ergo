@@ -20,11 +20,14 @@ import {
   GitCompare,
   History,
   Info,
+  Pause,
+  Play,
   RotateCcw,
   Terminal as TerminalIcon,
   Undo2,
 } from 'lucide-react';
 import type { ExecutionStep, HumanInputPrompt, SpawnedSession } from '../types';
+import type { SteeringQueue } from '../lib/agentPipeline/steeringQueue';
 import type { ActivityFeedItem } from '../lib/cliActivityFeed';
 import {
   fetchRunChanges,
@@ -118,6 +121,8 @@ export interface RunTimelineViewProps {
   onReverted?: () => void;
   /** Switches to the Terminal view for power-users. */
   onOpenTerminal?: () => void;
+  /** Active pipeline steering queue for mid-flight Pause/Resume controls. */
+  steering?: SteeringQueue;
   /** Whether any CLI terminal exists for this run. */
   hasTerminal?: boolean;
   /** Opens a changed HTML file in the Preview tab; no Preview buttons without it. */
@@ -137,9 +142,26 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
   refreshKey = 0,
   onReverted,
   onOpenTerminal,
+  steering,
   hasTerminal,
   onPreview,
 }) => {
+  const [paused, setPaused] = useState(() => Boolean(steering?.isPaused()));
+  const [queuedSteerCount, setQueuedSteerCount] = useState(() => steering?.pending().length ?? 0);
+
+  useEffect(() => {
+    if (!steering) {
+      setPaused(false);
+      setQueuedSteerCount(0);
+      return;
+    }
+    const sync = () => {
+      setPaused(steering.isPaused());
+      setQueuedSteerCount(steering.pending().length);
+    };
+    sync();
+    return steering.subscribe(sync);
+  }, [steering]);
   const [checkpoints, setCheckpoints] = useState<RunCheckpointRecord[]>([]);
   const [hasGitBaseline, setHasGitBaseline] = useState(false);
   const [gitStateLoaded, setGitStateLoaded] = useState(false);
@@ -545,7 +567,7 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
   const unavailableReason = useMemo(() => {
     if (nodes.length === 0) return null;
     if (bridgeCap.connected && !bridgeCap.supported) {
-      return 'Checkpoint diffs and 1-click revert need an updated Ergo Bridge (protocol 10). Restart or update your local bridge to enable them.';
+      return 'Checkpoint diffs and 1-click revert need an updated Ergo Desktop Helper (protocol 10). Restart or update your local helper to enable them.';
     }
     if (runId && canVisualDiff && gitStateLoaded && !hasGitBaseline && !runActive) {
       if (checkpointReason === 'not-git') {
@@ -561,6 +583,24 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
 
   return (
     <div className="eg-tl-root">
+      {runActive && steering && steering.isOpen() && (
+        <div className="eg-tl-diffbar" role="region" aria-label="Run steering controls">
+          <span className="eg-tl-diffbar-meta">
+            <span>{paused ? 'Run paused before next action' : 'Run active'}</span>
+            {queuedSteerCount > 0 && <Badge tone="accent">{queuedSteerCount} steering queued</Badge>}
+          </span>
+          <span className="eg-spacer" />
+          <Button
+            size="sm"
+            variant={paused ? 'primary' : 'secondary'}
+            icon={paused ? Play : Pause}
+            onClick={() => (paused ? steering.resume() : steering.pause())}
+          >
+            {paused ? 'Resume' : 'Pause'}
+          </Button>
+        </div>
+      )}
+
       {/* Interactive Mid-Build Human Clarification Card (in-app pipeline) */}
       {pendingHumanInput && onHumanInputChoice && renderHumanInput && (
         <div className="eg-tl-prompt-slot">

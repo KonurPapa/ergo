@@ -2,7 +2,7 @@ import { type AIProviderConfig } from '../types';
 import { callAiEngine } from './llmClient';
 import { tinyCloudCallConfig } from './agentPipeline/modelRouter';
 import { localComplete } from './localModel/client';
-import { getLocalModelMode } from './localModel/preference';
+import { hasLocalCapability } from './localModel/preference';
 import { getPref } from './userPrefs';
 import { BETA_STORAGE_KEY } from '../context/BetaContext';
 
@@ -155,7 +155,7 @@ export async function getAutocompleteSuggestion(
     return null;
   }
 
-  if (getLocalModelMode() === 'local' && getPref(BETA_STORAGE_KEY) === 'true') {
+  if (hasLocalCapability('autocomplete') && getPref(BETA_STORAGE_KEY) === 'true') {
     const local = await localSuggestion(ctx, signal);
     if (local || signal?.aborted) return local;
   }

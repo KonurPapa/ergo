@@ -168,12 +168,14 @@ export const BatchRunModal: React.FC<BatchRunModalProps> = ({
           <Switch checked={useWorktree} onChange={(e) => setUseWorktree(e.target.checked)} aria-label="Isolated worktrees" />
           <span>Isolated worktrees</span>
         </label>
-        {!parallel && (
-          <label className="eg-hstack" style={{ gap: 8, cursor: 'pointer' }} title="Halt remaining queued tasks if any task fails">
-            <Switch checked={stopOnFailure} onChange={(e) => setStopOnFailure(e.target.checked)} aria-label="Halt on failure" />
-            <span>Halt on failure</span>
-          </label>
-        )}
+        <label
+          className="eg-hstack"
+          style={{ gap: 8, cursor: 'pointer' }}
+          title={parallel ? 'Stop remaining sibling runs if any task fails' : 'Halt remaining queued tasks if any task fails'}
+        >
+          <Switch checked={stopOnFailure} onChange={(e) => setStopOnFailure(e.target.checked)} aria-label="Halt on failure" />
+          <span>{parallel ? 'Stop others on failure' : 'Halt on failure'}</span>
+        </label>
         {batchEstimate && (
           <>
             <span className="eg-spacer" />

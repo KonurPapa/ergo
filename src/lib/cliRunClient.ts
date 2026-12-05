@@ -7,6 +7,7 @@
  */
 import { bridgeClient } from './bridgeClient';
 import { clearBridgeFailure, isBridgeSideError, reportBridgeFailure } from './bridgeHealth';
+import { assertNetworkAllowed } from './airGap';
 import type { AgentSessionRole, CliDetectedPrompt, PermissionLevel } from '../types';
 
 export interface SpawnAgentRequest {
@@ -146,6 +147,11 @@ async function postJson<T>(endpoint: string, body: unknown): Promise<T | null> {
  * the bridge app itself (e.g. node-pty didn't load) is reported to bridgeHealth, which shows how to fix the bridge.
  */
 export function spawnAgentSession(req: SpawnAgentRequest): Promise<SpawnAgentResponse> {
+  try {
+    assertNetworkAllowed(`cli:${req.cmd}`);
+  } catch (err: any) {
+    return Promise.resolve({ success: false, error: err?.message || 'Blocked by Air-Gap Mode' });
+  }
   return postJson<SpawnAgentResponse>('/api/pty/spawn', { ...req, role: toWireRole(req.role) }).then((r) => {
     const res = r ?? { success: false, error: 'Bridge unreachable' };
     if (res.success) clearBridgeFailure();
@@ -288,7 +294,7 @@ export function subscribeAgentEvents(onEvent: (ev: CliAgentEvent) => void, onRec
     } catch {}
     source = null;
     if (disposed) return;
-    openedUrl = bridgeClient.getApiUrl('/api/pty/events');
+    openedUrl = bridgeClient.getAuthenticatedUrl('/api/pty/events');
     try {
       const s = new EventSource(openedUrl);
       source = s;
@@ -313,7 +319,7 @@ export function subscribeAgentEvents(onEvent: (ev: CliAgentEvent) => void, onRec
   // subscribe() calls back once right away (same URL, open stream → no-op), then on every status change.
   const unsubBridge = bridgeClient.subscribe((status) => {
     if (disposed) return;
-    const url = bridgeClient.getApiUrl('/api/pty/events');
+    const url = bridgeClient.getAuthenticatedUrl('/api/pty/events');
     const closed = !source || source.readyState === 2; // EventSource.CLOSED
     if (url !== openedUrl || (status.isConnected && closed)) open();
   });

@@ -62,7 +62,7 @@ export function writeFilesOnUnload(files: Array<{ filePath: string; content: str
   // normally still receives before the page is torn down.
   const keepalive = new Blob([body]).size < 60_000;
   try {
-    void fetch(bridgeClient.getApiUrl('/api/files/write'), {
+    void bridgeClient.fetch('/api/files/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,
@@ -80,7 +80,7 @@ export async function readFilesFromDisk(
   filePaths: string[]
 ): Promise<Record<string, string | null>> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl('/api/files/read'), {
+    const res = await bridgeClient.fetch('/api/files/read', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -135,11 +135,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         className={`eg-sb-item ${state === 'unreachable' || broken ? 'is-attention' : ''}`}
         onClick={() => setOpenPop(openPop === 'bridge' ? null : 'bridge')}
         aria-expanded={openPop === 'bridge'}
-        title={broken ? "Ergo Bridge can't start agents: click for how to fix it" : state === 'connected' ? `Bridge connected at ${bridgeStatus.bridgeUrl}` : undefined}
+        title={broken ? "Ergo Desktop Helper can't start agents: click for how to fix it" : state === 'connected' ? `Desktop Helper connected at ${bridgeStatus.bridgeUrl}` : undefined}
       >
         <StatusDot state={broken ? 'danger' : state === 'connected' ? 'success' : state === 'connecting' ? 'live' : 'warning'} />
         {broken ? (
-          <span className="eg-sb-strong">Bridge needs fixing</span>
+          <span className="eg-sb-strong">Desktop Helper needs fixing</span>
         ) : state === 'connected' ? (
           'Connected'
         ) : state === 'connecting' ? (
@@ -186,12 +186,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <StatusDot state={broken ? 'danger' : state === 'connected' ? 'success' : state === 'connecting' ? 'live' : 'warning'} />
             <span className="eg-banner-title" id="eg-bridge-pop-title">
               {broken
-                ? 'Ergo Bridge needs fixing'
+                ? 'Ergo Desktop Helper needs fixing'
                 : state === 'connected'
-                  ? 'Bridge connected'
+                  ? 'Desktop Helper connected'
                   : state === 'connecting'
-                    ? 'Connecting to the bridge'
-                    : 'Bridge unreachable'}
+                    ? 'Connecting to Desktop Helper'
+                    : 'Desktop Helper unreachable'}
             </span>
             <span className="eg-spacer" />
             {state !== 'connected' && <span className="eg-subtle eg-caption">{sinceLabel(bridgeStatus.lastHeartbeat)}</span>}
@@ -200,13 +200,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <>
               <p className="eg-bridge-pop-text">
                 It's connected but can't start agents on this computer. {explainBridgeError(broken.message)} This is a problem with the
-                Ergo Bridge app, not with your tasks or your AI account.
+                Ergo Desktop Helper app, not with your tasks or your AI account.
               </p>
               <BridgeFixSteps status={bridgeStatus} message={broken.message} latest={broken.latest} updateAvailable={broken.updateAvailable} />
             </>
           ) : state === 'connected' ? (
             <p className="eg-bridge-pop-text">
-              The bridge is the small Ergo helper on your computer that starts agents and reads your files. It's running at{' '}
+              Ergo Desktop Helper is the small app on your computer that starts agents and reads your files. It's running at{' '}
               <code>{bridgeStatus.bridgeUrl}</code>
               {bridgeStatus.bridgeInfo?.version ? ` (version ${bridgeStatus.bridgeInfo.version})` : ''}.
               {health.state === 'update-available' && ` Version ${health.latest} is available: it installs by itself when no agents are running.`}
@@ -214,7 +214,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           ) : (
             <>
               <p className="eg-bridge-pop-text">
-                The bridge is the small Ergo helper on your computer that starts agents and reads your files. Ergo is still saving your work;
+                Ergo Desktop Helper is the small app on your computer that starts agents and reads your files. Ergo is still saving your work;
                 runs are paused until it's back.
               </p>
               {bridgeStatus.error && <p className="eg-bridge-pop-text eg-subtle">{bridgeStatus.error}</p>}
@@ -223,7 +223,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                   <>
                     <li>
                       <span>
-                        Open <strong>Ergo Bridge</strong> on this computer, or install it if you don't have it yet
+                        Open <strong>Ergo Desktop Helper</strong> on this computer, or install it if you don't have it yet
                       </span>
                     </li>
                     <li>
@@ -258,7 +258,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             )}
             {state !== 'connected' && hosted && download && (
               <Button size="sm" variant="ghost" icon={Download} onClick={() => window.open(download.url, '_blank', 'noopener')}>
-                Download bridge
+                Download helper
               </Button>
             )}
             <span className="eg-spacer" />
@@ -270,7 +270,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 onOpenBridgeSettings();
               }}
             >
-              Bridge settings
+              Helper settings
             </Button>
           </div>
         </div>

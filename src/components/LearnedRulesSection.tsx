@@ -86,7 +86,7 @@ export const LearnedRulesSection: React.FC<{ projectId: string }> = ({ projectId
       </p>
 
       {!supported ? (
-        <Banner tone="warning" title="Rules need a newer bridge" text="Update Ergo Bridge to see and edit learned rules." />
+        <Banner tone="warning" title="Rules need a newer Desktop Helper" text="Update Ergo Desktop Helper to see and edit learned rules." />
       ) : (
         <>
           {error && <Banner tone="danger" title="Couldn't load rules" text={error} />}

@@ -188,6 +188,8 @@ export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, bus
   const [parallel, setParallel] = useState(false);
   const [count, setCount] = useState(3);
   const [notes, setNotes] = useState('');
+  const [maxCostInput, setMaxCostInput] = useState('');
+  const [useWorktree, setUseWorktree] = useState(false);
 
   const lane = lanes.find((l) => l.id === laneId) || lanes[0];
   const openTasks = (lane?.tasks || []).filter((t) => !t.isDone && !busyIds.has(String(t.id)));
@@ -219,8 +221,18 @@ export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, bus
     if (!canRun || !lane) return;
     onClose();
     const trimmed = notes.trim();
-    if (scope === 'task' && selected) onRun({ scope: 'task', task: selected, notes: trimmed });
-    else if (scope !== 'task') onRun({ scope, tasks: chosen, lane, parallel: scope === 'lane' && parallel, notes: trimmed });
+    const parsedCap = Number(maxCostInput);
+    const overrides: RunStartOverrides = {
+      ...(Number.isFinite(parsedCap) && parsedCap > 0
+        ? scope === 'task'
+          ? { maxTaskCostUsd: parsedCap }
+          : { maxBatchCostUsd: parsedCap }
+        : {}),
+      ...(useWorktree ? { useWorktree: true } : {}),
+    };
+    const hasOverrides = Object.keys(overrides).length > 0;
+    if (scope === 'task' && selected) onRun({ scope: 'task', task: selected, notes: trimmed, ...(hasOverrides ? { overrides } : {}) });
+    else if (scope !== 'task') onRun({ scope, tasks: chosen, lane, parallel: scope === 'lane' && parallel, notes: trimmed, ...(hasOverrides ? { overrides } : {}) });
   };
 
   const laneSelect =
@@ -295,7 +307,15 @@ export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, bus
                 {laneSelect}
                 <span className="eg-spacer" />
                 <label className="eg-hstack run-option-switch">
-                  <Switch checked={parallel} onChange={(e) => setParallel(e.target.checked)} aria-label="Run all at once" />
+                  <Switch
+                    checked={parallel}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setParallel(next);
+                      if (next) setUseWorktree(true);
+                    }}
+                    aria-label="Run all at once"
+                  />
                   <span>All at once</span>
                 </label>
               </div>
@@ -333,6 +353,27 @@ export const RunScreen: React.FC<RunScreenProps> = ({ lanes, selectedTaskId, bus
           )}
         </div>
         <RunNotesField value={notes} onChange={setNotes} several={scope !== 'task'} />
+        <div className="eg-hstack" style={{ marginTop: 'var(--space-3)', gap: 'var(--space-4)', flexWrap: 'wrap', fontSize: 'calc(12px * var(--type-scale))', color: 'var(--ink-muted)' }}>
+          <label className="eg-hstack" style={{ gap: 8 }}>
+            <span>{scope === 'task' ? 'Max spend ($)' : 'Max batch spend ($)'}</span>
+            <Input
+              type="number"
+              min={0}
+              max={1000}
+              step={0.25}
+              placeholder="No cap"
+              value={maxCostInput}
+              onChange={(e) => setMaxCostInput(e.target.value)}
+              aria-label="Max spend in USD"
+              style={{ width: 90 }}
+            />
+          </label>
+          <span className="eg-spacer" />
+          <label className="eg-hstack" style={{ gap: 8, cursor: 'pointer' }} title="Isolate edits in an ephemeral Git worktree">
+            <Switch checked={useWorktree} onChange={(e) => setUseWorktree(e.target.checked)} aria-label="Isolated worktree" />
+            <span>Isolated worktree</span>
+          </label>
+        </div>
         {batchEstimate && (
           <div className="eg-hstack" style={{ justifyContent: 'space-between', marginTop: 'var(--space-2)', fontSize: 'calc(12px * var(--type-scale))', color: 'var(--ink-muted)' }}>
             <span>{batchEstimate.modelLabel}</span>

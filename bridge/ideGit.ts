@@ -1079,3 +1079,57 @@ export async function workspaceGitSync(
   ];
   return { ok: true, pulled, committed, pushed, summary: parts.join(' · ') };
 }
+
+const IMAGE_DIFF_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+};
+
+const MAX_IMAGE_DIFF_BYTES = 5 * 1024 * 1024;
+
+export async function getRunImageDiff(
+  base: RunGitBase,
+  cwd: string,
+  relPath: string,
+  opts: { fromTree?: string; toTree?: string } = {}
+): Promise<{ ok: boolean; beforeDataUrl?: string | null; afterDataUrl?: string | null; error?: string }> {
+  const cleanRel = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!cleanRel || cleanRel.includes('\0') || cleanRel.split('/').includes('..')) {
+    return { ok: false, error: 'Invalid file path.' };
+  }
+  const ext = path.extname(cleanRel).toLowerCase();
+  const mime = IMAGE_DIFF_MIME[ext];
+  if (!mime) return { ok: false, error: 'Not a supported image file.' };
+
+  const top = base.top || base.cwd || cwd;
+  const inTree = `${base.prefix || ''}${cleanRel}`;
+  const fromTree = opts.fromTree || base.tree;
+
+  const toDataUrl = (buf: Buffer | null): string | null => {
+    if (!buf || buf.length === 0 || buf.length > MAX_IMAGE_DIFF_BYTES) return null;
+    return `data:${mime};base64,${buf.toString('base64')}`;
+  };
+
+  const beforeBuf = fromTree ? await gitBuffer(['cat-file', 'blob', `${fromTree}:${inTree}`], top) : null;
+  let afterBuf: Buffer | null = null;
+  if (opts.toTree) {
+    afterBuf = await gitBuffer(['cat-file', 'blob', `${opts.toTree}:${inTree}`], top);
+  } else {
+    try {
+      const st = await fs.stat(path.join(cwd, cleanRel));
+      if (st.isFile() && st.size <= MAX_IMAGE_DIFF_BYTES) {
+        afterBuf = await fs.readFile(path.join(cwd, cleanRel));
+      }
+    } catch {}
+  }
+
+  return {
+    ok: true,
+    beforeDataUrl: toDataUrl(beforeBuf),
+    afterDataUrl: toDataUrl(afterBuf),
+  };
+}

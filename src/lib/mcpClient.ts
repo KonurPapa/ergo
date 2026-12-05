@@ -8,9 +8,10 @@ import { executeWorkspaceToolAction } from './workspaceMcp';
 import { bridgeClient } from './bridgeClient';
 import { getPref } from './userPrefs';
 import { IDE_PREF_KEY } from './ideLaunch';
+import { assertUrlAllowedInAirGap, isAirGapMode } from './airGap';
 
 function apiFetch(endpoint: string, init?: RequestInit): Promise<Response> {
-  return fetch(bridgeClient.getApiUrl(endpoint), init);
+  return bridgeClient.fetch(endpoint, init);
 }
 
 /**
@@ -25,6 +26,29 @@ export async function callMcpTool(
   // Direct execution for Ergo Workspace MCP tools
   if (serverId === 'mcp-ergo-workspace' || toolName.startsWith('workspace_')) {
     return executeWorkspaceToolAction(toolName, args);
+  }
+  if (isAirGapMode()) {
+    const LOCAL_SAFE_SERVERS = new Set(['mcp-filesystem', 'mcp-git', 'mcp-ergo-workspace', 'builtin', 'ergo-workspace']);
+    if (serverId === 'mcp-fetch' || toolName === 'fetch_url' || toolName === 'fetch_markdown') {
+      try {
+        assertUrlAllowedInAirGap(typeof args?.url === 'string' ? args.url : '', 'Web Fetcher MCP');
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Blocked by Air-Gap Mode' };
+      }
+    } else if (!LOCAL_SAFE_SERVERS.has(serverId)) {
+      if (options?.endpoint) {
+        try {
+          assertUrlAllowedInAirGap(options.endpoint, `MCP server ${serverId}`);
+        } catch (err: any) {
+          return { success: false, error: err?.message || 'Blocked by Air-Gap Mode' };
+        }
+      } else {
+        return {
+          success: false,
+          error: `Air-Gap Mode is enabled: external cloud MCP server "${serverId}" is blocked.`,
+        };
+      }
+    }
   }
   try {
     const res = await apiFetch('/api/mcp/tools/call', {

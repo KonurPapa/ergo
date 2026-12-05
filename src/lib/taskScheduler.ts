@@ -8,10 +8,19 @@ export interface ScheduledJob {
   scheduledTime: string; // ISO 8601 string
   cronExpression?: string;
   createdAt: string;
-  status: 'pending' | 'due' | 'executing' | 'completed' | 'cancelled';
+  status: 'pending' | 'due' | 'running' | 'executing' | 'completed' | 'cancelled';
   lastRunAt?: string;
   lastTriggeredAt?: string;
   overdueSince?: string;
+  projectId?: string;
+  folderPath?: string;
+  prompt?: string;
+  cli?: string;
+  headless?: boolean;
+  lastLogPath?: string;
+  alertOn?: 'off' | 'failure' | 'always';
+  alertWebhookUrl?: string;
+  alertSlackChannel?: string;
 }
 
 export interface ScheduleHistoryEntry {
@@ -23,6 +32,7 @@ export interface ScheduleHistoryEntry {
   scheduledTime: string;
   recordedAt: string;
   note?: string;
+  logPath?: string;
 }
 
 /** Kept on the user's machine with their other preferences (userPrefs.ts) as offline/preview fallback. */
@@ -159,7 +169,7 @@ export function computeNextRunLocally(cronExpr: string, fromDate: Date = new Dat
 
 export async function syncSchedulesFromBridge(): Promise<ScheduledJob[] | null> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl('/api/schedules'));
+    const res = await bridgeClient.fetch('/api/schedules');
     if (!res.ok) return null;
     const data = await res.json();
     if (data?.success && Array.isArray(data.jobs)) {
@@ -172,7 +182,7 @@ export async function syncSchedulesFromBridge(): Promise<ScheduledJob[] | null> 
 
 export async function upsertScheduledJobRemote(job: ScheduledJob): Promise<void> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl('/api/schedules'), {
+    const res = await bridgeClient.fetch('/api/schedules', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(job),
@@ -186,7 +196,7 @@ export async function upsertScheduledJobRemote(job: ScheduledJob): Promise<void>
 
 export async function cancelScheduledJobRemote(taskIdOrJobId: string | number): Promise<void> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl(`/api/schedules/${encodeURIComponent(String(taskIdOrJobId))}`), {
+    const res = await bridgeClient.fetch(`/api/schedules/${encodeURIComponent(String(taskIdOrJobId))}`, {
       method: 'DELETE',
     });
     if (res.ok) {
@@ -202,7 +212,7 @@ export async function ackScheduledJobRemote(
   note?: string
 ): Promise<ScheduledJob[] | null> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl(`/api/schedules/${encodeURIComponent(String(taskIdOrJobId))}/ack`), {
+    const res = await bridgeClient.fetch(`/api/schedules/${encodeURIComponent(String(taskIdOrJobId))}/ack`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status, note }),
@@ -221,7 +231,7 @@ export async function ackScheduledJobRemote(
 export async function fetchScheduleHistory(jobOrTaskId?: string): Promise<ScheduleHistoryEntry[]> {
   try {
     const qs = jobOrTaskId ? `?jobId=${encodeURIComponent(jobOrTaskId)}` : '';
-    const res = await fetch(bridgeClient.getApiUrl(`/api/schedules/history${qs}`));
+    const res = await bridgeClient.fetch(`/api/schedules/history${qs}`);
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data?.entries) ? data.entries : [];

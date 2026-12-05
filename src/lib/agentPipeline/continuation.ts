@@ -57,6 +57,7 @@ import { isStraightforwardTask, runManager, type ManagerRunResult } from './mana
 import { pipelineRunKey, recallPipelineRun, rememberPipelineRun } from './runRegistry';
 import { inferTaskKind, isExplicitCodeTask, normalizeTaskKind } from './summary';
 import { buildToolDefinitions } from './toolSchemas';
+import { createSpendCapChecker } from './costEstimate';
 
 const BIBLE_EVENT_KINDS = new Set<BibleEventKind>([
   'info',
@@ -95,7 +96,7 @@ export function parseBibleEventLog(markdown: string): BibleEvent[] {
 
 async function readStorageFile(filePath: string): Promise<string | null> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl('/api/files/read'), {
+    const res = await bridgeClient.fetch('/api/files/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ filePaths: [filePath] }),
@@ -196,6 +197,7 @@ export async function continueTaskWithAi(
     ...(baseUsage ? { baseUsage } : {}),
     ollamaFailureState: { count: 0 },
     sessionAllowedTools: new Set<string>(),
+    activeCostCapUsd: resolvedOptions.maxTaskCostUsd && resolvedOptions.maxTaskCostUsd > 0 ? resolvedOptions.maxTaskCostUsd : undefined,
     onStepUpdate,
     onRequestPermission,
     onRequestHumanInput,
@@ -225,6 +227,8 @@ export async function continueTaskWithAi(
       }
     },
   };
+
+  ctx.checkSpendCap = createSpendCapChecker(ctx);
 
   const date = new Date().toISOString().split('T')[0];
   const previousCompletion = (brief?.completion || '').trim();

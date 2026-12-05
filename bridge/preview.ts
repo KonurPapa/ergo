@@ -46,6 +46,12 @@ export async function handleDevServerProxy(
     return;
   }
 
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD, OPTIONS');
+    sendText(res, 405, `Method ${req.method || 'UNKNOWN'} not allowed on preview proxy (GET/HEAD only).`);
+    return;
+  }
+
   const targetPath = restPath.startsWith('/') ? restPath : `/${restPath}`;
   const fwdHeaders: Record<string, string | string[]> = {};
   for (const [k, v] of Object.entries(req.headers)) {
@@ -212,6 +218,7 @@ function send(level,args){try{P.postMessage({ergoPreview:'console',level:level,t
 ['log','info','warn','error','debug'].forEach(function(l){var o=console[l];console[l]=function(){send(l,arguments);return o&&o.apply(console,arguments)}});
 window.addEventListener('error',function(e){send('error',[e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':'')])});
 window.addEventListener('unhandledrejection',function(e){send('error',['Unhandled promise rejection: '+s(e.reason)])});
+if(typeof window.fetch==='function'){var origFetch=window.fetch.bind(window);window.fetch=function(){var u=arguments[0]&&typeof arguments[0]==='object'?arguments[0].url:String(arguments[0]||'');return origFetch.apply(window,arguments).then(function(r){if(!r.ok&&r.status>=400)send('error',['HTTP '+r.status+' '+r.statusText+' — '+u]);return r},function(err){send('error',['Fetch failed ('+u+'): '+s(err)]);throw err})}}
 }catch(e){}})();</script>`;
 
 function injectConsoleBridge(html: string): string {

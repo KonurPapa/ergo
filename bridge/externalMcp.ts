@@ -3,6 +3,8 @@
  * (Linear, Jira, Figma, Google Sheets, Slack, Notion) executed inside Ergo Bridge.
  */
 import { createHash, randomBytes } from 'node:crypto';
+import fsSync from 'node:fs';
+import path from 'node:path';
 
 export interface ProviderCredential {
   token: string;
@@ -48,6 +50,62 @@ const PKCE_PROVIDERS: Record<string, PkceProviderSpec> = {
   },
 };
 
+const PKCE_ENV_CLIENT_ID_MAP: Record<string, string[]> = {
+  'mcp-gcal': ['ERGO_OAUTH_CLIENT_ID_GOOGLE', 'GOOGLE_OAUTH_CLIENT_ID'],
+  'mcp-gsheets': ['ERGO_OAUTH_CLIENT_ID_GOOGLE', 'GOOGLE_OAUTH_CLIENT_ID'],
+  'mcp-linear': ['ERGO_OAUTH_CLIENT_ID_LINEAR', 'LINEAR_OAUTH_CLIENT_ID'],
+  'mcp-figma': ['ERGO_OAUTH_CLIENT_ID_FIGMA', 'FIGMA_OAUTH_CLIENT_ID'],
+  'mcp-jira': ['ERGO_OAUTH_CLIENT_ID_JIRA', 'JIRA_OAUTH_CLIENT_ID'],
+};
+
+let cachedFileClientIds: Record<string, string> | null = null;
+function loadBundledOAuthClientIds(): Record<string, string> {
+  if (cachedFileClientIds) return cachedFileClientIds;
+  const out: Record<string, string> = {};
+  const candidates: string[] = [];
+  if (process.env.ERGO_OAUTH_CLIENTS_FILE) candidates.push(process.env.ERGO_OAUTH_CLIENTS_FILE);
+  if (process.env.ERGO_BRIDGE_RESOURCES) candidates.push(path.join(process.env.ERGO_BRIDGE_RESOURCES, 'oauth-clients.json'));
+  if (process.env.ERGO_BRIDGE_HOME) candidates.push(path.join(process.env.ERGO_BRIDGE_HOME, 'config', 'oauth-clients.json'));
+  for (const file of candidates) {
+    try {
+      if (!fsSync.existsSync(file)) continue;
+      const parsed = JSON.parse(fsSync.readFileSync(file, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v === 'string' && v.trim() && !out[k]) out[k] = v.trim();
+        }
+      }
+    } catch {
+      // Ignore malformed optional client config files.
+    }
+  }
+  cachedFileClientIds = out;
+  return out;
+}
+
+export function resolveDefaultPkceClientId(serverId: string): string {
+  const keys = PKCE_ENV_CLIENT_ID_MAP[serverId] || [];
+  for (const k of keys) {
+    const v = (process.env[k] || '').trim();
+    if (v) return v;
+  }
+  const bundled = loadBundledOAuthClientIds();
+  if (bundled[serverId]) return bundled[serverId];
+  if ((serverId === 'mcp-gcal' || serverId === 'mcp-gsheets') && bundled.google) return bundled.google;
+  return '';
+}
+
+export function getPkceProviderCapabilities(): Record<string, { supportsPkce: boolean; hasDefaultClientId: boolean }> {
+  const out: Record<string, { supportsPkce: boolean; hasDefaultClientId: boolean }> = {};
+  for (const id of Object.keys(PKCE_PROVIDERS)) {
+    out[id] = {
+      supportsPkce: true,
+      hasDefaultClientId: Boolean(resolveDefaultPkceClientId(id)),
+    };
+  }
+  return out;
+}
+
 export interface PkceSession {
   state: string;
   serverId: string;
@@ -84,7 +142,7 @@ export function startPkceOAuthSession(opts: {
   if (!spec) {
     throw new Error(`PKCE OAuth is not configured for ${opts.serverId}. Use Verified Token authentication instead.`);
   }
-  const clientId = (opts.clientId || '').trim();
+  const clientId = (opts.clientId || '').trim() || resolveDefaultPkceClientId(opts.serverId);
   if (!clientId) {
     throw new Error('OAuth Client ID is required to start PKCE authentication.');
   }
@@ -264,6 +322,39 @@ export async function verifyExternalProviderToken(
     return { username: j.name || j.email || 'Google User', email: j.email, avatarUrl: j.picture };
   }
 
+  if (serverId === 'mcp-salesforce') {
+    const base = (opts.endpoint || '').trim().replace(/\/+$/, '');
+    if (!base || !/^https?:\/\//i.test(base)) {
+      throw new Error('Salesforce instance URL is required (e.g. https://your-org.my.salesforce.com).');
+    }
+    const r = await fetch(`${base}/services/oauth2/userinfo`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8_000),
+    });
+    const j: any = await r.json().catch(() => null);
+    if (!r.ok || (!j?.sub && !j?.user_id)) {
+      throw new Error(j?.error_description || j?.message || `Salesforce verification failed (${r.status}).`);
+    }
+    return { username: j.name || j.preferred_username || j.email || 'Salesforce User', email: j.email, avatarUrl: j.picture };
+  }
+
+  if (serverId === 'mcp-zapier') {
+    const base = (opts.endpoint || 'https://mcp.zapier.com/actions/v1').trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(base)) {
+      throw new Error('Zapier MCP or webhook endpoint must be an http(s) URL.');
+    }
+    const r = await fetch(base, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 'verify', method: 'tools/list', params: {} }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (r.status === 401 || r.status === 403) {
+      throw new Error(`Zapier authentication failed (${r.status}).`);
+    }
+    return { username: opts.email || 'Zapier Actions', email: opts.email };
+  }
+
   return { username: opts.email || 'Connected User', email: opts.email };
 }
 
@@ -297,6 +388,41 @@ export function getBuiltinExternalTools(serverId: string) {
       { id: 'gsheets_get_spreadsheet', name: 'get_spreadsheet', description: 'Get Google Sheet properties & tab titles (spreadsheetId)', autoApprove: true, serverId: 'mcp-gsheets' },
       { id: 'gsheets_read_range', name: 'read_range', description: 'Read Google Sheet values (spreadsheetId, range)', autoApprove: true, serverId: 'mcp-gsheets' },
       { id: 'gsheets_append_rows', name: 'append_rows', description: 'Append 2D values array to a Google Sheet (spreadsheetId, range, values)', autoApprove: false, serverId: 'mcp-gsheets' },
+    ];
+  }
+  if (serverId === 'mcp-slack') {
+    return [
+      { id: 'slack_list_channels', name: 'list_slack_channels', description: 'List public and private Slack channels accessible to the bot', autoApprove: true, serverId: 'mcp-slack' },
+      { id: 'slack_send_msg', name: 'send_channel_message', description: 'Post a message to a Slack channel (channel, text)', autoApprove: false, serverId: 'mcp-slack' },
+      { id: 'slack_read_history', name: 'read_channel_history', description: 'Read recent messages in a Slack channel (channel, limit)', autoApprove: true, serverId: 'mcp-slack' },
+      { id: 'slack_draft', name: 'render_message_composer', description: 'Prepare a structured Slack message draft for review (channel, text)', autoApprove: true, serverId: 'mcp-slack' },
+    ];
+  }
+  if (serverId === 'mcp-notion') {
+    return [
+      { id: 'notion_query_database', name: 'query_database_entries', description: 'Query a Notion database (databaseId) or search pages (query)', autoApprove: true, serverId: 'mcp-notion' },
+      { id: 'notion_create_page', name: 'create_notion_page', description: 'Create a Notion page under a parent page or database (parentId, title, content)', autoApprove: false, serverId: 'mcp-notion' },
+      { id: 'notion_append_block', name: 'append_page_content', description: 'Append text paragraphs to a Notion page/block (blockId, text)', autoApprove: false, serverId: 'mcp-notion' },
+    ];
+  }
+  if (serverId === 'mcp-gcal') {
+    return [
+      { id: 'gcal_list_events', name: 'list_calendar_events', description: 'List upcoming Google Calendar events (calendarId, timeMin, maxResults)', autoApprove: true, serverId: 'mcp-gcal' },
+      { id: 'gcal_create_event', name: 'schedule_meeting_event', description: 'Create a Google Calendar event (summary, start, end, attendees)', autoApprove: false, serverId: 'mcp-gcal' },
+      { id: 'gcal_update_event', name: 'reschedule_event', description: 'Update an existing calendar event (eventId, summary, start, end)', autoApprove: false, serverId: 'mcp-gcal' },
+    ];
+  }
+  if (serverId === 'mcp-salesforce') {
+    return [
+      { id: 'sf_query_records', name: 'query_salesforce_records', description: 'Execute a SOQL query against Salesforce CRM (soql)', autoApprove: true, serverId: 'mcp-salesforce' },
+      { id: 'sf_update_opportunity', name: 'update_opportunity_stage', description: 'Update Salesforce Opportunity fields (opportunityId, stageName, closeDate)', autoApprove: false, serverId: 'mcp-salesforce' },
+      { id: 'sf_create_lead', name: 'create_crm_lead', description: 'Create a Salesforce Lead (lastName, company, email)', autoApprove: false, serverId: 'mcp-salesforce' },
+    ];
+  }
+  if (serverId === 'mcp-zapier') {
+    return [
+      { id: 'zapier_list_actions', name: 'list_available_zaps', description: 'List available Zapier AI actions', autoApprove: true, serverId: 'mcp-zapier' },
+      { id: 'zapier_run_action', name: 'execute_zap_action', description: 'Execute a Zapier action or webhook (action, instructions, payload)', autoApprove: false, serverId: 'mcp-zapier' },
     ];
   }
   return null;
@@ -439,6 +565,254 @@ export async function executeBuiltinExternalTool(
       });
     }
     throw new Error(`Unknown Google Sheets tool: ${toolName}`);
+  }
+
+  if (serverId === 'mcp-slack') {
+    const slackReq = async (methodPath: string, init?: RequestInit) => {
+      const r = await fetch(`https://slack.com/api/${methodPath}`, {
+        ...init,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json; charset=utf-8',
+          ...(init?.headers || {}),
+        },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const j: any = await r.json().catch(() => ({}));
+      if (!r.ok || !j?.ok) throw new Error(j?.error ? `Slack API error: ${j.error}` : `Slack API error (${r.status})`);
+      return j;
+    };
+    if (toolName === 'list_slack_channels') {
+      const types = encodeURIComponent(String(args.types || 'public_channel,private_channel'));
+      const limit = Math.min(200, Math.max(1, Number(args.limit) || 100));
+      return slackReq(`conversations.list?types=${types}&limit=${limit}&exclude_archived=true`);
+    }
+    if (toolName === 'send_channel_message') {
+      const channel = String(args.channel || '').trim();
+      const text = String(args.text || '').trim();
+      if (!channel || !text) throw new Error('send_channel_message requires "channel" and "text"');
+      return slackReq('chat.postMessage', {
+        method: 'POST',
+        body: JSON.stringify({ channel, text, ...(args.thread_ts ? { thread_ts: String(args.thread_ts) } : {}) }),
+      });
+    }
+    if (toolName === 'read_channel_history') {
+      const channel = encodeURIComponent(String(args.channel || '').trim());
+      if (!channel) throw new Error('read_channel_history requires "channel"');
+      const limit = Math.min(100, Math.max(1, Number(args.limit) || 20));
+      return slackReq(`conversations.history?channel=${channel}&limit=${limit}`);
+    }
+    if (toolName === 'render_message_composer') {
+      return {
+        draft: true,
+        channel: String(args.channel || ''),
+        text: String(args.text || ''),
+        note: 'Message draft prepared. Call send_channel_message to post.',
+      };
+    }
+    throw new Error(`Unknown Slack tool: ${toolName}`);
+  }
+
+  if (serverId === 'mcp-notion') {
+    const notionReq = async (p: string, init?: RequestInit) => {
+      const r = await fetch(`https://api.notion.com/v1${p}`, {
+        ...init,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Notion-Version': '2022-06-28',
+          'Content-Type': 'application/json',
+          ...(init?.headers || {}),
+        },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const j: any = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.message || `Notion API error (${r.status})`);
+      return j;
+    };
+    if (toolName === 'query_database_entries') {
+      const dbId = String(args.databaseId || '').trim();
+      if (dbId) {
+        return notionReq(`/databases/${encodeURIComponent(dbId)}/query`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ...(args.filter ? { filter: args.filter } : {}),
+            ...(args.sorts ? { sorts: args.sorts } : {}),
+            page_size: Math.min(50, Math.max(1, Number(args.pageSize) || 20)),
+          }),
+        });
+      }
+      return notionReq('/search', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(args.query ? { query: String(args.query) } : {}),
+          page_size: Math.min(50, Math.max(1, Number(args.pageSize) || 20)),
+        }),
+      });
+    }
+    if (toolName === 'create_notion_page') {
+      const parentId = String(args.parentId || '').trim();
+      const title = String(args.title || '').trim();
+      if (!parentId || !title) throw new Error('create_notion_page requires "parentId" and "title"');
+      const isDatabase = args.parentType === 'database' || Boolean(args.databaseId);
+      const parent = isDatabase ? { database_id: parentId } : { page_id: parentId };
+      const children = args.content
+        ? [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: String(args.content).slice(0, 2000) } }] } }]
+        : [];
+      return notionReq('/pages', {
+        method: 'POST',
+        body: JSON.stringify({
+          parent,
+          properties: {
+            title: { title: [{ text: { content: title } }] },
+          },
+          ...(children.length > 0 ? { children } : {}),
+        }),
+      });
+    }
+    if (toolName === 'append_page_content') {
+      const blockId = String(args.blockId || args.pageId || '').trim();
+      const text = String(args.text || args.content || '').trim();
+      if (!blockId || !text) throw new Error('append_page_content requires "blockId" and "text"');
+      return notionReq(`/blocks/${encodeURIComponent(blockId)}/children`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          children: [
+            {
+              object: 'block',
+              type: 'paragraph',
+              paragraph: { rich_text: [{ type: 'text', text: { content: text.slice(0, 2000) } }] },
+            },
+          ],
+        }),
+      });
+    }
+    throw new Error(`Unknown Notion tool: ${toolName}`);
+  }
+
+  if (serverId === 'mcp-gcal') {
+    const calendarId = encodeURIComponent(String(args.calendarId || 'primary'));
+    const calReq = async (p: string, init?: RequestInit) => {
+      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calendarId}${p}`, {
+        ...init,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init?.headers || {}) },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const j: any = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.error?.message || `Google Calendar API error (${r.status})`);
+      return j;
+    };
+    if (toolName === 'list_calendar_events') {
+      const params = new URLSearchParams({
+        singleEvents: 'true',
+        orderBy: 'startTime',
+        timeMin: String(args.timeMin || new Date().toISOString()),
+        maxResults: String(Math.min(50, Math.max(1, Number(args.maxResults) || 20))),
+      });
+      if (args.timeMax) params.set('timeMax', String(args.timeMax));
+      return calReq(`/events?${params.toString()}`);
+    }
+    if (toolName === 'schedule_meeting_event') {
+      const summary = String(args.summary || '').trim();
+      const start = String(args.start || '').trim();
+      const end = String(args.end || '').trim();
+      if (!summary || !start || !end) throw new Error('schedule_meeting_event requires "summary", "start", and "end" (ISO-8601)');
+      return calReq('/events', {
+        method: 'POST',
+        body: JSON.stringify({
+          summary,
+          ...(args.description ? { description: String(args.description) } : {}),
+          start: { dateTime: start },
+          end: { dateTime: end },
+          ...(Array.isArray(args.attendees) ? { attendees: args.attendees.map((email: string) => ({ email })) } : {}),
+        }),
+      });
+    }
+    if (toolName === 'reschedule_event') {
+      const eventId = encodeURIComponent(String(args.eventId || '').trim());
+      if (!eventId) throw new Error('reschedule_event requires "eventId"');
+      const patch: Record<string, any> = {};
+      if (args.summary) patch.summary = String(args.summary);
+      if (args.start) patch.start = { dateTime: String(args.start) };
+      if (args.end) patch.end = { dateTime: String(args.end) };
+      return calReq(`/events/${eventId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+    }
+    throw new Error(`Unknown Google Calendar tool: ${toolName}`);
+  }
+
+  if (serverId === 'mcp-salesforce') {
+    const base = (cred.endpoint || '').trim().replace(/\/+$/, '');
+    if (!base) throw new Error('Salesforce instance URL missing from connection settings.');
+    const sfReq = async (p: string, init?: RequestInit) => {
+      const r = await fetch(`${base}${p}`, {
+        ...init,
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json', ...(init?.headers || {}) },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (r.status === 204) return { updated: true };
+      const j: any = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(Array.isArray(j) ? j[0]?.message : j?.message || `Salesforce API error (${r.status})`);
+      return j;
+    };
+    if (toolName === 'query_salesforce_records') {
+      const soql = String(args.soql || args.query || '').trim();
+      if (!soql) throw new Error('query_salesforce_records requires "soql"');
+      return sfReq(`/services/data/v60.0/query?q=${encodeURIComponent(soql)}`);
+    }
+    if (toolName === 'update_opportunity_stage') {
+      const id = encodeURIComponent(String(args.opportunityId || args.id || '').trim());
+      if (!id) throw new Error('update_opportunity_stage requires "opportunityId"');
+      const body: Record<string, any> = {};
+      if (args.stageName) body.StageName = String(args.stageName);
+      if (args.closeDate) body.CloseDate = String(args.closeDate);
+      if (args.amount !== undefined) body.Amount = Number(args.amount);
+      return sfReq(`/services/data/v60.0/sobjects/Opportunity/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
+    }
+    if (toolName === 'create_crm_lead') {
+      const lastName = String(args.lastName || '').trim();
+      const company = String(args.company || '').trim();
+      if (!lastName || !company) throw new Error('create_crm_lead requires "lastName" and "company"');
+      return sfReq('/services/data/v60.0/sobjects/Lead', {
+        method: 'POST',
+        body: JSON.stringify({
+          LastName: lastName,
+          Company: company,
+          ...(args.firstName ? { FirstName: String(args.firstName) } : {}),
+          ...(args.email ? { Email: String(args.email) } : {}),
+        }),
+      });
+    }
+    throw new Error(`Unknown Salesforce tool: ${toolName}`);
+  }
+
+  if (serverId === 'mcp-zapier') {
+    const base = (cred.endpoint || 'https://mcp.zapier.com/actions/v1').trim().replace(/\/+$/, '');
+    const rpcMethod = toolName === 'list_available_zaps' ? 'tools/list' : 'tools/call';
+    const payload =
+      rpcMethod === 'tools/list'
+        ? { jsonrpc: '2.0', id: `zap-${Date.now()}`, method: 'tools/list', params: {} }
+        : {
+            jsonrpc: '2.0',
+            id: `zap-${Date.now()}`,
+            method: 'tools/call',
+            params: { name: String(args.action || 'execute_zap_action'), arguments: args.payload || args },
+          };
+    const r = await fetch(base, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok || j?.error) {
+      throw new Error(j?.error?.message || `Zapier API error (${r.status})`);
+    }
+    return j?.result !== undefined ? j.result : j;
   }
 
   throw new Error(`Unsupported builtin external provider: ${serverId}`);

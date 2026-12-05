@@ -10,6 +10,7 @@ export interface AirGapPrefStore {
 
 const memoryPrefs = new Map<string, string>();
 let prefStore: AirGapPrefStore | null = null;
+let bridgeSyncFn: ((enabled: boolean) => void) | null = null;
 
 /** Registers browser preference backing store without importing DOM/bridge modules in Node builds. */
 export function registerAirGapPrefStore(store: AirGapPrefStore): void {
@@ -17,6 +18,11 @@ export function registerAirGapPrefStore(store: AirGapPrefStore): void {
   for (const [k, v] of memoryPrefs.entries()) {
     if (store.get(k) === null) store.set(k, v);
   }
+}
+
+/** Registers a callback to push Air-Gap Mode state to Ergo Bridge when changed in the UI. */
+export function registerAirGapBridgeSync(fn: (enabled: boolean) => void): void {
+  bridgeSyncFn = fn;
 }
 
 function readPref(key: string): string | null {
@@ -48,6 +54,9 @@ export function isAirGapMode(): boolean {
 
 export function setAirGapMode(enabled: boolean): void {
   writePref(AIRGAP_PREF_KEY, enabled ? 'true' : 'false');
+  try {
+    bridgeSyncFn?.(enabled);
+  } catch {}
 }
 
 export function isLocalEndpointUrl(url?: string): boolean {
@@ -74,6 +83,17 @@ export function assertNetworkAllowed(provider?: string, baseUrl?: string): void 
   if (isLocalProvider(provider, baseUrl)) return;
   throw new Error(
     `Air-Gap Mode is enabled: outbound call to cloud provider "${provider || 'unknown'}" was blocked. Switch to a local Ollama model or disable Air-Gap Mode in Settings › Bridge.`
+  );
+}
+
+/**
+ * Throws when Air-Gap Mode is active and a non-localhost HTTP/CDN/MCP URL is targeted.
+ */
+export function assertUrlAllowedInAirGap(url?: string, label = 'network request'): void {
+  if (!isAirGapMode()) return;
+  if (url && isLocalEndpointUrl(url)) return;
+  throw new Error(
+    `Air-Gap Mode is enabled: outbound ${label}${url ? ` (${url})` : ''} was blocked.`
   );
 }
 

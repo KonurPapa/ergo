@@ -11,11 +11,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { askConfirm } from './ui/askDialogs';
 import {
   fetchOllamaModels,
+  fetchSystemSpecs,
   getLocalModelStatus,
   installLocalModel,
   cancelLocalModelInstall,
-  uninstallLocalModel
+  uninstallLocalModel,
+  type SystemSpecsResponse,
 } from '../lib/localModel/client';
+import {
+  LOCAL_MODEL_TIERS,
+  type GpuBackend,
+  type LocalModelCapability,
+  type LocalModelTierId,
+} from '../lib/localModel/tiers';
 import type { OllamaModelRecommendation } from '../lib/airGap';
 import {
   AlertCircle,
@@ -44,6 +52,11 @@ export interface LocalModelStatusView {
   bytesTotal?: number;
   error?: string;
   platformSupported: boolean;
+  tier?: LocalModelTierId;
+  recommendedTier?: LocalModelTierId;
+  backend?: GpuBackend;
+  modelName?: string;
+  capabilities?: LocalModelCapability[];
   sizes: { runtimeBytes: number; modelBytes: number };
   installDir?: string;
 }
@@ -51,32 +64,34 @@ export interface LocalModelStatusView {
 export type LocalModelBusy = 'install' | 'cancel' | 'uninstall' | null;
 
 export interface LocalModelInstallController {
-  /** Last good status from the bridge (kept through transient poll failures). */
+  /** Last good status from the Desktop Helper (kept through transient poll failures). */
   status: LocalModelStatusView | null;
+  /** Detected hardware specs + tier recommendation from GET /api/system/specs. */
+  hardware: SystemSpecsResponse | null;
   /** True once the first status request has finished (successfully or not). */
   checked: boolean;
-  /** The bridge did not answer (offline, or an older bridge without the endpoint). */
+  /** The Desktop Helper did not answer (offline, or older version without the endpoint). */
   unreachable: boolean;
   busy: LocalModelBusy;
   /** Error from the last install / cancel / uninstall request itself. */
   actionError: string | null;
   /** The user started an install from this screen during this session. */
   installRequested: boolean;
-  install: () => Promise<void>;
+  install: (tier?: 1 | 2 | 3) => Promise<void>;
   cancel: () => Promise<void>;
   uninstall: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
 const POLL_MS = 500;
-/** After "Install" is clicked, keep polling this long even if the bridge still says not_installed. */
+/** After "Install" is clicked, keep polling this long even if the helper still says not_installed. */
 const INSTALL_GRACE_MS = 8_000;
 /** After the files land, keep polling this long to see the server reach `ready`. */
 const START_WATCH_MS = 25_000;
 const MAX_POLL_FAILURES = 3;
 
-/** Used only until the bridge reports exact sizes (linux-x64 runtime + the pinned GGUF). */
-const FALLBACK_SIZES = { runtimeBytes: 17_851_611, modelBytes: 491_400_064 };
+/** Used only until the helper reports exact sizes (linux-x64 b13002 runtime + Light 0.5B GGUF). */
+const FALLBACK_SIZES = { runtimeBytes: 23_788_288, modelBytes: 491_400_064 };
 const DEFAULT_INSTALL_DIR = '~/.ergo/local-model';
 
 const STATES: ReadonlySet<string> = new Set(['not_installed', 'installing', 'installed', 'starting', 'ready', 'error']);
@@ -86,11 +101,16 @@ function finiteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
+function asTierId(value: unknown): LocalModelTierId | undefined {
+  return value === 0 || value === 1 || value === 2 || value === 3 ? value : undefined;
+}
+
 export function normalizeLocalModelStatus(raw: unknown): LocalModelStatusView | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.state !== 'string' || !STATES.has(r.state)) return null;
   const sizesRaw = (r.sizes && typeof r.sizes === 'object' ? r.sizes : {}) as Record<string, unknown>;
+  const backend = r.backend === 'metal' || r.backend === 'vulkan' || r.backend === 'cpu' ? r.backend : undefined;
   return {
     state: r.state as LocalModelState,
     phase: typeof r.phase === 'string' && PHASES.has(r.phase) ? (r.phase as LocalModelPhase) : undefined,
@@ -98,6 +118,11 @@ export function normalizeLocalModelStatus(raw: unknown): LocalModelStatusView | 
     bytesTotal: finiteNumber(r.bytesTotal),
     error: typeof r.error === 'string' && r.error.trim() ? r.error.trim() : undefined,
     platformSupported: r.platformSupported !== false,
+    tier: asTierId(r.tier),
+    recommendedTier: asTierId(r.recommendedTier),
+    backend,
+    modelName: typeof r.modelName === 'string' && r.modelName.trim() ? r.modelName.trim() : undefined,
+    capabilities: Array.isArray(r.capabilities) ? (r.capabilities as LocalModelCapability[]) : undefined,
     sizes: {
       runtimeBytes: finiteNumber(sizesRaw.runtimeBytes) || FALLBACK_SIZES.runtimeBytes,
       modelBytes: finiteNumber(sizesRaw.modelBytes) || FALLBACK_SIZES.modelBytes
@@ -189,6 +214,7 @@ function shouldPoll(status: LocalModelStatusView | null, installRequested: boole
 export function useLocalModelInstall(opts: { enabled: boolean; onInstalled?: () => void }): LocalModelInstallController {
   const { enabled, onInstalled } = opts;
   const [status, setStatus] = useState<LocalModelStatusView | null>(null);
+  const [hardware, setHardware] = useState<SystemSpecsResponse | null>(null);
   const [checked, setChecked] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const [busy, setBusy] = useState<LocalModelBusy>(null);
@@ -239,7 +265,9 @@ export function useLocalModelInstall(opts: { enabled: boolean; onInstalled?: () 
 
   const refresh = useCallback(async () => {
     failuresRef.current = 0;
-    await fetchStatus();
+    const [nextStatus, specsRes] = await Promise.all([fetchStatus(), fetchSystemSpecs()]);
+    if (mountedRef.current && specsRes) setHardware(specsRes);
+    return nextStatus ? undefined : undefined;
   }, [fetchStatus]);
 
   // Fetch when the host screen becomes visible.
@@ -266,7 +294,7 @@ export function useLocalModelInstall(opts: { enabled: boolean; onInstalled?: () 
     onInstalledRef.current?.();
   }, [installRequested, status]);
 
-  const install = useCallback(async () => {
+  const install = useCallback(async (tier?: 1 | 2 | 3) => {
     setBusy('install');
     setActionError(null);
     notifiedRef.current = false;
@@ -274,10 +302,10 @@ export function useLocalModelInstall(opts: { enabled: boolean; onInstalled?: () 
     setInstallRequested(true);
     let err: string | null = null;
     try {
-      const res: unknown = await installLocalModel();
-      err = actionResultError(res, "Ergo's local bridge didn't accept the install request.");
+      const res: unknown = await installLocalModel(tier);
+      err = actionResultError(res, "Ergo Desktop Helper didn't accept the install request.");
     } catch (e) {
-      err = errorMessage(e, "Ergo's local bridge didn't accept the install request.");
+      err = errorMessage(e, "Ergo Desktop Helper didn't accept the install request.");
     }
     const next = await fetchStatus();
     if (!mountedRef.current) return;
@@ -321,7 +349,7 @@ export function useLocalModelInstall(opts: { enabled: boolean; onInstalled?: () 
     if (mountedRef.current) setBusy(null);
   }, [refresh]);
 
-  return { status, checked, unreachable, busy, actionError, installRequested, install, cancel, uninstall, refresh };
+  return { status, hardware, checked, unreachable, busy, actionError, installRequested, install, cancel, uninstall, refresh };
 }
 
 /* ─────────────────────────── Shared pieces ─────────────────────────── */
@@ -430,8 +458,8 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
     if (unreachable && !status) {
       return (
         <>
-          <Notice tone="warn" title="Can't reach Ergo's local bridge">
-            The model is installed through Ergo's bridge on your computer, and it isn't responding right now.
+          <Notice tone="warn" title="Can't reach Ergo Desktop Helper">
+            The model is installed through Ergo Desktop Helper on your computer, and it isn't responding right now.
             You can connect it in the next step and install the model later from Settings.
           </Notice>
           <div className="lm-actions">
@@ -552,6 +580,12 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
     );
   };
 
+  const activeTier: 1 | 2 | 3 = status?.tier === 1 || status?.tier === 2 || status?.tier === 3
+    ? status.tier
+    : (status?.recommendedTier === 2 || status?.recommendedTier === 3 ? status.recommendedTier : 1);
+  const activeTierSpec = LOCAL_MODEL_TIERS[activeTier];
+  const backendLabel = status?.backend === 'metal' ? 'Apple Metal' : status?.backend === 'vulkan' ? 'Vulkan GPU' : 'CPU';
+
   return (
     <div className="lm-step">
       <div className="lm-step-header">
@@ -559,15 +593,17 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
           <Cpu size={18} />
         </div>
         <div>
-          <h3 className="lm-step-title">Local Fast Helper (Qwen 2.5 Coder 0.5B)</h3>
-          <p className="lm-step-subtitle">Optional. Runs locally for autocomplete and task-shape triage (not full task coding).</p>
+          <h3 className="lm-step-title">Local fast helper ({activeTierSpec.modelName})</h3>
+          <p className="lm-step-subtitle">
+            Optional ({backendLabel}). Runs locally for background checks only — main task work uses your AI account or Ollama.
+          </p>
         </div>
       </div>
 
       <div className="lm-card">
         <p className="lm-lead">
-          Ergo can run <strong>Qwen 2.5 Coder 0.5B</strong> privately on this computer for inline autocomplete and
-          quick task-shape triage. For full offline task execution without a cloud key, connect a{' '}
+          Ergo can run <strong>{activeTierSpec.modelName}</strong> privately on this computer for inline autocomplete and
+          quick pre-run decisions. For full offline task execution without a cloud account, connect a{' '}
           <strong>7B+ Ollama</strong> model (7B for Solo mode, 14B+ for Multi-Agent mode).
         </p>
 
@@ -646,18 +682,36 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
   onSetMode,
   embedded = false
 }) => {
-  const { status, checked, unreachable, busy, actionError } = controller;
+  const { status, hardware, checked, unreachable, busy, actionError } = controller;
   const installed = isLocalModelInstalled(status);
   const unsupported = !!status && !status.platformSupported && !installed;
   const total = totalDownloadBytes(status);
   const badge = settingsBadge(controller);
   // "unset" behaves like cloud (nothing local is used), so show it that way.
   const effectiveMode: 'local' | 'cloud' = mode === 'local' ? 'local' : 'cloud';
+  const recTier = hardware?.recommendation.tier ?? status?.recommendedTier ?? 1;
+  const currentTier: LocalModelTierId =
+    status?.tier === 1 || status?.tier === 2 || status?.tier === 3
+      ? status.tier
+      : recTier === 2 || recTier === 3
+        ? recTier
+        : 1;
+  const currentSpec = LOCAL_MODEL_TIERS[currentTier];
+  const backendLabel = status?.backend === 'metal' ? 'Apple Metal GPU' : status?.backend === 'vulkan' ? 'Vulkan GPU' : 'CPU';
+  const specsLine = hardware?.specs
+    ? `${hardware.specs.totalRamGb} GB RAM · ${hardware.specs.gpuName ? `${hardware.specs.gpuName} (${backendLabel})` : `${hardware.specs.cpuCores} cores · CPU`}${hardware.specs.freeDiskGb > 0 ? ` · ${hardware.specs.freeDiskGb} GB free` : ''}`
+    : `Running via ${backendLabel}`;
+  const [selectedTier, setSelectedTier] = useState<1 | 2 | 3>(() => (currentTier === 2 || currentTier === 3 ? currentTier : 1));
   const [ollamaInfo, setOllamaInfo] = useState<{ checked: boolean; available: boolean; models: OllamaModelRecommendation[] }>({
     checked: false,
     available: false,
     models: [],
   });
+
+  useEffect(() => {
+    const t = status?.tier === 1 || status?.tier === 2 || status?.tier === 3 ? status.tier : recTier;
+    if (t === 1 || t === 2 || t === 3) setSelectedTier(t);
+  }, [status?.tier, recTier]);
 
   useEffect(() => {
     let alive = true;
@@ -699,7 +753,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
       return (
         <div className="lm-status-row">
           <span className="lm-status-text">
-            Ergo's local bridge isn't responding, so the model can't be checked or installed right now.
+            Ergo Desktop Helper isn't responding, so the model can't be checked or installed right now.
           </span>
           <button type="button" className="btn btn-secondary lm-settings-btn" onClick={() => void controller.refresh()}>
             <RefreshCw size={12} />
@@ -801,11 +855,14 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
   };
 
   if (embedded) {
+    const canPowerGpu = Boolean(hardware?.specs.hasMetal || hardware?.specs.hasVulkan);
+    const chosenSpec = LOCAL_MODEL_TIERS[selectedTier];
+    const isSwitchingTier = installed && status?.tier !== undefined && status.tier !== 0 && status.tier !== selectedTier;
     return (
       <SettingsGroup title="Local model">
         <SettingsRow
           title="Background jobs"
-          help={`Quick background decisions and autocomplete run on Qwen 2.5 Coder 0.5B on this computer, or on ${cloudLabel}.`}
+          help={`Fast background checks run locally on ${currentSpec.modelName} (${backendLabel}) when active, or on ${cloudLabel}. Main task work always uses your AI account or Ollama.`}
         >
           <div className="eg-seg" role="radiogroup" aria-label="Model for background jobs">
             <button
@@ -814,14 +871,48 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
               className="eg-seg-item"
               aria-checked={effectiveMode === 'local'}
               disabled={!installed}
-              title={installed ? 'Use the model on this computer' : 'Install the model first'}
+              title={installed ? 'Use the model on this computer' : 'Install a local helper first'}
               onClick={() => onSetMode('local')}
             >
-              Local model
+              Local helper
             </button>
             <button type="button" role="radio" className="eg-seg-item" aria-checked={effectiveMode === 'cloud'} onClick={() => onSetMode('cloud')}>
               {isProperName(cloudLabel) ? cloudLabel : 'Cloud'}
             </button>
+          </div>
+        </SettingsRow>
+        <SettingsRow
+          title="Hardware profile & tier"
+          help={
+            <>
+              <div>{specsLine}</div>
+              <div style={{ marginTop: 2 }}>
+                {recTier === 0
+                  ? hardware?.recommendation.reason || 'Recommended: Skip download on this device.'
+                  : `Recommended: Tier ${recTier} (${LOCAL_MODEL_TIERS[recTier].shortLabel}) · Local jobs: ${chosenSpec.localJobs.join(', ')}`}
+              </div>
+            </>
+          }
+        >
+          <div className="eg-seg" role="radiogroup" aria-label="Local helper model size">
+            {([1, 2, 3] as const).map((tierId) => {
+              const spec = LOCAL_MODEL_TIERS[tierId];
+              const disabledGpu = tierId === 3 && hardware !== null && !canPowerGpu;
+              return (
+                <button
+                  key={tierId}
+                  type="button"
+                  role="radio"
+                  className="eg-seg-item"
+                  aria-checked={selectedTier === tierId}
+                  disabled={disabledGpu || status?.state === 'installing'}
+                  title={disabledGpu ? 'Power tier (7B) requires Apple Metal or a 4 GB+ Vulkan GPU' : spec.summary}
+                  onClick={() => setSelectedTier(tierId)}
+                >
+                  {spec.shortLabel}
+                </button>
+              );
+            })}
           </div>
         </SettingsRow>
         {(() => {
@@ -830,7 +921,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
           let below: React.ReactNode = null;
           if (!checked) help = 'Checking…';
           else if (!status) {
-            help = "The bridge isn't responding, so the model can't be checked or installed right now.";
+            help = "Ergo Desktop Helper isn't responding, so the model can't be checked or installed right now.";
             action = <Button size="sm" icon={RefreshCw} onClick={() => void controller.refresh()}>Check again</Button>;
           } else if (unsupported) help = `Not available for this system yet. Ergo uses ${cloudLabel} instead.`;
           else if (status.state === 'installing') {
@@ -838,14 +929,22 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
           } else if (installed) {
             help = (
               <>
-                {status.state === 'ready' ? 'Ready' : status.state === 'starting' ? 'Starting…' : 'Installed · starts when needed'} ·{' '}
+                {status.state === 'ready' ? 'Ready' : status.state === 'starting' ? 'Starting…' : 'Installed · pauses after 5 min idle'} ·{' '}
+                {currentSpec.modelName} ({backendLabel}) ·{' '}
                 <span className="eg-settings-mono">{installDirOf(status)}</span>
               </>
             );
             action = (
-              <Button size="sm" variant="ghost" icon={Trash2} onClick={() => void handleUninstall()} disabled={busy !== null}>
-                {busy === 'uninstall' ? 'Removing…' : 'Uninstall'}
-              </Button>
+              <div className="eg-hstack" style={{ gap: 6 }}>
+                {isSwitchingTier && (
+                  <Button size="sm" variant="primary" icon={Download} onClick={() => void controller.install(selectedTier)} disabled={busy !== null}>
+                    {busy === 'install' ? 'Switching…' : `Switch to ${chosenSpec.shortLabel}`}
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" icon={Trash2} onClick={() => void handleUninstall()} disabled={busy !== null}>
+                  {busy === 'uninstall' ? 'Removing…' : 'Uninstall'}
+                </Button>
+              </div>
             );
           } else if (status.state === 'error') {
             below = (
@@ -855,24 +954,24 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
                 text={`${status.error || 'Something went wrong.'} Ergo uses ${cloudLabel} until this is fixed.`}
                 actions={
                   <>
-                    <Button size="sm" icon={RefreshCw} onClick={() => void controller.install()} disabled={busy !== null}>Try again</Button>
+                    <Button size="sm" icon={RefreshCw} onClick={() => void controller.install(selectedTier)} disabled={busy !== null}>Try again</Button>
                     <Button size="sm" variant="ghost" icon={Trash2} onClick={() => void handleUninstall()} disabled={busy !== null}>Remove files</Button>
                   </>
                 }
               />
             );
           } else {
-            help = `Not installed · ${formatMB(total, 0)} download, stored in Ergo's folder. No admin rights needed.`;
+            help = `Not installed · ${formatMB(chosenSpec.sizeBytes + status.sizes.runtimeBytes, 0)} download, stored in Ergo's folder. No admin rights needed.`;
             action = (
-              <Button size="sm" icon={Download} onClick={() => void controller.install()} disabled={busy !== null}>
-                {busy === 'install' ? 'Starting…' : 'Install'}
+              <Button size="sm" icon={Download} onClick={() => void controller.install(selectedTier)} disabled={busy !== null}>
+                {busy === 'install' ? 'Starting…' : `Install ${chosenSpec.shortLabel}`}
               </Button>
             );
           }
           return (
             <div className="eg-srow eg-settings-top">
               <div className="eg-srow-text">
-                <div className="eg-srow-title">Local Fast Helper · Qwen 2.5 Coder 0.5B</div>
+                <div className="eg-srow-title">Local fast helper · {installed ? currentSpec.modelName : chosenSpec.modelName}</div>
                 {help && <div className="eg-srow-help">{help}</div>}
                 {mode === 'local' && status?.platformSupported && (status.state === 'not_installed' || status.state === 'installing') && (
                   <div className="eg-srow-help">
@@ -881,7 +980,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
                 )}
                 {below && <div className="eg-settings-sub">{below}</div>}
                 {actionError && status?.state !== 'error' && <div className="eg-srow-help eg-settings-bad" role="alert">{actionError}</div>}
-                {unreachable && status && <div className="eg-srow-help">Lost contact with the bridge. Showing the last known status.</div>}
+                {unreachable && status && <div className="eg-srow-help">Lost contact with Ergo Desktop Helper. Showing the last known status.</div>}
               </div>
               {action}
             </div>
@@ -932,7 +1031,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
       </div>
 
       <p className="lm-settings-desc">
-        Qwen 2.5 Coder 0.5B runs privately on this computer for quick background decisions and autocomplete. When
+        {currentSpec.modelName} runs privately on this computer for quick background decisions and autocomplete. When
         it's not in use, Ergo sends these jobs to {cloudLabel}.
       </p>
 
@@ -989,7 +1088,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
       {unreachable && status && (
         <div className="lm-inline-error is-warn">
           <AlertCircle size={13} aria-hidden="true" />
-          <span>Lost contact with Ergo's local bridge. Showing the last known status.</span>
+          <span>Lost contact with Ergo Desktop Helper. Showing the last known status.</span>
         </div>
       )}
     </div>

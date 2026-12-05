@@ -15,7 +15,7 @@ import { callAiEngine, parseJsonLoose } from '../llmClient';
 import { tinyCloudCallConfig } from '../agentPipeline/modelRouter';
 import { inferTaskKind, isExplicitCodeTask } from '../agentPipeline/summary';
 import { localShapeDecision, timeoutSignal } from './client';
-import { getLocalModelMode } from './preference';
+import { getActiveLocalModelName, getLocalModelMode, hasLocalCapability } from './preference';
 
 export interface RunShapeDecision {
   /** One focused deliverable: the manager does the work itself (no worker delegation). */
@@ -144,7 +144,7 @@ export async function decideRunShape(
   const { title, subtasks } = taskParts(task);
   const kindHint = nonCodingKindHint([title, ...subtasks].join('\n'));
 
-  if (getLocalModelMode() === 'local' && !opts.signal?.aborted) {
+  if (getLocalModelMode() === 'local' && hasLocalCapability('runShape') && !opts.signal?.aborted) {
     const res = await localShapeDecision(
       { title, subtasks, ...(kindHint ? { kindHint } : {}) },
       { signal: opts.signal, timeoutMs: opts.localTimeoutMs ?? LOCAL_TIMEOUT_MS }
@@ -180,7 +180,7 @@ export function describeRunShape(
     : 'Verification on';
   const by =
     decision.source === 'local'
-      ? 'decided locally by Qwen 0.5B'
+      ? `decided locally by ${getActiveLocalModelName()}`
       : decision.source === 'cloud'
         ? `decided by ${decision.model || 'the CLI default model'}`
         : 'decided by heuristics';

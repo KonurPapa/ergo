@@ -248,7 +248,7 @@ export async function fetchAgyModels(): Promise<string[] | null> {
   if (agyModelsCache && Date.now() - agyModelsCache.at < 10 * 60_000) return agyModelsCache.ids;
   let ids: string[] | null = null;
   try {
-    const res = await fetch(bridgeClient.getApiUrl('/api/cli/models?cli=agy'));
+    const res = await bridgeClient.fetch('/api/cli/models?cli=agy');
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data.models) && data.models.length > 0) ids = data.models.map((m: any) => String(m.id));

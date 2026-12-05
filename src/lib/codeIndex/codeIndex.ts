@@ -26,7 +26,6 @@ import type { IndexPreset } from '../../types/index.ts';
 
 // ─── Tunables ─────────────────────────────────────────────────────────────────
 
-const CHUNK_LINES = 30;
 /** Most lines of surrounding code returned on each side of a matching section (fewer when more sections are asked for). */
 const MAX_CONTEXT_LINES = 20;
 const MIN_CONTEXT_LINES = 5;
@@ -150,33 +149,92 @@ function run(cmd: string, args: string[], cwd: string): Promise<string | null> {
   });
 }
 
-/** Compiles gitignore-style glob patterns (`.ergoignore` or per-root excludePatterns) into matchers. */
+function compilePatternRegex(rawLine: string): { negated: boolean; test: (rel: string) => boolean } | null {
+  let line = rawLine.trim();
+  if (!line || line.startsWith('#')) return null;
+  const negated = line.startsWith('!');
+  if (negated) line = line.slice(1).trim();
+  if (!line) return null;
+  let pat = line.replace(/\\/g, '/').replace(/^\/+/, '');
+  const dirOnly = pat.endsWith('/');
+  if (dirOnly) pat = pat.slice(0, -1);
+  if (!pat) return null;
+  const hasSlash = pat.includes('/');
+  const escaped = pat
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*/g, '__GLOBSTAR__')
+    .replace(/\*/g, '[^/]*')
+    .replace(/\?/g, '[^/]')
+    .replace(/__GLOBSTAR__/g, '.*');
+  const prefix = hasSlash ? '^' : '(?:^|.*/)';
+  const suffix = dirOnly ? '/(?:.*)?$' : '(?:/.*)?$';
+  try {
+    const re = new RegExp(`${prefix}${escaped}${suffix}`);
+    return {
+      negated,
+      test: (rel: string) => {
+        const clean = rel.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (dirOnly && clean === pat) return true;
+        return re.test(clean);
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Compiles positive gitignore-style glob patterns (`.ergoignore` or per-root excludePatterns) into matchers. */
 export function compileIgnorePatterns(patterns: string[]): Array<(rel: string) => boolean> {
   const matchers: Array<(rel: string) => boolean> = [];
   for (const rawLine of patterns) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#') || line.startsWith('!')) continue;
-    let pat = line.replace(/\\/g, '/').replace(/^\/+/, '');
-    const dirOnly = pat.endsWith('/');
-    if (dirOnly) pat = pat.slice(0, -1);
-    if (!pat) continue;
-    const hasSlash = pat.includes('/');
-    const escaped = pat
-      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*\*/g, '__GLOBSTAR__')
-      .replace(/\*/g, '[^/]*')
-      .replace(/\?/g, '[^/]')
-      .replace(/__GLOBSTAR__/g, '.*');
-    const prefix = hasSlash ? '^' : '(?:^|.*/)';
-    const suffix = dirOnly ? '(?:/.*)?$' : '(?:/.*)?$';
-    try {
-      const re = new RegExp(`${prefix}${escaped}${suffix}`);
-      matchers.push((rel) => re.test(rel.replace(/\\/g, '/').replace(/^\/+/, '')));
-    } catch {
-      // ignore invalid regex fragments
-    }
+    const compiled = compilePatternRegex(rawLine);
+    if (compiled && !compiled.negated) matchers.push(compiled.test);
   }
   return matchers;
+}
+
+/**
+ * Compiles ordered `.ergoignore` rules including `!` negation overrides (e.g. `vendor/**` + `!vendor/keep/**`).
+ */
+export function createIgnoreMatcher(patterns: string[]): (rel: string) => boolean {
+  const rules = patterns.map(compilePatternRegex).filter((r): r is NonNullable<typeof r> => r !== null);
+  if (rules.length === 0) return () => false;
+  return (rel: string) => {
+    let ignored = false;
+    for (const r of rules) {
+      if (r.test(rel)) ignored = !r.negated;
+    }
+    return ignored;
+  };
+}
+
+/**
+ * Auto-enables domain presets (`gamedev`, `notebooks`, `research`) when marker files exist
+ * at top-level or one directory deep, unless the root has explicit `indexPresets`.
+ */
+export function detectAutoPresets(rootDir: string, explicitPresets?: IndexPreset[]): IndexPreset[] {
+  if (explicitPresets && explicitPresets.length > 0) return explicitPresets;
+  const out = new Set<IndexPreset>(DEFAULT_INDEX_PRESETS);
+  try {
+    const entries = fsSync.readdirSync(rootDir, { withFileTypes: true });
+    const inspectNames = (names: string[]) => {
+      for (const name of names) {
+        const lower = name.toLowerCase();
+        if (lower === 'project.godot' || GAMEDEV_EXT.test(lower)) out.add('gamedev');
+        if (NOTEBOOKS_EXT.test(lower)) out.add('notebooks');
+        if (/\.(?:tex|bib|rmd|qmd)$/i.test(lower)) out.add('research');
+      }
+    };
+    inspectNames(entries.map((e) => e.name));
+    for (const entry of entries) {
+      if (!entry.isDirectory() || SKIP_DIR.test(entry.name)) continue;
+      try {
+        const sub = fsSync.readdirSync(path.join(rootDir, entry.name));
+        inspectNames(sub);
+      } catch {}
+    }
+  } catch {}
+  return Array.from(out);
 }
 
 export function loadErgoIgnorePatterns(rootDir: string): string[] {
@@ -190,12 +248,13 @@ export function loadErgoIgnorePatterns(rootDir: string): string[] {
 
 export function matchesIndexConfig(
   rel: string,
-  opts?: { presets?: IndexPreset[]; customExtensions?: string[]; ignoreMatchers?: Array<(rel: string) => boolean> }
+  opts?: { presets?: IndexPreset[]; customExtensions?: string[]; ignoreMatchers?: Array<(rel: string) => boolean>; ignoreMatcher?: (rel: string) => boolean }
 ): boolean {
   const norm = rel.replace(/\\/g, '/').replace(/^\/+/, '');
   // Secret files are ALWAYS blocked even if customExtensions explicitly mentions `.env` etc.
   if (isBlockedSecretPath(norm)) return false;
   if (SKIP_DIR.test(norm) || SKIP_FILE.test(norm)) return false;
+  if (opts?.ignoreMatcher?.(norm)) return false;
   if (opts?.ignoreMatchers?.some((fn) => fn(norm))) return false;
 
   const base = path.posix.basename(norm);
@@ -229,7 +288,7 @@ export function matchesIndexConfig(
 
 function isIndexable(
   rel: string,
-  opts?: { presets?: IndexPreset[]; customExtensions?: string[]; ignoreMatchers?: Array<(rel: string) => boolean> }
+  opts?: { presets?: IndexPreset[]; customExtensions?: string[]; ignoreMatchers?: Array<(rel: string) => boolean>; ignoreMatcher?: (rel: string) => boolean }
 ): boolean {
   return matchesIndexConfig(rel, opts);
 }
@@ -264,7 +323,8 @@ export class CodeIndex {
   private indexPresets?: IndexPreset[];
   private customExtensions?: string[];
   private excludePatterns?: string[];
-  private ignoreMatchers: Array<(rel: string) => boolean> = [];
+  private ignoreMatcher: (rel: string) => boolean = () => false;
+  private resolvedPresets?: IndexPreset[];
 
   constructor(opts: {
     root: string;
@@ -288,14 +348,15 @@ export class CodeIndex {
   private refreshIgnoreMatchers(): void {
     const filePatterns = loadErgoIgnorePatterns(this.root);
     const rootPatterns = Array.isArray(this.excludePatterns) ? this.excludePatterns : [];
-    this.ignoreMatchers = compileIgnorePatterns([...filePatterns, ...rootPatterns]);
+    this.ignoreMatcher = createIgnoreMatcher([...filePatterns, ...rootPatterns]);
+    this.resolvedPresets = detectAutoPresets(this.root, this.indexPresets);
   }
 
   private filterOpts() {
     return {
-      presets: this.indexPresets,
+      presets: this.resolvedPresets ?? this.indexPresets,
       customExtensions: this.customExtensions,
-      ignoreMatchers: this.ignoreMatchers,
+      ignoreMatcher: this.ignoreMatcher,
     };
   }
 
@@ -679,7 +740,14 @@ export class CodeIndex {
 
     // Widen each hit with surrounding code (as much as the line budget allows); merge overlapping windows in the same
     // file (keeping rank order of files).
-    const context = Math.max(MIN_CONTEXT_LINES, Math.min(MAX_CONTEXT_LINES, Math.floor((RESULT_LINE_BUDGET / picked.length - CHUNK_LINES) / 2)));
+    const avgSectionLines = Math.max(
+      1,
+      Math.round(picked.reduce((sum, c) => sum + (c.s.end - c.s.start + 1), 0) / picked.length)
+    );
+    const context = Math.max(
+      MIN_CONTEXT_LINES,
+      Math.min(MAX_CONTEXT_LINES, Math.floor((RESULT_LINE_BUDGET / picked.length - avgSectionLines) / 2))
+    );
     const windows = new Map<string, Array<[number, number]>>();
     for (const c of picked) {
       const list = windows.get(c.f.rel) || [];

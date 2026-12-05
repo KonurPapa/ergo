@@ -4,7 +4,13 @@ import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
 
 import { parseDocumentBuffer } from '../bridge/docParser.ts';
-import { getBuiltinExternalTools, startPkceOAuthSession, verifyExternalProviderToken } from '../bridge/externalMcp.ts';
+import {
+  executeBuiltinExternalTool,
+  getBuiltinExternalTools,
+  startPkceOAuthSession,
+  verifyExternalProviderToken,
+} from '../bridge/externalMcp.ts';
+import { buildSplitRows, parseUnifiedDiff } from '../src/lib/diffParser.ts';
 import {
   buildExecutiveHtmlReport,
   buildProjectZipBlob,
@@ -104,4 +110,79 @@ test('PKCE OAuth session generation includes S256 challenge and new MCP presets 
   assert.ok(getBuiltinExternalTools('mcp-jira')?.some((t) => t.name === 'search_issues'));
   assert.ok(getBuiltinExternalTools('mcp-figma')?.some((t) => t.name === 'get_file'));
   assert.ok(getBuiltinExternalTools('mcp-gsheets')?.some((t) => t.name === 'read_range'));
+  assert.ok(getBuiltinExternalTools('mcp-slack')?.some((t) => t.name === 'send_channel_message'));
+  assert.ok(getBuiltinExternalTools('mcp-notion')?.some((t) => t.name === 'query_database_entries'));
+  assert.ok(getBuiltinExternalTools('mcp-gcal')?.some((t) => t.name === 'list_calendar_events'));
+  assert.ok(getBuiltinExternalTools('mcp-salesforce')?.some((t) => t.name === 'query_salesforce_records'));
+  assert.ok(getBuiltinExternalTools('mcp-zapier')?.some((t) => t.name === 'execute_zap_action'));
+
+  // Salesforce verification rejects missing instance endpoint instead of silently accepting dummy tokens
+  await assert.rejects(() => verifyExternalProviderToken('mcp-salesforce', 'dummy-tok'), /instance URL is required/i);
+});
+
+test('executeBuiltinExternalTool dispatches Slack, Notion, GCal, Salesforce & Zapier handlers', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: Array<{ url: string; method?: string }> = [];
+  globalThis.fetch = (async (input: any, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, method: init?.method });
+    if (url.includes('slack.com/api/chat.postMessage')) {
+      return new Response(JSON.stringify({ ok: true, ts: '1234.56' }), { status: 200 });
+    }
+    if (url.includes('api.notion.com/v1/search')) {
+      return new Response(JSON.stringify({ results: [{ id: 'page-1' }] }), { status: 200 });
+    }
+    if (url.includes('googleapis.com/calendar/v3')) {
+      return new Response(JSON.stringify({ items: [{ id: 'evt-1', summary: 'Standup' }] }), { status: 200 });
+    }
+    if (url.includes('my.salesforce.com/services/data/v60.0/query')) {
+      return new Response(JSON.stringify({ totalSize: 1, records: [{ Id: '001' }] }), { status: 200 });
+    }
+    if (url.includes('mcp.zapier.com')) {
+      return new Response(JSON.stringify({ jsonrpc: '2.0', result: { triggered: true } }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    const slackRes = await executeBuiltinExternalTool('mcp-slack', 'send_channel_message', { channel: 'C123', text: 'Shipped!' }, { token: 'xoxb-test' });
+    assert.equal(slackRes.ok, true);
+
+    const notionRes = await executeBuiltinExternalTool('mcp-notion', 'query_database_entries', { query: 'Roadmap' }, { token: 'ntn_test' });
+    assert.equal(notionRes.results[0].id, 'page-1');
+
+    const gcalRes = await executeBuiltinExternalTool('mcp-gcal', 'list_calendar_events', {}, { token: 'ya29.test' });
+    assert.equal(gcalRes.items[0].summary, 'Standup');
+
+    const sfRes = await executeBuiltinExternalTool(
+      'mcp-salesforce',
+      'query_salesforce_records',
+      { soql: 'SELECT Id FROM Account' },
+      { token: 'sf-tok', endpoint: 'https://acme.my.salesforce.com' }
+    );
+    assert.equal(sfRes.totalSize, 1);
+
+    const zapRes = await executeBuiltinExternalTool('mcp-zapier', 'execute_zap_action', { action: 'notify' }, { token: 'zap-tok' });
+    assert.equal(zapRes.triggered, true);
+
+    assert.equal(calls.length, 5);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('buildSplitRows attaches hunkIndex and hunk metadata for Split-view hunk revert', () => {
+  const diff = [
+    '@@ -1,3 +1,3 @@',
+    ' line1',
+    '-old2',
+    '+new2',
+    ' line3',
+  ].join('\n');
+  const parsed = parseUnifiedDiff(diff);
+  const rows = buildSplitRows(parsed);
+  const hunkRow = rows.find((r) => r.isHunk);
+  assert.ok(hunkRow);
+  assert.equal(hunkRow!.hunkIndex, 0);
+  assert.equal(hunkRow!.hunk?.oldStart, 1);
 });

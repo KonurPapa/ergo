@@ -71,6 +71,8 @@ export interface MemoryStoreOptions {
   modelsDir: string;
   io: MemoryStoreIo;
   log?: (msg: string, err?: unknown) => void;
+  /** Optional custom embedding provider (mainly for offline/BM25 fallback tests). */
+  embedder?: (texts: string[], priority?: boolean | EmbedPriority) => Promise<Float32Array[]>;
 }
 
 export interface MemoryChunkInput {
@@ -136,7 +138,10 @@ function loadPipeline(modelsDir: string, log: (msg: string, err?: unknown) => vo
       const env = mod.env;
       if (env) {
         env.cacheDir = modelsDir;
-        env.allowLocalModels = false;
+        env.allowLocalModels = true;
+        if (typeof process !== 'undefined' && process.env?.ERGO_AIR_GAP_MODE === 'true') {
+          env.allowRemoteModels = false;
+        }
       }
       const pipe = await mod.pipeline('feature-extraction', MEMORY_MODEL_ID, { dtype: 'fp32' });
       pipelineLoaded = true;
@@ -254,6 +259,101 @@ function normalizeInPlace(v: Float32Array) {
   for (let i = 0; i < v.length; i++) n += v[i] * v[i];
   n = Math.sqrt(n);
   if (n > 0 && Math.abs(n - 1) > 1e-4) for (let i = 0; i < v.length; i++) v[i] /= n;
+}
+
+const BM25_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'are', 'was', 'were', 'have', 'has', 'had',
+  'not', 'but', 'you', 'your', 'can', 'will', 'all', 'any', 'use', 'using', 'when', 'where', 'what', 'how',
+]);
+
+const BM25_SUFFIXES = ['ation', 'tion', 'ment', 'ness', 'ing', 'ate', 'ed', 'es'] as const;
+
+export function stemBm25Token(tok: string): string {
+  if (tok.length < 5 || /[0-9_]/.test(tok)) return tok;
+  if (tok.endsWith('ies') && tok.length - 3 >= 3) {
+    return `${tok.slice(0, -3)}y`;
+  }
+  for (const suffix of BM25_SUFFIXES) {
+    if (tok.endsWith(suffix) && tok.length - suffix.length >= 4) {
+      return tok.slice(0, -suffix.length);
+    }
+  }
+  if (tok.endsWith('s') && !tok.endsWith('ss') && tok.length - 1 >= 4) {
+    return tok.slice(0, -1);
+  }
+  return tok;
+}
+
+export function tokenizeBm25(text: string): string[] {
+  const matches = String(text ?? '').toLowerCase().match(/[a-z0-9_]{2,}/g);
+  if (!matches) return [];
+  const out: string[] = [];
+  for (const raw of matches) {
+    if (BM25_STOPWORDS.has(raw)) continue;
+    out.push(stemBm25Token(raw));
+  }
+  return out.length > 0 ? out : matches.map(stemBm25Token);
+}
+
+/**
+ * Pure-TS BM25 lexical fallback when ONNX embedding weights are unavailable offline (e.g. Air-Gap Mode).
+ * Returns candidate indices sorted descending with normalized scores in (0, 1].
+ */
+export function bm25ScoreIndices(
+  query: string,
+  getText: (index: number) => string,
+  candidateIndices: ReadonlyArray<number>,
+  topK: number,
+  minScore = 0
+): Array<{ index: number; score: number }> {
+  const qTokens = Array.from(new Set(tokenizeBm25(query)));
+  if (qTokens.length === 0 || candidateIndices.length === 0 || topK <= 0) return [];
+
+  const qSet = new Set(qTokens);
+  const docs: Array<{ index: number; tf: Map<string, number>; len: number }> = [];
+  const df = new Map<string, number>();
+  let totalLen = 0;
+
+  for (const idx of candidateIndices) {
+    const tokens = tokenizeBm25(getText(idx));
+    totalLen += tokens.length;
+    const tf = new Map<string, number>();
+    const seen = new Set<string>();
+    for (const tok of tokens) {
+      if (!qSet.has(tok)) continue;
+      tf.set(tok, (tf.get(tok) ?? 0) + 1);
+      if (!seen.has(tok)) {
+        seen.add(tok);
+        df.set(tok, (df.get(tok) ?? 0) + 1);
+      }
+    }
+    if (tf.size > 0) docs.push({ index: idx, tf, len: tokens.length });
+  }
+  if (docs.length === 0) return [];
+
+  const N = candidateIndices.length;
+  const avgdl = Math.max(1, totalLen / N);
+  const k1 = 1.2;
+  const b = 0.75;
+  const scored: Array<{ index: number; score: number }> = [];
+
+  for (const doc of docs) {
+    let raw = 0;
+    for (const term of qTokens) {
+      const freq = doc.tf.get(term) ?? 0;
+      if (freq === 0) continue;
+      const nDoc = df.get(term) ?? 0;
+      const idf = Math.log(1 + (N - nDoc + 0.5) / (nDoc + 0.5));
+      const denom = freq + k1 * (1 - b + b * (doc.len / avgdl));
+      raw += idf * ((freq * (k1 + 1)) / denom);
+    }
+    if (raw <= 0) continue;
+    const score = Math.min(0.99, 0.35 + 0.64 * (raw / (raw + 2.5)));
+    if (score >= minScore) scored.push({ index: doc.index, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, topK);
 }
 
 function cleanMetadata(meta: unknown): ChunkMetadata {
@@ -508,6 +608,8 @@ export class MemoryStore {
   readonly modelsDir: string;
   private readonly io: MemoryStoreIo;
   private readonly log: (msg: string, err?: unknown) => void;
+  private readonly embedFn: (texts: string[], priority?: boolean | EmbedPriority) => Promise<Float32Array[]>;
+  private loggedOfflineFallback = false;
 
   private rows: Row[] = [];
   private index = new Map<string, number>();
@@ -530,8 +632,34 @@ export class MemoryStore {
     this.modelsDir = opts.modelsDir;
     this.io = opts.io;
     this.log = opts.log || ((msg, err) => (err ? console.warn(`[Ergo Memory] ${msg}:`, err) : console.log(`[Ergo Memory] ${msg}`)));
+    this.embedFn = opts.embedder || embedTexts;
     embedModelsDir = embedModelsDir || opts.modelsDir;
     embedLog = this.log;
+  }
+
+  private async embedSafe(
+    texts: string[],
+    priority: boolean | EmbedPriority = false
+  ): Promise<{ vectors: Float32Array[]; offline: boolean }> {
+    if (texts.length === 0) return { vectors: [], offline: false };
+    try {
+      const vectors = await this.embedFn(texts, priority);
+      return { vectors, offline: false };
+    } catch (err) {
+      if (!this.loggedOfflineFallback) {
+        this.loggedOfflineFallback = true;
+        this.log('Embedding model unavailable offline; using BM25 lexical fallback', err);
+      }
+      return { vectors: texts.map(() => new Float32Array(DIM)), offline: true };
+    }
+  }
+
+  private isZeroVectorAt(i: number): boolean {
+    const off = i * DIM;
+    for (let d = 0; d < DIM; d++) {
+      if (this.vectors[off + d] !== 0) return false;
+    }
+    return true;
   }
 
   // ── Loading / persistence ──
@@ -773,7 +901,7 @@ export class MemoryStore {
         need.push(k);
         return null;
       });
-      const fresh = await embedTexts(need.map((k) => valid[k].text));
+      const { vectors: fresh } = await this.embedSafe(need.map((k) => valid[k].text));
       need.forEach((k, j) => (vecs[k] = fresh[j]));
       const now = Date.now();
       valid.forEach((c, k) => {
@@ -801,7 +929,7 @@ export class MemoryStore {
       let hash = existing.hash;
       if (text !== existing.text) {
         hash = textHash(text);
-        [vector] = await embedTexts([text]);
+        vector = (await this.embedSafe([text])).vectors[0];
       }
       const metadata = cleanMetadata({ ...existing.metadata, ...(updates.metadata || {}) });
       const j = this.index.get(id); // still there? (mutations are serialized, but be safe)
@@ -865,7 +993,7 @@ export class MemoryStore {
         return i !== undefined ? this.vectorOf(i) : null;
       });
       const need = vecs.map((v, n) => (v ? -1 : n)).filter((n) => n >= 0);
-      const fresh = await embedTexts(need.map((n) => docEmbedInput(parts[n], title)));
+      const { vectors: fresh } = await this.embedSafe(need.map((n) => docEmbedInput(parts[n], title)));
       need.forEach((n, j) => (vecs[n] = fresh[j]));
 
       this.removeWhere((r) => r.metadata.docId === docId || r.id.startsWith(`${docId}#`));
@@ -893,7 +1021,7 @@ export class MemoryStore {
         return v;
       });
       const need = vecs.map((v, k) => (v ? -1 : k)).filter((k) => k >= 0);
-      const fresh = await embedTexts(need.map((k) => valid[k].text));
+      const { vectors: fresh } = await this.embedSafe(need.map((k) => valid[k].text));
       need.forEach((k, j) => (vecs[k] = fresh[j]));
       valid.forEach((c, k) => {
         const metadata = cleanMetadata(c.metadata);
@@ -1001,14 +1129,13 @@ export class MemoryStore {
     return null;
   }
 
-  /** Semantic search: brute-force dot product over the normalized matrix, with filters. */
+  /** Semantic search with automatic offline BM25 fallback when ONNX weights are unavailable. */
   async search(req: MemorySearchRequest): Promise<MemorySearchHit[]> {
     await this.ensureLoaded();
     const query = String(req.query ?? '').trim();
     if (!query || this.rows.length === 0) return [];
     const topK = Math.max(1, Math.min(100, Math.floor(Number(req.topK) || 5)));
     const minSim = typeof req.minSimilarity === 'number' && Number.isFinite(req.minSimilarity) ? req.minSimilarity : 0.3;
-    const [q] = await embedTexts([query], true);
 
     // Filters, resolved once.
     const nsSet: Set<string> | null = req.namespace
@@ -1028,11 +1155,8 @@ export class MemoryStore {
     const runId = req.runId || null;
     const kinds: Set<string> | null = Array.isArray(req.kinds) && req.kinds.length > 0 ? new Set(req.kinds) : null;
 
-    const topIdx = new Int32Array(topK).fill(-1);
-    const topSim = new Float32Array(topK).fill(-Infinity);
-    let filled = 0;
     const rows = this.rows;
-    const vec = this.vectors;
+    const candidateIndices: number[] = [];
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (nsSet !== null && !nsSet.has(row.namespace)) continue;
@@ -1043,6 +1167,29 @@ export class MemoryStore {
       if (taskKey !== null && row.taskKey !== taskKey) continue;
       if (runId !== null && meta.runId !== runId) continue;
       if (kinds !== null && (meta.kind === undefined || !kinds.has(meta.kind))) continue;
+      candidateIndices.push(i);
+    }
+    if (candidateIndices.length === 0) return [];
+
+    const { vectors: qVecs, offline } = await this.embedSafe([query], true);
+    if (offline) {
+      return bm25ScoreIndices(query, (i) => rows[i].text, candidateIndices, topK, minSim).map(({ index, score }) => ({
+        chunk: this.toDTO(index),
+        similarity: score,
+      }));
+    }
+
+    const q = qVecs[0];
+    const vec = this.vectors;
+    const zeroRows: number[] = [];
+    const topIdx = new Int32Array(topK).fill(-1);
+    const topSim = new Float32Array(topK).fill(-Infinity);
+    let filled = 0;
+    for (const i of candidateIndices) {
+      if (this.isZeroVectorAt(i)) {
+        zeroRows.push(i);
+        continue;
+      }
       let dot = 0;
       const off = i * DIM;
       for (let d = 0; d < DIM; d++) dot += q[d] * vec[off + d];
@@ -1069,6 +1216,16 @@ export class MemoryStore {
     }
     const hits: MemorySearchHit[] = [];
     for (let k = 0; k < filled; k++) hits.push({ chunk: this.toDTO(topIdx[k]), similarity: topSim[k] });
+    if (zeroRows.length > 0) {
+      const bm25Hits = bm25ScoreIndices(query, (i) => rows[i].text, zeroRows, topK, minSim).map(({ index, score }) => ({
+        chunk: this.toDTO(index),
+        similarity: score,
+      }));
+      if (bm25Hits.length > 0) {
+        const merged = [...hits, ...bm25Hits].sort((a, b) => b.similarity - a.similarity);
+        return merged.slice(0, topK);
+      }
+    }
     return hits;
   }
 
@@ -1139,7 +1296,7 @@ export class MemoryStore {
           }
         }
       }
-      const fresh = await embedTexts(need.map((c) => c.embedInput));
+      const { vectors: fresh } = await this.embedSafe(need.map((c) => c.embedInput));
       need.forEach((c, j) => vecs.set(c.hash, fresh[j]));
 
       // Metadata-only refresh (before any removal shifts row indices).
@@ -1253,28 +1410,50 @@ export class MemoryStore {
     const missing: string[] = [];
     for (const [hash, t] of unique) {
       const i = cache.byHash.get(hash);
-      if (i !== undefined) queries.push(this.vectorOf(i));
+      if (i !== undefined && !this.isZeroVectorAt(i)) queries.push(this.vectorOf(i));
       else missing.push(t);
     }
-    if (missing.length > 0) queries.push(...(await embedTexts(missing, true)));
+    let useBm25Fallback = false;
+    if (missing.length > 0) {
+      const res = await this.embedSafe(missing, true);
+      if (res.offline) useBm25Fallback = true;
+      else queries.push(...res.vectors);
+    }
     cache = this.workspaceCache(pid); // the store may have changed while embedding
+    if (queries.length === 0) useBm25Fallback = true;
 
     // ── Scoring ──
     const rows = this.rows;
     const vec = this.vectors;
-    const centered = cache.itemCount >= RELATED_MIN_ITEMS_FOR_CENTERING;
+    const centered = !useBm25Fallback && cache.itemCount >= RELATED_MIN_ITEMS_FOR_CENTERING;
     const { centroid, cc } = cache;
     const Q = queries.length;
     const qc = new Float64Array(Q);
     const nq = new Float64Array(Q);
-    for (let k = 0; k < Q; k++) {
-      let dot = 0;
-      for (let d = 0; d < DIM; d++) dot += queries[k][d] * centroid[d];
-      qc[k] = dot;
-      nq[k] = Math.sqrt(Math.max(1e-12, 1 - 2 * dot + cc));
+    if (!useBm25Fallback) {
+      for (let k = 0; k < Q; k++) {
+        let dot = 0;
+        for (let d = 0; d < DIM; d++) dot += queries[k][d] * centroid[d];
+        qc[k] = dot;
+        nq[k] = Math.sqrt(Math.max(1e-12, 1 - 2 * dot + cc));
+      }
     }
-    /** Best (centered) similarity of row `i` over all queries. */
+    const queryTextForBm25 = unique.map(([, t]) => t).join(' ');
+    const bm25AllScores = new Map<number, number>();
+    if (useBm25Fallback) {
+      const projIndices: number[] = [...cache.rows];
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].namespace === 'tasks' && rows[i].metadata.projectId === pid) projIndices.push(i);
+      }
+      for (const hit of bm25ScoreIndices(queryTextForBm25, (i) => rows[i].text, projIndices, projIndices.length, 0)) {
+        bm25AllScores.set(hit.index, hit.score);
+      }
+    }
+    /** Best (centered) similarity of row `i` over all queries (or BM25 score when offline). */
     const scoreRow = (i: number, xc: number, nx: number): number => {
+      if (useBm25Fallback || this.isZeroVectorAt(i)) {
+        return bm25AllScores.get(i) ?? 0;
+      }
       const off = i * DIM;
       let best = -Infinity;
       for (let k = 0; k < Q; k++) {
@@ -1484,14 +1663,26 @@ export class MemoryStore {
         if (op.op === 'add') {
           const text = cleanInsightText(op.text);
           if (!text) continue;
-          const [v] = await embedTexts([text]);
+          const { vectors: [v], offline } = await this.embedSafe([text]);
           let best = -1;
           let bestSim = -Infinity;
-          for (const i of this.insightRows(projectId)) {
-            let dot = 0;
-            const off = i * DIM;
-            for (let d = 0; d < DIM; d++) dot += v[d] * this.vectors[off + d];
-            if (dot > bestSim) [best, bestSim] = [i, dot];
+          if (offline) {
+            const normText = text.toLowerCase();
+            for (const i of this.insightRows(projectId)) {
+              if (this.rows[i].text.toLowerCase() === normText) {
+                best = i;
+                bestSim = 1;
+                break;
+              }
+            }
+          } else {
+            for (const i of this.insightRows(projectId)) {
+              if (this.isZeroVectorAt(i)) continue;
+              let dot = 0;
+              const off = i * DIM;
+              for (let d = 0; d < DIM; d++) dot += v[d] * this.vectors[off + d];
+              if (dot > bestSim) [best, bestSim] = [i, dot];
+            }
           }
           if (best >= 0 && bestSim >= INSIGHT_DUP_SIMILARITY) {
             const row = this.rows[best];
@@ -1520,7 +1711,7 @@ export class MemoryStore {
           if (!text) continue;
           const scope = op.scope ? scopeOf(op.scope) : previous.scope;
           if (text === row.text && scope === previous.scope) continue;
-          const vector = text !== row.text ? (await embedTexts([text]))[0] : undefined;
+          const vector = text !== row.text ? (await this.embedSafe([text])).vectors[0] : undefined;
           // Feedback that refines a rule also reinforces it; the user's own edit doesn't count as feedback.
           const confirms = confirmsOf(row) + (source.origin === 'learned' ? 1 : 0);
           const j = find(op.id);
@@ -1546,7 +1737,7 @@ export class MemoryStore {
           const existing = this.index.get(id);
           const previous = existing !== undefined && isInsightOf(this.rows[existing], projectId) ? insightOf(this.rows[existing]) : undefined;
           if (existing !== undefined && !previous) continue;
-          const [v] = previous?.text === text ? [this.vectorOf(existing!)] : await embedTexts([text]);
+          const [v] = previous?.text === text ? [this.vectorOf(existing!)] : (await this.embedSafe([text])).vectors;
           const metadata: ChunkMetadata = {
             projectId,
             insightScope: scopeOf(ins.scope),
@@ -1586,13 +1777,24 @@ export class MemoryStore {
       .map((i) => insightOf(this.rows[i]))
       .sort(compareInsights)
       .slice(0, INSIGHTS_ALWAYS_MAX);
-    const q = query.trim() ? (await embedTexts([query], true))[0] : null;
-    const topical = this.insightRows(projectId)
-      .filter((i) => scopeOf(this.rows[i].metadata.insightScope) !== 'always')
+    const qRes = query.trim() ? await this.embedSafe([query], true) : { vectors: [] as Float32Array[], offline: false };
+    const q = qRes.vectors[0] ?? null;
+    const topicalIndices = this.insightRows(projectId).filter((i) => scopeOf(this.rows[i].metadata.insightScope) !== 'always');
+    const bm25Scores = new Map<number, number>();
+    if (qRes.offline && query.trim()) {
+      for (const hit of bm25ScoreIndices(query, (i) => this.rows[i].text, topicalIndices, topicalIndices.length, 0)) {
+        bm25Scores.set(hit.index, hit.score);
+      }
+    }
+    const topical = topicalIndices
       .map((i) => {
-        let dot = 0;
-        if (q) for (let d = 0, off = i * DIM; d < DIM; d++) dot += q[d] * this.vectors[off + d];
-        return { insight: insightOf(this.rows[i]), score: dot };
+        let score = 0;
+        if (qRes.offline || this.isZeroVectorAt(i)) {
+          score = bm25Scores.get(i) ?? 0;
+        } else if (q) {
+          for (let d = 0, off = i * DIM; d < DIM; d++) score += q[d] * this.vectors[off + d];
+        }
+        return { insight: insightOf(this.rows[i]), score };
       })
       .sort((a, b) => b.score - a.score || compareInsights(a.insight, b.insight))
       .slice(0, INSIGHTS_TOPICAL_MAX)

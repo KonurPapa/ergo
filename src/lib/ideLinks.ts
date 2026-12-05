@@ -572,6 +572,24 @@ export async function commitRunAndPr(opts: {
   }
 }
 
+export async function fetchRunImageDiff(
+  runId: string,
+  file: string,
+  opts: { fromTree?: string; toTree?: string; root?: string } = {}
+): Promise<{ ok: boolean; beforeDataUrl?: string | null; afterDataUrl?: string | null; error?: string }> {
+  try {
+    const res = await bridgeClient.fetch('/api/git/run-image-diff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ runId, file, ...opts, projectId: getRootsProject() || undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: Boolean(res.ok && data.ok), ...data };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'The bridge did not answer.' };
+  }
+}
+
 export async function workspaceGitSync(opts: {
   root?: string;
   message?: string;

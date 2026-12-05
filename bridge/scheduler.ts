@@ -21,6 +21,15 @@ export interface BridgeScheduledJob {
   lastTriggeredAt?: string;
   overdueSince?: string;
   missedCount?: number;
+  projectId?: string;
+  folderPath?: string;
+  prompt?: string;
+  cli?: string;
+  headless?: boolean;
+  lastLogPath?: string;
+  alertOn?: 'off' | 'failure' | 'always';
+  alertWebhookUrl?: string;
+  alertSlackChannel?: string;
 }
 
 export interface ScheduleHistoryEntry {
@@ -32,6 +41,94 @@ export interface ScheduleHistoryEntry {
   scheduledTime: string;
   recordedAt: string;
   note?: string;
+  logPath?: string;
+}
+
+export type ScheduledJobRunner = (
+  job: BridgeScheduledJob
+) => Promise<{ ok: boolean; note?: string; logPath?: string; skipped?: boolean }>;
+
+export type ScheduledJobOutcomeHook = (
+  job: BridgeScheduledJob,
+  entry: ScheduleHistoryEntry
+) => Promise<void> | void;
+
+export function isValidAlertWebhookUrl(raw: string | undefined): boolean {
+  if (!raw || typeof raw !== 'string') return false;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'https:') return true;
+    if (parsed.protocol === 'http:') {
+      return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1' || parsed.hostname === '[::1]';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export async function dispatchScheduleAlert(opts: {
+  job: BridgeScheduledJob;
+  entry: ScheduleHistoryEntry;
+  airGapEnabled?: boolean;
+  slackToken?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{ sent: boolean; channels: string[]; reason?: string }> {
+  const { job, entry, airGapEnabled = false, slackToken, fetchImpl = fetch } = opts;
+  const mode = job.alertOn || 'off';
+  if (mode === 'off') return { sent: false, channels: [], reason: 'disabled' };
+  const isFailure = entry.status === 'failed' || entry.status === 'missed';
+  if (mode === 'failure' && !isFailure) return { sent: false, channels: [], reason: 'not-failure' };
+  if (airGapEnabled) return { sent: false, channels: [], reason: 'air-gap' };
+
+  const channels: string[] = [];
+  const statusLabel = entry.status === 'failed' ? 'FAILED' : entry.status === 'missed' ? 'MISSED' : 'COMPLETED';
+  const summary = `[Ergo Scheduler] ${statusLabel}: "${job.taskTitle}"${entry.note ? ` — ${entry.note}` : ''}`;
+
+  if (job.alertSlackChannel?.trim() && slackToken?.trim()) {
+    try {
+      const res = await fetchImpl('https://slack.com/api/chat.postMessage', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          Authorization: `Bearer ${slackToken.trim()}`,
+        },
+        body: JSON.stringify({
+          channel: job.alertSlackChannel.trim(),
+          text: summary,
+        }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (res.ok) channels.push('slack');
+    } catch {
+      // Non-fatal alert failure
+    }
+  }
+
+  if (isValidAlertWebhookUrl(job.alertWebhookUrl)) {
+    try {
+      const res = await fetchImpl(job.alertWebhookUrl!.trim(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'ergo.schedule.outcome',
+          status: entry.status,
+          jobId: job.id,
+          taskId: job.taskId,
+          taskTitle: job.taskTitle,
+          recordedAt: entry.recordedAt,
+          note: entry.note,
+          text: summary,
+        }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (res.ok) channels.push('webhook');
+    } catch {
+      // Non-fatal alert failure
+    }
+  }
+
+  return { sent: channels.length > 0, channels };
 }
 
 const MAX_HISTORY_ENTRIES = 100;
@@ -133,12 +230,27 @@ export class SchedulerService {
   private jobs: BridgeScheduledJob[] = [];
   private historyEntries: ScheduleHistoryEntry[] = [];
   private timer: NodeJS.Timeout | null = null;
+  private onJobDue?: ScheduledJobRunner;
+  private onJobOutcome?: ScheduledJobOutcomeHook;
+  private inFlight = new Map<string, Promise<void>>();
 
-  constructor(storageDir: string) {
+  constructor(storageDir: string, options?: { onJobDue?: ScheduledJobRunner; onJobOutcome?: ScheduledJobOutcomeHook }) {
     const configDir = path.join(path.resolve(storageDir), 'config');
     this.schedulesFile = path.join(configDir, 'schedules.json');
     this.historyFile = path.join(configDir, 'schedule-history.json');
+    this.onJobDue = options?.onJobDue;
+    this.onJobOutcome = options?.onJobOutcome;
     this.loadSync();
+  }
+
+  setRunner(runner: ScheduledJobRunner | undefined): void {
+    this.onJobDue = runner;
+  }
+
+  async waitForIdle(): Promise<void> {
+    while (this.inFlight.size > 0) {
+      await Promise.allSettled(Array.from(this.inFlight.values()));
+    }
   }
 
   private loadSync(): void {
@@ -204,6 +316,14 @@ export class SchedulerService {
       status: input.status || 'pending',
       createdAt: input.createdAt || (existingIdx >= 0 ? this.jobs[existingIdx].createdAt : nowIso),
       ...(input.lastTriggeredAt ? { lastTriggeredAt: input.lastTriggeredAt } : {}),
+      ...(input.projectId ? { projectId: input.projectId } : {}),
+      ...(input.folderPath ? { folderPath: input.folderPath } : {}),
+      ...(input.prompt ? { prompt: input.prompt } : {}),
+      ...(input.cli ? { cli: input.cli } : {}),
+      ...(typeof input.headless === 'boolean' ? { headless: input.headless } : {}),
+      ...(input.alertOn ? { alertOn: input.alertOn } : {}),
+      ...(input.alertWebhookUrl ? { alertWebhookUrl: input.alertWebhookUrl } : {}),
+      ...(input.alertSlackChannel ? { alertSlackChannel: input.alertSlackChannel } : {}),
     };
     if (existingIdx >= 0) this.jobs[existingIdx] = nextJob;
     else this.jobs.push(nextJob);
@@ -255,19 +375,55 @@ export class SchedulerService {
     }
 
     if (dirty) await this.persist();
+    if (this.onJobDue && dueJobs.length > 0) {
+      for (const due of dueJobs) {
+        if (this.inFlight.has(due.id)) continue;
+        const jobRef = this.jobs.find((j) => j.id === due.id);
+        if (!jobRef) continue;
+        jobRef.status = 'running';
+        await this.persist();
+        const runner = this.onJobDue;
+        const runPromise = (async () => {
+          try {
+            const res = await runner({ ...jobRef });
+            if (res?.skipped) {
+              const current = this.jobs.find((j) => j.id === due.id);
+              if (current && current.status === 'running') {
+                current.status = 'due';
+                await this.persist();
+              }
+              return;
+            }
+            await this.ack(due.id, {
+              status: res?.ok ? 'completed' : 'failed',
+              note: res?.note,
+              logPath: res?.logPath,
+            });
+          } catch (err: any) {
+            await this.ack(due.id, {
+              status: 'failed',
+              note: err?.message || 'Headless scheduled execution failed',
+            });
+          } finally {
+            this.inFlight.delete(due.id);
+          }
+        })();
+        this.inFlight.set(due.id, runPromise);
+      }
+    }
     return dueJobs;
   }
 
   async ack(
     idOrTaskId: string,
-    outcome: { status: 'triggered' | 'completed' | 'failed' | 'missed'; note?: string }
+    outcome: { status: 'triggered' | 'completed' | 'failed' | 'missed'; note?: string; logPath?: string }
   ): Promise<BridgeScheduledJob | null> {
     const job = this.jobs.find((j) => j.id === idOrTaskId || String(j.taskId) === idOrTaskId);
     if (!job) return null;
 
     const now = new Date();
     const nowIso = now.toISOString();
-    this.historyEntries.push({
+    const entry: ScheduleHistoryEntry = {
       id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       jobId: job.id,
       taskId: job.taskId,
@@ -276,12 +432,15 @@ export class SchedulerService {
       scheduledTime: job.scheduledTime,
       recordedAt: nowIso,
       ...(outcome.note ? { note: outcome.note } : {}),
-    });
+      ...(outcome.logPath ? { logPath: outcome.logPath } : {}),
+    };
+    this.historyEntries.push(entry);
     if (this.historyEntries.length > MAX_HISTORY_ENTRIES) {
       this.historyEntries = this.historyEntries.slice(-MAX_HISTORY_ENTRIES);
     }
 
     job.lastTriggeredAt = nowIso;
+    if (outcome.logPath) job.lastLogPath = outcome.logPath;
     delete job.overdueSince;
     if (outcome.status === 'triggered' || outcome.status === 'completed' || outcome.status === 'failed' || outcome.status === 'missed') {
       if (job.cronExpression) {
@@ -298,6 +457,13 @@ export class SchedulerService {
     }
 
     await this.persist();
+    if (this.onJobOutcome) {
+      try {
+        await this.onJobOutcome({ ...job }, { ...entry });
+      } catch {
+        // Alert hooks never block scheduler state updates.
+      }
+    }
     return { ...job };
   }
 }

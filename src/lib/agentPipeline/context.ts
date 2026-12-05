@@ -126,7 +126,7 @@ async function readGuidelineFiles(ctx: PipelineContext): Promise<GuidelineDoc[]>
   // (a) Project folder (relative to the storage root)
   const projectPaths = GUIDELINE_FILENAMES.map((f) => `${ctx.project.folderPath}/${f}`);
   try {
-    const res = await fetch(bridgeClient.getApiUrl('/api/files/read'), {
+    const res = await bridgeClient.fetch('/api/files/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ filePaths: projectPaths })

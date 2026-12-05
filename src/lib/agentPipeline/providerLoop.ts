@@ -1088,7 +1088,7 @@ async function runCliSubscription(req: ToolLoopRequest, tools: ToolDefinition[],
   const estimateSent = () => Math.ceil((systemText.length + conversationHistory.length + toolsInstruction.length) / 3.5);
   /** One CLI call on the conversation so far plus the handoff request (same CLI, model and system prompt: a cached prefix). */
   const summarizeHeadless = async (): Promise<string | null> => {
-    const res = await fetch(bridgeClient.getApiUrl('/api/cli/execute'), {
+    const res = await bridgeClient.fetch('/api/cli/execute', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1146,7 +1146,7 @@ async function runCliSubscription(req: ToolLoopRequest, tools: ToolDefinition[],
     // stale per-provider key), or it bills that key instead and fails with "invalid API key".
     const cliEnv: Record<string, string> = {};
 
-    const res = await fetch(bridgeClient.getApiUrl('/api/cli/execute'), {
+    const res = await bridgeClient.fetch('/api/cli/execute', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

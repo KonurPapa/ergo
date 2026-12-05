@@ -292,7 +292,7 @@ export interface CliSessionContext {
 /** A session's usage and, from bridge protocol 8, the size of its conversation now. */
 export async function fetchCliSessionReading(sessionId: string): Promise<{ usage: TokenUsage; context?: CliSessionContext } | null> {
   try {
-    const res = await fetch(bridgeClient.getApiUrl(`/api/pty/usage?sessionId=${encodeURIComponent(sessionId)}`));
+    const res = await bridgeClient.fetch(`/api/pty/usage?sessionId=${encodeURIComponent(sessionId)}`);
     if (!res.ok) return null;
     const u = (await res.json())?.usage;
     if (!u || typeof u.inputTokens !== 'number') return null;
@@ -3902,7 +3902,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
       const failToast = () =>
         depsRef.current.showToast({
           type: 'error',
-          title: !res.ok && res.bridgeProblem ? 'Ergo Bridge needs fixing' : 'Agent failed to start',
+          title: !res.ok && res.bridgeProblem ? 'Ergo Desktop Helper needs fixing' : 'Agent failed to start',
           message: `"${task.title}": ${res.error}`,
           duration: 8000,
         });

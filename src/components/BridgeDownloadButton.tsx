@@ -37,7 +37,7 @@ export const BridgeDownloadButton: React.FC<BridgeDownloadButtonProps> = ({ subt
         style={{ ...layoutOnly(style), color: 'var(--ink-disabled)', cursor: 'not-allowed' }}
       >
         <Icon icon={Download} size="sm" />
-        Ergo Bridge for {download.platform} is coming soon
+        Ergo Desktop Helper for {download.platform} is coming soon
       </span>
     );
   }
@@ -49,7 +49,7 @@ export const BridgeDownloadButton: React.FC<BridgeDownloadButtonProps> = ({ subt
       style={{ textDecoration: 'none', ...layoutOnly(style) }}
     >
       <Icon icon={Download} size="sm" />
-      Download Ergo Bridge for {download.platform}
+      Download Ergo Desktop Helper for {download.platform}
     </a>
   );
 };

@@ -24,6 +24,7 @@ import {
   commitRunAndPr,
   fetchRunCheckpoints,
   fetchRunDiff,
+  fetchRunImageDiff,
   mergeRunWorktree,
   openFileRef,
   openRunFileDiff,
@@ -40,6 +41,7 @@ import { askConfirm, Badge, Banner, Button, Dialog, EmptyState, Field, Icon, Ico
 type DiffViewMode = 'unified' | 'split';
 
 const STATUS_ICON = { added: FilePlus, deleted: FileMinus, modified: FileDiff, changed: FileDiff } as const;
+const IMAGE_DIFF_EXT_RE = /\.(png|jpe?g|webp|gif|svg)$/i;
 
 function splitPath(p: string): { dir: string; name: string } {
   const i = p.lastIndexOf('/');
@@ -186,6 +188,9 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
   const [prBody, setPrBody] = useState('');
   const [isCommitting, setIsCommitting] = useState(false);
   const [loadedSingleDiffs, setLoadedSingleDiffs] = useState<Record<string, string>>({});
+  const [imageDiffMap, setImageDiffMap] = useState<Record<string, { before?: string | null; after?: string | null; loading?: boolean }>>({});
+  const [imageCompareMode, setImageCompareMode] = useState<'side' | 'slider'>('side');
+  const [imageBlend, setImageBlend] = useState(50);
   /** path → labels of the run steps (checkpoints) that changed it: the zero-token "why" for each file. */
   const [stepsByPath, setStepsByPath] = useState<Record<string, string[]>>({});
 
@@ -236,6 +241,24 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
   useEffect(() => {
     if (open && initialFile) setSelectedFile(initialFile);
   }, [open, initialFile]);
+
+  useEffect(() => {
+    if (!open || !runId || !selectedFile || !payload) return;
+    if (!IMAGE_DIFF_EXT_RE.test(selectedFile)) return;
+    if (imageDiffMap[selectedFile]) return;
+    let cancelled = false;
+    setImageDiffMap((prev) => ({ ...prev, [selectedFile]: { loading: true } }));
+    void fetchRunImageDiff(runId, selectedFile, { fromTree, toTree, root }).then((res) => {
+      if (cancelled) return;
+      setImageDiffMap((prev) => ({
+        ...prev,
+        [selectedFile]: { before: res.beforeDataUrl ?? null, after: res.afterDataUrl ?? null, loading: false },
+      }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, runId, selectedFile, payload, fromTree, toTree, root, imageDiffMap]);
 
   // Lazy-fetch individual file diff if the bulk payload truncated total diff size.
   useEffect(() => {
@@ -578,7 +601,89 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
                 </div>
 
                 <div className="eg-diff-well">
-                  {activeFile.binary || parsed.isBinary ? (
+                  {(activeFile.binary || parsed.isBinary) && IMAGE_DIFF_EXT_RE.test(activeFile.path) ? (
+                    (() => {
+                      const imgEntry = imageDiffMap[activeFile.path];
+                      if (!imgEntry || imgEntry.loading) {
+                        return (
+                          <div className="eg-diff-inline-state">
+                            <Loader2 size={14} className="spin-animate" />
+                            <span>Loading visual image diff…</span>
+                          </div>
+                        );
+                      }
+                      if (!imgEntry.before && !imgEntry.after) {
+                        return <div className="eg-diff-inline-state">Image preview unavailable (empty or &gt;5 MB).</div>;
+                      }
+                      return (
+                        <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                          <div className="eg-hstack" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                            <SegmentedControl
+                              label="Image compare mode"
+                              value={imageCompareMode}
+                              onChange={setImageCompareMode}
+                              options={[
+                                { id: 'side', label: 'Side-by-Side' },
+                                { id: 'slider', label: 'Opacity Slider' },
+                              ]}
+                            />
+                            {imageCompareMode === 'slider' && (
+                              <label className="eg-hstack" style={{ gap: 8, fontSize: 12, color: 'var(--ink-muted)' }}>
+                                <span>Before / After ({imageBlend}%)</span>
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={100}
+                                  value={imageBlend}
+                                  onChange={(e) => setImageBlend(Number(e.target.value))}
+                                  aria-label="Image diff opacity"
+                                />
+                              </label>
+                            )}
+                          </div>
+                          {imageCompareMode === 'side' ? (
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                              <div style={{ border: '1px solid var(--line-soft)', borderRadius: 8, padding: 10 }}>
+                                <div style={{ fontSize: 11, color: 'var(--ink-subtle)', marginBottom: 6 }}>Before</div>
+                                {imgEntry.before ? (
+                                  <img src={imgEntry.before} alt="Before" style={{ maxWidth: '100%', maxHeight: 380, objectFit: 'contain' }} />
+                                ) : (
+                                  <div className="eg-diff-inline-state">(Did not exist before run)</div>
+                                )}
+                              </div>
+                              <div style={{ border: '1px solid var(--line-soft)', borderRadius: 8, padding: 10 }}>
+                                <div style={{ fontSize: 11, color: 'var(--ink-subtle)', marginBottom: 6 }}>After</div>
+                                {imgEntry.after ? (
+                                  <img src={imgEntry.after} alt="After" style={{ maxWidth: '100%', maxHeight: 380, objectFit: 'contain' }} />
+                                ) : (
+                                  <div className="eg-diff-inline-state">(Deleted)</div>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <div style={{ position: 'relative', border: '1px solid var(--line-soft)', borderRadius: 8, padding: 10, minHeight: 220, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                              {imgEntry.before && (
+                                <img src={imgEntry.before} alt="Before" style={{ maxWidth: '100%', maxHeight: 400, objectFit: 'contain' }} />
+                              )}
+                              {imgEntry.after && (
+                                <img
+                                  src={imgEntry.after}
+                                  alt="After"
+                                  style={{
+                                    position: imgEntry.before ? 'absolute' : 'relative',
+                                    maxWidth: 'calc(100% - 20px)',
+                                    maxHeight: 400,
+                                    objectFit: 'contain',
+                                    opacity: imageBlend / 100,
+                                  }}
+                                />
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()
+                  ) : activeFile.binary || parsed.isBinary ? (
                     <div className="eg-diff-inline-state">Binary file — line-by-line diff is not available.</div>
                   ) : parsed.hunks.length === 0 ? (
                     <div className="eg-diff-inline-state">No textual differences in this file.</div>
@@ -630,7 +735,19 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
                             row.isHunk ? (
                               <tr key={`sh-${rIdx}`} className="eg-diff-row is-hunk">
                                 <td className="eg-diff-code" colSpan={6}>
-                                  {row.hunkHeader}
+                                  <div className="eg-hstack" style={{ justifyContent: 'space-between' }}>
+                                    <span>{row.hunkHeader}</span>
+                                    {activeFile.status === 'modified' && row.hunk && row.hunkIndex !== undefined && (
+                                      <IconButton
+                                        icon={Undo2}
+                                        size="sm"
+                                        label="Discard this hunk"
+                                        title="Discard this hunk"
+                                        disabled={Boolean(active) || revertingHunk === row.hunkIndex}
+                                        onClick={() => void handleDiscardHunk(activeFile, row.hunk!, row.hunkIndex!)}
+                                      />
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             ) : (

@@ -18,18 +18,18 @@ export function isBridgeSideError(message: string | null | undefined): boolean {
 
 /** What an agent start that failed for a bridge-side reason reports, in place of the technical error. */
 export const BRIDGE_FAILURE_SUMMARY =
-  "Ergo Bridge on this computer couldn't start the agent. This is a problem with the Ergo Bridge app, not with your task: follow the steps at the top of the screen to fix it.";
+  "Ergo Desktop Helper on this computer couldn't start the agent. This is a problem with the Ergo Desktop Helper app, not with your task: follow the steps at the top of the screen to fix it.";
 
 /** The cause of a bridge-side error in plain words. */
 export function explainBridgeError(message: string): string {
   const glibc = message.match(/GLIBC_(\d+\.\d+)/);
   if (glibc) {
-    return `This copy of Ergo Bridge was built for a newer version of Linux than this computer has (it needs glibc ${glibc[1]}).`;
+    return `This copy of Ergo Desktop Helper was built for a newer version of Linux than this computer has (it needs glibc ${glibc[1]}).`;
   }
   if (/NODE_MODULE_VERSION|did not self-register|wrong ELF class|invalid ELF|not a valid Win32|incompatible architecture/i.test(message)) {
-    return 'Part of Ergo Bridge was built for a different kind of computer than this one.';
+    return 'Part of Ergo Desktop Helper was built for a different kind of computer than this one.';
   }
-  return 'The part of Ergo Bridge that starts agents failed to load.';
+  return 'The part of Ergo Desktop Helper that starts agents failed to load.';
 }
 
 /** Compares dotted version numbers ("0.10.0" > "0.9.2"); non-numeric parts count as 0. */

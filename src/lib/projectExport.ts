@@ -174,3 +174,39 @@ export async function buildProjectZipBlob(input: ProjectExportInput): Promise<Bl
   );
   return zip.generateAsync({ type: 'blob' });
 }
+
+/**
+ * Prints or saves the executive HTML report as PDF using the browser/Electron print dialog
+ * via a hidden offscreen iframe.
+ */
+export function printExecutiveReport(input: ProjectExportInput): void {
+  if (typeof document === 'undefined') return;
+  const html = buildExecutiveHtmlReport(input);
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(iframe);
+
+  const cleanup = () => {
+    setTimeout(() => {
+      try {
+        iframe.remove();
+      } catch {}
+    }, 1000);
+  };
+
+  iframe.onload = () => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } finally {
+      cleanup();
+    }
+  };
+  iframe.srcdoc = html;
+}

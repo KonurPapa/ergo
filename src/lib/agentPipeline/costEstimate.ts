@@ -5,7 +5,7 @@ import { findModelPrice, resolveAliasModelId } from '../modelCatalog/pricing';
 import { PRICE_SNAPSHOT } from '../modelCatalog/priceSnapshot';
 import type { ModelCatalog } from '../modelCatalog/types';
 import { blendedPrice } from './autoRouter';
-import { resolveModelForRole } from './contracts';
+import { resolveModelForRole, runningTaskUsage, type PipelineContext } from './contracts';
 
 export interface CostEstimate {
   minUsd: number;
@@ -100,4 +100,54 @@ export function formatCostRange(est: Pick<CostEstimate, 'minUsd' | 'maxUsd' | 'i
   const fmt = (n: number) => (n < 0.01 ? `<$0.01` : n < 1 ? `$${n.toFixed(2)}` : `$${n.toFixed(2)}`);
   const range = `${fmt(est.minUsd)}–${fmt(est.maxUsd)}`;
   return est.isSubscription ? `~${range} API value (covered by subscription)` : `~${range} est.`;
+}
+
+/**
+ * Shared single-flight spend-cap checker used by both primary runs (`index.ts`) and follow-ups (`continuation.ts`).
+ * Accounts for `baseUsage.costUsd` via `runningTaskUsage(ctx)`.
+ */
+export function createSpendCapChecker(ctx: PipelineContext): () => Promise<boolean> {
+  let pendingCapCheck: Promise<boolean> | null = null;
+  return async (): Promise<boolean> => {
+    const cap = ctx.activeCostCapUsd;
+    if (!cap || cap <= 0) return true;
+    const spent = runningTaskUsage(ctx).costUsd ?? 0;
+    if (spent < cap) return true;
+    if (pendingCapCheck) return pendingCapCheck;
+    pendingCapCheck = (async () => {
+      try {
+        ctx.emit({
+          id: `step-spend-cap-${Date.now().toString(36)}`,
+          stage: 'human_input',
+          title: `Spend cap reached ($${spent.toFixed(3)} / $${cap.toFixed(2)})`,
+          detail: 'Waiting for your decision to raise the spend cap or stop the run.',
+          status: 'warning',
+        });
+        if (!ctx.onRequestHumanInput) return false;
+        const answer = await ctx.onRequestHumanInput({
+          id: `cap-${Date.now()}`,
+          taskId: ctx.task.id,
+          question: `This run has reached its $${cap.toFixed(2)} spend cap ($${spent.toFixed(3)} spent). Raise the cap to continue, or stop now?`,
+          options: ['Add $1.00 to cap', 'Add $5.00 to cap', 'Stop run'],
+        });
+        if (/\$1/i.test(answer)) {
+          ctx.activeCostCapUsd = cap + 1;
+          return true;
+        }
+        if (/\$5/i.test(answer)) {
+          ctx.activeCostCapUsd = cap + 5;
+          return true;
+        }
+        const custom = Number(answer.replace(/[^0-9.]/g, ''));
+        if (Number.isFinite(custom) && custom > 0 && !/stop/i.test(answer)) {
+          ctx.activeCostCapUsd = cap + custom;
+          return true;
+        }
+        return false;
+      } finally {
+        pendingCapCheck = null;
+      }
+    })();
+    return pendingCapCheck;
+  };
 }

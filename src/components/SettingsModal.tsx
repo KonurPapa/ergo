@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { askConfirm } from './ui/askDialogs';
 import { type ProjectData, type FolderMetadata, type AgentPipelineOptions, type ModelDataSettings, type AutocompleteSettings, type TaskItem } from '../types';
 import type { ExportBriefLike } from '../lib/projectExport';
-import { ProjectUsagePanel } from './ProjectUsagePanel';
+import { ProjectUsagePanel, type ProjectUsageSummaryEntry } from './ProjectUsagePanel';
 import { Button, IconButton, Input, Switch, SegmentedControl, SettingsGroup, SettingsRow, StatusDot } from './ui';
 import { isAirGapMode, setAirGapMode } from '../lib/airGap';
 import { setProjectDisplayName } from '../lib/projectNames';
@@ -88,6 +88,7 @@ export interface SettingsModalProps {
   onOpenRawMarkdownModal?: () => void;
   tasks?: TaskItem[];
   briefs?: ExportBriefLike[];
+  allProjectsUsage?: ProjectUsageSummaryEntry[];
   /** Takes the open project off Ergo's list (App asks first; its files are kept). */
   onRemoveProject?: () => void;
   /** Local AI model preference; 'unset' behaves like cloud. */
@@ -107,7 +108,7 @@ function priceSourceText(catalog: ModelCatalog): string {
   const age = formatCatalogAge(catalog.fetchedAt);
   if (catalog.sources.prices === 'litellm') return `Live prices from LiteLLM${age ? `, updated ${age}` : ''}.`;
   if (catalog.sources.prices === 'litellm-cache') return `Prices from LiteLLM, cached${age ? ` ${age}` : ''} (couldn't refresh).`;
-  return `Bridge offline: using bundled prices${snapshotDate(catalog.fetchedAt)}.`;
+  return `Desktop Helper offline: using bundled prices${snapshotDate(catalog.fetchedAt)}.`;
 }
 
 /**
@@ -444,6 +445,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenRawMarkdownModal,
   tasks = [],
   briefs = [],
+  allProjectsUsage,
   localModelMode = 'unset',
   onSetLocalModelMode,
   tinyCloudModelLabel,
@@ -641,6 +643,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         onOpenRawMarkdownModal={onOpenRawMarkdownModal}
         tasks={tasks}
         briefs={briefs}
+        allProjectsUsage={allProjectsUsage}
         onRemoveProject={onRemoveProject}
         bridgeStatus={bridgeStatus}
         bridgeUrlInput={bridgeUrlInput}
@@ -706,7 +709,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Laptop size={16} color="var(--accent-primary)" />
-                    <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>Ergo Bridge</span>
+                    <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>Ergo Desktop Helper</span>
                   </div>
                   <span
                     className={`badge ${bridgeStatus.isConnected ? 'badge-done' : 'badge-warning'}`}
@@ -733,7 +736,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 ) : (
                   <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: 0 }}>
-                    Ergo Bridge runs on Windows, macOS and Linux computers. Open Ergo on one of those to connect it.
+                    Ergo Desktop Helper runs on Windows, macOS and Linux computers. Open Ergo on one of those to connect it.
                   </p>
                 )}
               </div>
@@ -1001,7 +1004,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <Laptop size={15} color="var(--accent-primary)" />
                   <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-bright)' }}>
-                    Local Device Bridge
+                    Ergo Desktop Helper
                   </span>
                   <span
                     className={`badge ${bridgeStatus.isConnected ? 'badge-done' : ''}`}
@@ -1705,6 +1708,7 @@ interface EmbeddedSettingsSectionProps {
   onOpenRawMarkdownModal?: () => void;
   tasks?: TaskItem[];
   briefs?: ExportBriefLike[];
+  allProjectsUsage?: ProjectUsageSummaryEntry[];
   onRemoveProject?: () => void;
   bridgeStatus: BridgeStatus;
   bridgeUrlInput: string;
@@ -1830,12 +1834,12 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
     const connected = p.bridgeStatus.isConnected;
     return (
       <>
-        <SettingsGroup title="Ergo Bridge">
+        <SettingsGroup title="Ergo Desktop Helper">
           <SettingsRow
             title={
               <span className="eg-settings-inline">
                 <StatusDot state={connected ? 'success' : p.bridgeStatus.isChecking ? 'live' : 'warning'} />
-                {connected ? 'Connected' : p.bridgeStatus.isChecking ? 'Connecting' : 'Bridge unreachable'}
+                {connected ? 'Connected' : p.bridgeStatus.isChecking ? 'Connecting' : 'Helper unreachable'}
               </span>
             }
             help={
@@ -1843,14 +1847,14 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
                 ? `Connected to this computer at ${p.bridgeStatus.url}. Ergo can reach your local files and run agents here.`
                 : download
                   ? 'A small app that lets Ergo reach your files and run agents on this computer. Install it once; it starts with your computer and Ergo connects to it automatically. Tasks still save while it is away.'
-                  : 'Ergo Bridge runs on Windows, macOS and Linux. Open Ergo on one of those to connect it.'
+                  : 'Ergo Desktop Helper runs on Windows, macOS and Linux. Open Ergo on one of those to connect it.'
             }
           >
             {download && (
               <div className="eg-settings-actions">
                 {!connected && (
                   <a className="eg-btn eg-btn-ghost eg-btn-sm" href={BRIDGE_LAUNCH_URL}>
-                    Open bridge
+                    Open helper
                   </a>
                 )}
                 <BridgeDownloadButton subtle={connected} size="sm" />
@@ -1864,12 +1868,12 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
         </SettingsGroup>
         <SettingsGroup title="Address">
           <SettingsRow
-            title="Bridge address"
+            title="Helper address"
             help={
               p.bridgeNotice ? (
                 <span className={p.bridgeNotice.type === 'success' ? 'eg-settings-ok' : 'eg-settings-bad'}>{p.bridgeNotice.text}</span>
               ) : (
-                'Where Ergo looks for the bridge. Change it only if you run the bridge on another port.'
+                'Where Ergo looks for the Desktop Helper. Change it only if you run it on another port.'
               )
             }
           >
@@ -1879,7 +1883,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
                 value={p.bridgeUrlInput}
                 onChange={(e) => p.setBridgeUrlInput(e.target.value)}
                 placeholder="http://localhost:5173"
-                aria-label="Bridge address"
+                aria-label="Helper address"
                 style={{ width: 220 }}
               />
               <Button size="sm" icon={RefreshCw} onClick={p.onTestBridge} disabled={p.isTestingBridge}>
@@ -2080,6 +2084,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
         folderSlug={p.activeProject.folderPath ? p.activeProject.folderPath.replace(/^projects\//, '') : p.activeProject.id}
         tasks={p.tasks || []}
         briefs={p.briefs || []}
+        allProjects={p.allProjectsUsage}
       />
 
       <SettingsGroup title="Editor">

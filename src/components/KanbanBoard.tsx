@@ -7,11 +7,18 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AnyExtension } from '@tiptap/core';
-import { Calendar, Check, Edit2, Flame, ListChecks, MoreHorizontal, PanelRightOpen, Play, Plus, Square, Tag, Trash2, User } from 'lucide-react';
+import { Calendar, Check, Edit2, Flame, ListChecks, MoreHorizontal, PanelRightOpen, Play, Plus, Search, Square, Tag, Trash2, User, X } from 'lucide-react';
 import type { AgentContextItem, HumanInputPrompt, SpawnedSession, SwimLaneDoc, TaskItem } from '../types';
 import { parseSwimLaneMarkdown } from '../lib/parser';
 import { appendTask, moveTaskWithinLane, setTaskDone } from '../lib/laneTaskOps';
 import { resolveHeaderColor } from '../lib/headerColors';
+import {
+  EMPTY_KANBAN_FILTER,
+  collectBoardFacets,
+  filterKanbanTasks,
+  isKanbanFilterActive,
+  type KanbanFilterState,
+} from '../lib/kanbanFilters';
 import { Badge, Button, IconButton, Input, MenuButton, RunState, askConfirm, askText, cx } from './ui';
 import { isAgentWorking } from './AgentSessionTabs';
 import { useAgentActivity, useTick } from '../hooks/useAgentActivity';
@@ -243,7 +250,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     if (next !== md) writeLane(lane.id, next);
   };
 
-  // Keyboard: ⌥↑ / ⌥↓ moves a focused card within its column.
+  // ── Search & metadata filters ──
+  const [filter, setFilter] = useState<KanbanFilterState>(EMPTY_KANBAN_FILTER);
+  const allBoardTasks = useMemo(() => {
+    const out: TaskItem[] = [];
+    for (const l of lanes) out.push(...(tasksByLane.get(l.id) || []));
+    return out;
+  }, [lanes, tasksByLane]);
+  const facets = useMemo(() => collectBoardFacets(allBoardTasks), [allBoardTasks]);
+  const filterActive = isKanbanFilterActive(filter);
+
+  // Keyboard: ⌥↑ / ⌥↓ moves a focused card within its column; ⌥← / ⌥→ moves it across lanes.
   const moveByKey = (lane: SwimLaneDoc, task: TaskItem, dir: -1 | 1) => {
     const list = tasksByLane.get(lane.id) || [];
     const visible = hideDone ? list.filter((t) => !t.isDone) : list;
@@ -258,14 +275,113 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     requestAnimationFrame(() => (document.querySelector(`[data-card-anchor="${task.anchorId}"]`) as HTMLElement | null)?.focus());
   };
 
+  const moveToLane = (fromLane: SwimLaneDoc, task: TaskItem, toLaneId: string) => {
+    if (!onMoveTaskToLane || isPinned(task) || toLaneId === fromLane.id) return;
+    const moved = onMoveTaskToLane(task.id, toLaneId, null);
+    if (moved) {
+      requestAnimationFrame(() => {
+        const el =
+          (document.querySelector(`[data-task-id="${String(task.id)}"]`) as HTMLElement | null) ||
+          (task.anchorId ? (document.querySelector(`[data-card-anchor="${task.anchorId}"]`) as HTMLElement | null) : null);
+        el?.focus();
+      });
+    }
+  };
+
+  const moveLaneByKey = (lane: SwimLaneDoc, task: TaskItem, dir: -1 | 1) => {
+    if (!onMoveTaskToLane || isPinned(task)) return;
+    const laneIdx = lanes.findIndex((l) => l.id === lane.id);
+    const target = lanes[laneIdx + dir];
+    if (!target) return;
+    moveToLane(lane, task, target.id);
+  };
+
   return (
-    <div className="eg-board" role="list" aria-label="Board">
-      {lanes.map((lane) => (
+    <div className="eg-board-wrap">
+      <div className="eg-kbar" role="region" aria-label="Filter board tasks">
+        <div className="eg-kbar-search">
+          <Search size={13} strokeWidth={1.75} className="eg-kbar-search-icon" aria-hidden="true" />
+          <Input
+            value={filter.query}
+            onChange={(e) => setFilter((f) => ({ ...f, query: e.target.value }))}
+            placeholder="Filter tasks…"
+            aria-label="Filter board tasks"
+          />
+        </div>
+        {(facets.priorities.length > 0 || facets.owners.length > 0 || facets.tags.length > 0 || facets.hasAnyDueDate) && (
+          <div className="eg-kbar-chips">
+            {facets.priorities.map((p) => {
+              const active = filter.priority === p;
+              return (
+                <button
+                  key={`pri-${p}`}
+                  type="button"
+                  className={cx('eg-kchip', active && 'is-active')}
+                  onClick={() => setFilter((f) => ({ ...f, priority: active ? '' : p }))}
+                >
+                  <Flame size={11} strokeWidth={1.75} aria-hidden="true" />
+                  {p}
+                </button>
+              );
+            })}
+            {facets.owners.slice(0, 6).map((owner) => {
+              const active = filter.owner === owner;
+              return (
+                <button
+                  key={`own-${owner}`}
+                  type="button"
+                  className={cx('eg-kchip', active && 'is-active')}
+                  onClick={() => setFilter((f) => ({ ...f, owner: active ? '' : owner }))}
+                >
+                  <User size={11} strokeWidth={1.75} aria-hidden="true" />@{owner}
+                </button>
+              );
+            })}
+            {facets.tags.slice(0, 6).map((tg) => {
+              const active = filter.tag === tg;
+              return (
+                <button
+                  key={`tag-${tg}`}
+                  type="button"
+                  className={cx('eg-kchip', active && 'is-active')}
+                  onClick={() => setFilter((f) => ({ ...f, tag: active ? '' : tg }))}
+                >
+                  <Tag size={11} strokeWidth={1.75} aria-hidden="true" />#{tg}
+                </button>
+              );
+            })}
+            {facets.hasAnyDueDate && (
+              <button
+                type="button"
+                className={cx('eg-kchip', filter.onlyWithDueDate && 'is-active')}
+                onClick={() => setFilter((f) => ({ ...f, onlyWithDueDate: !f.onlyWithDueDate }))}
+              >
+                <Calendar size={11} strokeWidth={1.75} aria-hidden="true" />
+                Due date
+              </button>
+            )}
+          </div>
+        )}
+        {filterActive && (
+          <Button variant="ghost" size="sm" icon={X} onClick={() => setFilter(EMPTY_KANBAN_FILTER)}>
+            Clear
+          </Button>
+        )}
+      </div>
+      <div className="eg-board" role="list" aria-label="Board">
+      {lanes.map((lane) => {
+        const rawTasks = tasksByLane.get(lane.id) || [];
+        const filteredTasks = filterActive ? filterKanbanTasks(rawTasks, filter) : rawTasks;
+        const otherLanes = lanes
+          .filter((l) => l.id !== lane.id)
+          .map((l) => ({ id: l.id, title: laneDisplayName(l) }));
+        return (
         <KanbanColumn
           key={lane.id}
           lane={lane}
-          tasks={tasksByLane.get(lane.id) || []}
+          tasks={filteredTasks}
           totalLanes={lanes.length}
+          otherLanes={otherLanes}
           hideDone={hideDone}
           onToggleHideDone={onToggleHideDone}
           selectedTaskId={selectedTaskId}
@@ -303,6 +419,9 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           onOpenCard={(task) => openTaskCard(lane, task)}
           onToggleDone={(task) => toggleDone(lane, task)}
           onMoveByKey={(task, dir) => moveByKey(lane, task, dir)}
+          onMoveLaneByKey={onMoveTaskToLane ? (task, dir) => moveLaneByKey(lane, task, dir) : undefined}
+          onMoveToLane={onMoveTaskToLane ? (task, toLaneId) => moveToLane(lane, task, toLaneId) : undefined}
+          isTaskPinned={isPinned}
           onRunTask={onRunTask}
           onStopTask={onStopTask}
           onOpenTaskDetail={onOpenTaskDetail}
@@ -314,7 +433,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           onRename={onRenameSwimLane ? (title) => onRenameSwimLane(lane.id, title) : undefined}
           onDelete={onDeleteSwimLane && lanes.length > 1 ? () => onDeleteSwimLane(lane.id) : undefined}
         />
-      ))}
+        );
+      })}
       {onAddSwimLane && (
         <div className="eg-board-add">
           <Button variant="ghost" size="sm" icon={Plus} onClick={() => onAddSwimLane(lanes[lanes.length - 1]?.id)}>
@@ -355,6 +475,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           onClose={() => setOpenCard(null)}
         />
       )}
+      </div>
     </div>
   );
 };
@@ -365,6 +486,7 @@ interface KanbanColumnProps {
   lane: SwimLaneDoc;
   tasks: TaskItem[];
   totalLanes: number;
+  otherLanes: Array<{ id: string; title: string }>;
   hideDone: boolean;
   onToggleHideDone: () => void;
   selectedTaskId?: Id | null;
@@ -380,6 +502,9 @@ interface KanbanColumnProps {
   onOpenCard: (task: TaskItem) => void;
   onToggleDone: (task: TaskItem) => void;
   onMoveByKey: (task: TaskItem, dir: -1 | 1) => void;
+  onMoveLaneByKey?: (task: TaskItem, dir: -1 | 1) => void;
+  onMoveToLane?: (task: TaskItem, toLaneId: string) => void;
+  isTaskPinned: (task: TaskItem) => boolean;
   onRunTask?: (task: TaskItem) => void;
   onStopTask?: (task: TaskItem) => void;
   onOpenTaskDetail?: (taskId: Id) => void;
@@ -392,6 +517,7 @@ interface KanbanColumnProps {
 const KanbanColumn: React.FC<KanbanColumnProps> = ({
   lane,
   tasks,
+  otherLanes,
   hideDone,
   onToggleHideDone,
   selectedTaskId,
@@ -406,6 +532,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = ({
   onOpenCard,
   onToggleDone,
   onMoveByKey,
+  onMoveLaneByKey,
+  onMoveToLane,
+  isTaskPinned,
   onRunTask,
   onStopTask,
   onOpenTaskDetail,
@@ -492,11 +621,15 @@ const KanbanColumn: React.FC<KanbanColumnProps> = ({
               run={runOf(task)}
               selected={selectedTaskId != null && String(selectedTaskId) === String(task.id)}
               isDragging={!!dragging && dragging.anchorId === task.anchorId && dragging.laneId === lane.id}
+              otherLanes={otherLanes}
+              canMoveLane={!isTaskPinned(task) && !!onMoveToLane && otherLanes.length > 0}
               onDragStart={(e) => onDragStartCard(task, e)}
               onDragEnd={onDragEndCard}
               onOpen={() => onOpenCard(task)}
               onToggleDone={() => onToggleDone(task)}
               onMoveByKey={(dir) => onMoveByKey(task, dir)}
+              onMoveLaneByKey={onMoveLaneByKey ? (dir) => onMoveLaneByKey(task, dir) : undefined}
+              onMoveToLane={onMoveToLane ? (toLaneId) => onMoveToLane(task, toLaneId) : undefined}
               onRun={onRunTask ? () => onRunTask(task) : undefined}
               onStop={onStopTask ? () => onStopTask(task) : undefined}
               onOpenBrief={onOpenTaskDetail ? () => onOpenTaskDetail(task.id) : undefined}
@@ -545,11 +678,15 @@ interface KanbanCardProps {
   run: CardRun | null;
   selected: boolean;
   isDragging: boolean;
+  otherLanes: Array<{ id: string; title: string }>;
+  canMoveLane: boolean;
   onDragStart: (e: React.DragEvent) => void;
   onDragEnd: () => void;
   onOpen: () => void;
   onToggleDone: () => void;
   onMoveByKey: (dir: -1 | 1) => void;
+  onMoveLaneByKey?: (dir: -1 | 1) => void;
+  onMoveToLane?: (toLaneId: string) => void;
   onRun?: () => void;
   onStop?: () => void;
   onOpenBrief?: () => void;
@@ -560,11 +697,15 @@ const KanbanCard: React.FC<KanbanCardProps> = ({
   run,
   selected,
   isDragging,
+  otherLanes,
+  canMoveLane,
   onDragStart,
   onDragEnd,
   onOpen,
   onToggleDone,
   onMoveByKey,
+  onMoveLaneByKey,
+  onMoveToLane,
   onRun,
   onStop,
   onOpenBrief,
@@ -595,6 +736,9 @@ const KanbanCard: React.FC<KanbanCardProps> = ({
         } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
           e.preventDefault();
           onMoveByKey(e.key === 'ArrowUp' ? -1 : 1);
+        } else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && onMoveLaneByKey) {
+          e.preventDefault();
+          onMoveLaneByKey(e.key === 'ArrowLeft' ? -1 : 1);
         }
       }}
     >
@@ -666,6 +810,20 @@ const KanbanCard: React.FC<KanbanCardProps> = ({
 
       <div className="eg-kcard-acts" onClick={stop} onKeyDown={stop}>
         {onOpenBrief && <IconButton icon={PanelRightOpen} size="sm" label={`Open brief (${MOD}J)`} onClick={onOpenBrief} />}
+        {canMoveLane && onMoveToLane && (
+          <MenuButton
+            align="end"
+            width={190}
+            items={[
+              { section: 'Move to list' },
+              ...otherLanes.map((l) => ({
+                label: l.title,
+                onSelect: () => onMoveToLane(l.id),
+              })),
+            ]}
+            trigger={(p) => <IconButton {...p} icon={MoreHorizontal} size="sm" label="Move to list" />}
+          />
+        )}
         {running
           ? onStop && <IconButton icon={Square} size="sm" label="Stop run" onClick={onStop} />
           : onRun && !task.isDone && <IconButton icon={Play} size="sm" label={`Run (${SHIFT}${MOD}↵)`} onClick={onRun} />}

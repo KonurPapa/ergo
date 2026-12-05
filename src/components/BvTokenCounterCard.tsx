@@ -199,7 +199,7 @@ function usePlanUsage(cli: string | undefined, enabled: boolean): PlanUsage | nu
     if (!enabled || !cli) return;
     let alive = true;
     const load = () =>
-      fetch(bridgeClient.getApiUrl(`/api/cli/plan-usage?cli=${encodeURIComponent(cli)}`))
+      bridgeClient.fetch(`/api/cli/plan-usage?cli=${encodeURIComponent(cli)}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => alive && setUsage(d && d.available ? d : null))
         .catch(() => { });

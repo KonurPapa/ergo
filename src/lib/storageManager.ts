@@ -292,7 +292,7 @@ export class StorageManager {
   }
 
   private apiFetch(endpoint: string, init?: RequestInit): Promise<Response> {
-    return fetch(bridgeClient.getApiUrl(endpoint), init);
+    return bridgeClient.fetch(endpoint, init);
   }
 
   /**

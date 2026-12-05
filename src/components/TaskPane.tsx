@@ -2495,7 +2495,7 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
               storageManager.saveMediaFile(folderPath, file).then((relPath) => {
                 if (!view || view.isDestroyed) return;
                 const src = relPath
-                  ? bridgeClient.getApiUrl(`/api/media/${relPath}`)
+                  ? bridgeClient.getAuthenticatedUrl(`/api/media/${relPath}`)
                   : URL.createObjectURL(file); // fallback: blob URL (in-memory only)
                 insertTaskImage(view, { src, alt: file.name || 'Pasted screenshot' });
               }).catch(() => {
@@ -2850,7 +2850,7 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
         storageManager.saveMediaFile(folderPath, file).then((relPath) => {
           if (!capturedEditor || capturedEditor.isDestroyed) return;
           const src = relPath
-            ? bridgeClient.getApiUrl(`/api/media/${relPath}`)
+            ? bridgeClient.getAuthenticatedUrl(`/api/media/${relPath}`)
             : URL.createObjectURL(file);
           insertTaskImage(capturedEditor.view, { src, alt: file.name || 'Attached screenshot' });
         }).catch(() => {

@@ -21,29 +21,10 @@ import {
 } from './contracts';
 import { FILE_MUTATING_TOOL_NAMES, FILE_WRITING_TOOL_NAMES, MUTATING_TOOL_NAMES, extractTargetPath } from './toolSchemas';
 import { type FileLockRegistry, normalizePath, pathWithin, pathsRefer } from './bible';
+import { commandTouchesBlockedSecretPath, isBlockedSecretPath, redactSecrets } from '../secretPaths';
+import { evaluateCommandPolicy } from '../commandPolicy';
 
-const SECRET_PATTERNS: Array<{ re: RegExp; replacement: string }> = [
-  { re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, replacement: '[REDACTED_PRIVATE_KEY]' },
-  { re: /\bsk-ant-[A-Za-z0-9_-]{12,}\b/g, replacement: '[REDACTED_ANTHROPIC_KEY]' },
-  { re: /\bsk-(?:proj-|svcacct-|live-|test-)?[A-Za-z0-9_-]{20,}\b/g, replacement: '[REDACTED_API_KEY]' },
-  { re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, replacement: '[REDACTED_GITHUB_TOKEN]' },
-  { re: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, replacement: '[REDACTED_GITHUB_PAT]' },
-  { re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, replacement: '[REDACTED_SLACK_TOKEN]' },
-  { re: /\b(?:ntn|secret)_[A-Za-z0-9]{20,}\b/g, replacement: '[REDACTED_NOTION_TOKEN]' },
-  { re: /\blin_api_[A-Za-z0-9]{20,}\b/g, replacement: '[REDACTED_LINEAR_KEY]' },
-  { re: /\bfigd_[A-Za-z0-9_-]{20,}\b/g, replacement: '[REDACTED_FIGMA_TOKEN]' },
-  { re: /\bAIza[0-9A-Za-z_-]{30,}\b/g, replacement: '[REDACTED_GOOGLE_KEY]' },
-  { re: /\bAKIA[0-9A-Z]{16}\b/g, replacement: '[REDACTED_AWS_KEY]' },
-];
-
-export function redactSecrets(text: string): string {
-  if (!text) return text;
-  let out = text;
-  for (const { re, replacement } of SECRET_PATTERNS) {
-    out = out.replace(re, replacement);
-  }
-  return out;
-}
+export { redactSecrets, evaluateCommandPolicy };
 
 export interface ToolExecutorOptions {
   ctx: PipelineContext;
@@ -70,7 +51,7 @@ export interface ToolExecutorOptions {
 /** Commands whose arguments can't make them write, delete or execute anything (any args, globs included). */
 const ARGS_SAFE_COMMANDS = new Set([
   'ls', 'cat', 'head', 'tail', 'pwd', 'echo', 'wc', 'grep', 'which', 'whoami', 'stat', 'du', 'df', 'uname',
-  'cut', 'realpath', 'dirname', 'basename', 'diff', 'printenv', 'type', 'cd'
+  'cut', 'realpath', 'dirname', 'basename', 'diff', 'type', 'cd'
 ]);
 /** Read commands with an option that writes or executes; checked per command, and never with unquoted globs. */
 const FLAG_CHECKED_COMMANDS = new Set(['sort', 'tree', 'uniq', 'find', 'git', 'sed', 'rg', 'date', 'file']);
@@ -354,6 +335,7 @@ function isReadOnlyInvocation(words: ShellWord[]): boolean {
  */
 export function isReadOnlyCommand(command: unknown): boolean {
   if (typeof command !== 'string' || !command.trim()) return false;
+  if (commandTouchesBlockedSecretPath(command)) return false;
   if (isWindowsHost()) {
     // cmd.exe has different quoting (^ escapes, ' is not a quote, %VAR% expands) and its own sort /O and date.
     // It also treats `\` as a plain character, so the sh-style escapes below don't hold there: any
@@ -411,60 +393,6 @@ export function permissionRuleKey(def: ToolDefinition, call: ToolCallRequest): {
 
 export type PermissionVerdict = 'allow' | 'prompt' | 'block';
 
-function patternMatchesCommand(normCmd: string, rawPattern: string): boolean {
-  const pat = rawPattern.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!pat) return false;
-  if (pat.includes('*') || pat.includes('?')) {
-    const escaped = pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-    try {
-      return new RegExp(`^${escaped}$`).test(normCmd);
-    } catch {
-      return false;
-    }
-  }
-  return normCmd === pat || normCmd.startsWith(`${pat} `);
-}
-
-function hasShellControlOp(cmd: string): boolean {
-  return /(&&|\|\||[;|`\n]|\$\()/.test(cmd);
-}
-
-/**
- * Evaluates user-configured allow/deny patterns for `run_command`.
- * Deny patterns ALWAYS win (including against allow patterns and `'bypass'` permission mode).
- */
-export function evaluateCommandPolicy(
-  command: string,
-  allowPatterns?: string[],
-  denyPatterns?: string[]
-): 'deny' | 'allow' | 'ask' {
-  const norm = String(command || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!norm) return 'ask';
-
-  const denyList = (denyPatterns || []).map((p) => p.trim()).filter(Boolean);
-  for (const pat of denyList) {
-    const lowPat = pat.toLowerCase().replace(/\s+/g, ' ');
-    if (patternMatchesCommand(norm, pat) || norm.includes(lowPat.replace(/\*+/g, ''))) {
-      // Check glob or substring match for deny patterns so chained attacks (e.g. `echo ok && rm -rf /`) are caught
-      if (pat.includes('*') || pat.includes('?')) {
-        const subRe = new RegExp(pat.toLowerCase().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.'));
-        if (subRe.test(norm)) return 'deny';
-      } else if (norm.includes(lowPat)) {
-        return 'deny';
-      }
-    }
-  }
-
-  const allowList = (allowPatterns || []).map((p) => p.trim()).filter(Boolean);
-  for (const pat of allowList) {
-    // Do not auto-approve compound chained shell commands unless the allow pattern explicitly contains the operator.
-    if (hasShellControlOp(command) && !hasShellControlOp(pat)) continue;
-    if (patternMatchesCommand(norm, pat)) return 'allow';
-  }
-
-  return 'ask';
-}
-
 const TRUSTED_SERVERS = new Set(['mcp-filesystem', 'builtin', 'ergo-workspace']);
 const READ_STYLE_TOOL_RE = /^(get|list|read|search|fetch|find|view|describe|query|show|lookup|stat|count|check)(_|[A-Z]|$)/;
 
@@ -480,6 +408,9 @@ function mayMutate(def: ToolDefinition, call: ToolCallRequest): boolean {
 
 /** What the permission level says about one tool call (before any "allow for this task" grants). */
 export function permissionVerdict(level: PermissionLevel, def: ToolDefinition, call: ToolCallRequest): PermissionVerdict {
+  if (call.name === 'run_command' && commandTouchesBlockedSecretPath(call.args?.command)) return 'block';
+  const targetPath = extractTargetPath(call.name, call.args);
+  if (targetPath && isBlockedSecretPath(targetPath)) return 'block';
   const isMutating = mayMutate(def, call);
   if (call.name === 'run_command' && isReadOnlyCommand(call.args?.command) && level !== 'ask') return 'allow';
   if (!isMutating) return level === 'ask' && !def.autoApprove ? 'prompt' : 'allow';
@@ -684,10 +615,7 @@ export function createToolExecutor(opts: ToolExecutorOptions): (calls: ToolCallR
       if (scope.allowedWritePaths !== undefined) {
         const allowed = scope.allowedWritePaths;
         if (allowed.length === 0) {
-          if (scope.readOnly) {
-            return `${scope.actorLabel} owns no files and is in read-only mode, so "${call.name}" on "${target}" is not allowed. Describe the required change in your summary so the manager can assign it.`;
-          }
-          // If not in a read-only phase, allow writing within the allowed workspace boundaries
+          return `${scope.actorLabel} has an empty write scope, so "${call.name}" on "${target}" is not allowed. Describe the required change in your summary instead.`;
         } else {
           // A piece may also create the parent directories of files it owns.
           const isAncestorOfOwned = call.name === 'create_directory' && allowed.some((p) => pathWithin(p, target) && !pathsRefer(p, target));
@@ -716,6 +644,33 @@ export function createToolExecutor(opts: ToolExecutorOptions): (calls: ToolCallR
     const missing = missingRequiredArgs(def, args);
     if (missing.length > 0) {
       return err(call, `"${call.name}" is missing required argument(s): ${missing.join(', ')}.`);
+    }
+    if (call.name === 'run_command' && commandTouchesBlockedSecretPath(String(args.command || ''))) {
+      const secretMsg = `run_command blocked: command references a protected credential/secret path or environment dump.`;
+      const n = ++counter;
+      emit({
+        id: `${prefix}-${n}`,
+        stage: 'mcp_call',
+        title: `${scope.actorLabel}: run_command() blocked`,
+        detail: secretMsg,
+        mcpToolUsed: call.name,
+        status: 'warning'
+      });
+      return err(call, secretMsg);
+    }
+    const secretTarget = extractTargetPath(call.name, args);
+    if (secretTarget && isBlockedSecretPath(secretTarget)) {
+      const secretMsg = `Access denied: "${secretTarget}" is a protected credential/secret path.`;
+      const n = ++counter;
+      emit({
+        id: `${prefix}-${n}`,
+        stage: 'mcp_call',
+        title: `${scope.actorLabel}: ${call.name}() blocked`,
+        detail: secretMsg,
+        mcpToolUsed: call.name,
+        status: 'warning'
+      });
+      return err(call, secretMsg);
     }
     // Read the level live on every call: the user may change it while the run is in flight.
     const level: PermissionLevel = currentLevel();
