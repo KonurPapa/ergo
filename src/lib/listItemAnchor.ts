@@ -1,6 +1,6 @@
 /**
- * The editor side of task anchors (taskAnchors.ts): a list item carries its line's `<!-- ergo:id -->` as a hidden
- * `ergoId` attribute. It is read from the markdown, written back at the end of the item's first line, kept when the
+ * The editor side of task anchors (taskAnchors.ts): a list item carries its line's `<!-- bern:id -->` as a hidden
+ * `bernId` attribute. It is read from the markdown, written back at the end of the item's first line, kept when the
  * item moves, and not copied when a line is split. Every top-level item (a task) gets one; a line that lost its
  * anchor gets back the one its text had before, so its brief stays attached.
  */
@@ -10,11 +10,11 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { ANCHOR_RE, anchorComment, anchorIdFor } from './taskAnchors';
 import { NBSP_ENTITY } from './preserveWhitespace';
 
-/** markdown-it: take `<!-- ergo:id -->` off the first line of a list item and put it on the item as data-ergo-id. */
+/** markdown-it: take `<!-- bern:id -->` off the first line of a list item and put it on the item as data-bern-id. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function anchorMarkdownIt(md: any) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  md.core.ruler.after('block', 'ergo_task_anchor', (state: any) => {
+  md.core.ruler.after('block', 'bern_task_anchor', (state: any) => {
     const tokens = state.tokens;
     for (let i = 0; i < tokens.length; i++) {
       const tok = tokens[i];
@@ -23,7 +23,7 @@ function anchorMarkdownIt(md: any) {
       tok.content = tok.content.replace(ANCHOR_RE, '');
       // The item's first block: list_item_open, paragraph_open, inline.
       if (i >= 2 && tokens[i - 1].type === 'paragraph_open' && tokens[i - 2].type === 'list_item_open') {
-        tokens[i - 2].attrSet('data-ergo-id', m[1].toLowerCase());
+        tokens[i - 2].attrSet('data-bern-id', m[1].toLowerCase());
       }
     }
   });
@@ -37,7 +37,7 @@ const isTopLevelItem = (doc: PMNode, pos: number) => {
 
 const itemKey = (node: PMNode) => (node.firstChild?.textContent || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-const anchorPluginKey = new PluginKey('ergoTaskAnchors');
+const anchorPluginKey = new PluginKey('bernTaskAnchors');
 
 export const AnchoredListItem = ListItem.extend({
   content: 'block+',
@@ -45,11 +45,11 @@ export const AnchoredListItem = ListItem.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      ergoId: {
+      bernId: {
         default: null,
         // A split line is a new task: it gets its own anchor.
         keepOnSplit: false,
-        parseHTML: (el: HTMLElement) => el.getAttribute('data-ergo-id'),
+        parseHTML: (el: HTMLElement) => el.getAttribute('data-bern-id'),
         renderHTML: () => ({}),
       },
     };
@@ -60,7 +60,7 @@ export const AnchoredListItem = ListItem.extend({
       markdown: {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         serialize(state: any, node: PMNode) {
-          const id = node.attrs.ergoId as string | null;
+          const id = node.attrs.bernId as string | null;
           const first = node.firstChild;
           if (!id || !first) {
             state.renderContent(node);
@@ -127,13 +127,13 @@ export const AnchoredListItem = ListItem.extend({
           // Anchors the old document had, by item text, that the new one no longer carries.
           const present = new Set<string>();
           newState.doc.descendants((node) => {
-            if (node.type.name === 'listItem' && node.attrs.ergoId) present.add(node.attrs.ergoId);
+            if (node.type.name === 'listItem' && node.attrs.bernId) present.add(node.attrs.bernId);
             return true;
           });
           const reusable = new Map<string, string[]>();
           oldState.doc.descendants((node, pos) => {
             if (node.type.name !== 'listItem') return true;
-            const id = node.attrs.ergoId as string | null;
+            const id = node.attrs.bernId as string | null;
             if (id && !present.has(id) && isTopLevelItem(oldState.doc, pos)) {
               const k = itemKey(node);
               reusable.set(k, [...(reusable.get(k) ?? []), id]);
@@ -151,7 +151,7 @@ export const AnchoredListItem = ListItem.extend({
             const key = itemKey(node);
             const nth = (occurrences.get(key) ?? 0) + 1;
             occurrences.set(key, nth);
-            const id = node.attrs.ergoId as string | null;
+            const id = node.attrs.bernId as string | null;
             if (id && !seen.has(id)) {
               seen.add(id);
               return true;
@@ -161,7 +161,7 @@ export const AnchoredListItem = ListItem.extend({
             const next = reuse ?? anchorIdFor(`${key}|${nth}`, taken);
             seen.add(next);
             taken.add(next);
-            tr.setNodeAttribute(pos, 'ergoId', next);
+            tr.setNodeAttribute(pos, 'bernId', next);
             return true;
           });
           return tr.docChanged ? tr.setMeta('addToHistory', false) : null;

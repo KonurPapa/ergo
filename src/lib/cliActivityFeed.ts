@@ -71,7 +71,7 @@ export function extractActivityEntries(
   label: string = 'Agent',
   /** Rows currently on screen; when given, only these can supply the live spinner status. */
   liveRows?: string[],
-  /** The prompt Ergo launched the agent with: CLIs echo it back, and those rows aren't the agent's activity. */
+  /** The prompt Bern launched the agent with: CLIs echo it back, and those rows aren't the agent's activity. */
   launchPrompt?: string
 ): {
   feed: ActivityFeedItem[];

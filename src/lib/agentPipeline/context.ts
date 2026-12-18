@@ -324,7 +324,7 @@ export async function assembleTaskContext(ctx: PipelineContext): Promise<Baselin
         memoryHits = hits;
       },
       (err) => {
-        console.warn('[Ergo Context] Vector memory search failed (non-fatal):', err);
+        console.warn('[Bern Context] Vector memory search failed (non-fatal):', err);
       }
     ),
     findRelatedTasksSoft(buildRelatedTasksRequest(ctx.project.id, task, ctx.brief), { signal: ctx.signal }),
@@ -343,7 +343,7 @@ export async function assembleTaskContext(ctx: PipelineContext): Promise<Baselin
   // 3. Assemble baseline markdown
   const baselineMarkdown = buildBaselineMarkdown(ctx, guidelines, memoryHits, relatedCandidates, relatedNotes, projectRules);
 
-  console.log('%c[Ergo Agent Pipeline] ── Step 1: Zero-Token Context Assembly (Vector DB + Guidelines) ──', 'color: #38bdf8; font-weight: bold; font-size: 13px;');
+  console.log('%c[Bern Agent Pipeline] ── Step 1: Zero-Token Context Assembly (Vector DB + Guidelines) ──', 'color: #38bdf8; font-weight: bold; font-size: 13px;');
   console.log(baselineMarkdown);
 
   const assembledBaselineContext: AssembledBaselineContext = {

@@ -3,7 +3,7 @@
  *
  * Subscription profiles: one headless Claude Code process in the bridge (/api/code-index/scout), with code_search and
  * read-only tools. API-key profiles (and subscription profiles that carry a direct key, which smallModelCallConfig
- * prefers): Ergo's own tool loop with code_search, read_file, search_files and list_directory. Other CLIs (Codex,
+ * prefers): Bern's own tool loop with code_search, read_file, search_files and list_directory. Other CLIs (Codex,
  * Antigravity) have no small-model tool path here: no scout, the run starts without a list.
  */
 import type { AIProviderConfig, TokenUsage } from '../../types';
@@ -61,7 +61,7 @@ export async function runFileScout(params: {
       if (!res.ok) return null;
       const data = await res.json();
       if (!data?.success || !Array.isArray(data.files) || data.files.length === 0) {
-        if (data?.error) console.warn('[Ergo File Scout]', data.error);
+        if (data?.error) console.warn('[Bern File Scout]', data.error);
         return null;
       }
       return { files: data.files, ...(data.usage ? { usage: data.usage } : {}), model: config.model, durationMs: Date.now() - started };
@@ -98,7 +98,7 @@ export async function runFileScout(params: {
     if (files.length === 0) return null;
     return { files, usage: result.usage, model: config.model, durationMs: Date.now() - started };
   } catch (err) {
-    if (!params.signal?.aborted) console.warn('[Ergo File Scout] failed; the run starts without a file list:', err);
+    if (!params.signal?.aborted) console.warn('[Bern File Scout] failed; the run starts without a file list:', err);
     return null;
   }
 }

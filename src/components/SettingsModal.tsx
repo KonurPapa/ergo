@@ -89,7 +89,7 @@ export interface SettingsModalProps {
   tasks?: TaskItem[];
   briefs?: ExportBriefLike[];
   allProjectsUsage?: ProjectUsageSummaryEntry[];
-  /** Takes the open project off Ergo's list (App asks first; its files are kept). */
+  /** Takes the open project off Bern's list (App asks first; its files are kept). */
   onRemoveProject?: () => void;
   /** Local AI model preference; 'unset' behaves like cloud. */
   localModelMode?: LocalModelMode;
@@ -241,7 +241,7 @@ const ModelDataSettingsSection: React.FC<{
         </div>
       </div>
       <p className="lm-settings-desc">
-        When Models is set to Auto, Ergo picks each stage's model from model strengths and prices. Add a free
+        When Models is set to Auto, Bern picks each stage's model from model strengths and prices. Add a free
         Artificial Analysis key to use their live benchmark scores.
       </p>
 
@@ -321,7 +321,7 @@ const LearnedModelsPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) => {
   return (
     <div className={embedded ? 'md-learned eg-settings-learned' : 'md-learned'}>
       <div className="md-learned-head">
-        {!embedded && <span className="md-learned-title">What Ergo has learned</span>}
+        {!embedded && <span className="md-learned-title">What Bern has learned</span>}
         <span className="md-learned-meta">
           {runCount === 0 ? 'No runs recorded yet' : `${runCount} run${runCount === 1 ? '' : 's'} recorded`} · <code>{CALIBRATION_FILE_PATH}</code>
         </span>
@@ -345,14 +345,14 @@ const LearnedModelsPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) => {
         </div>
       ) : (
         <p className="md-learned-empty">
-          After each run, Ergo notes which models did the work and how it went, and adjusts future picks for similar tasks.
+          After each run, Bern notes which models did the work and how it went, and adjusts future picks for similar tasks.
         </p>
       )}
       {runCount > 0 && (
         <div className="md-learned-actions">
           {confirmReset ? (
             <>
-              <span>Forget everything Ergo has learned?</span>
+              <span>Forget everything Bern has learned?</span>
               <button type="button" className="btn btn-secondary lm-settings-btn" onClick={() => setConfirmReset(false)}>Cancel</button>
               <button
                 type="button"
@@ -367,7 +367,7 @@ const LearnedModelsPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) => {
             </>
           ) : (
             <button type="button" className="btn btn-secondary lm-settings-btn" onClick={() => setConfirmReset(true)}>
-              <Trash2 size={12} /> <span>Reset what Ergo has learned</span>
+              <Trash2 size={12} /> <span>Reset what Bern has learned</span>
             </button>
           )}
         </div>
@@ -457,7 +457,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const active = isOpen || embedded;
   const [isScanning, setIsScanning] = useState(false);
   const [storagePathInput, setStoragePathInput] = useState(
-    folderMetadata.storageDirectory || '~/.ergo'
+    folderMetadata.storageDirectory || '~/.bern'
   );
   const [isSavingPath, setIsSavingPath] = useState(false);
   const [pathSaveSuccess, setPathSaveSuccess] = useState(false);
@@ -539,7 +539,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!onClearAllMemory) return;
     const ok = await askConfirm({
       title: 'Reset memory for every project?',
-      text: "This deletes Ergo's whole local memory database.",
+      text: "This deletes Bern's whole local memory database.",
       confirmLabel: 'Reset all memory',
       danger: true,
     });
@@ -593,11 +593,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleResetStoragePath = async () => {
-    setStoragePathInput('~/.ergo');
+    setStoragePathInput('~/.bern');
     if (onUpdateStorageDirectory) {
       setIsSavingPath(true);
       try {
-        await onUpdateStorageDirectory('~/.ergo');
+        await onUpdateStorageDirectory('~/.bern');
         setPathSaveSuccess(true);
         setTimeout(() => setPathSaveSuccess(false), 3000);
       } finally {
@@ -694,7 +694,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Modal Body */}
         <div className="modal-body" style={{ gap: '1.25rem', display: 'flex', flexDirection: 'column' }}>
 
-          {/* Ergo Bridge: the app that connects Ergo to this computer */}
+          {/* Bern Bridge: the app that connects Bern to this computer */}
           {(() => {
             const download = getBridgeDownload();
             return (
@@ -709,7 +709,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Laptop size={16} color="var(--accent-primary)" />
-                    <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>Ergo Desktop Helper</span>
+                    <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>Bern Desktop Helper</span>
                   </div>
                   <span
                     className={`badge ${bridgeStatus.isConnected ? 'badge-done' : 'badge-warning'}`}
@@ -721,8 +721,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.9rem', lineHeight: '1.45' }}>
                   {bridgeStatus.isConnected
-                    ? `Connected to this computer at ${bridgeStatus.url}. Ergo can reach your local files and run AI tools here.`
-                    : 'A small app that lets Ergo reach your files and run AI tools on this computer. Install it once: it starts by itself whenever you turn on your computer, and Ergo connects to it automatically.'}
+                    ? `Connected to this computer at ${bridgeStatus.url}. Bern can reach your local files and run AI tools here.`
+                    : 'A small app that lets Bern reach your files and run AI tools on this computer. Install it once: it starts by itself whenever you turn on your computer, and Bern connects to it automatically.'}
                 </p>
 
                 {download ? (
@@ -736,7 +736,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 ) : (
                   <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: 0 }}>
-                    Ergo Desktop Helper runs on Windows, macOS and Linux computers. Open Ergo on one of those to connect it.
+                    Bern Desktop Helper runs on Windows, macOS and Linux computers. Open Bern on one of those to connect it.
                   </p>
                 )}
               </div>
@@ -867,7 +867,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <FolderOpen size={16} color="var(--accent-cyan)" />
-                <span style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-bright)' }}>App Storage Folder (Default: ~/.ergo)</span>
+                <span style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-bright)' }}>App Storage Folder (Default: ~/.bern)</span>
                 <span
                   className={`badge ${folderMetadata.status === 'connected' ? 'badge-done' : ''}`}
                   style={{ fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}
@@ -907,7 +907,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: '1.45' }}>
-              By default, all tasks, briefs, AI keys, and settings are saved in your user home directory at <code style={{ color: 'var(--accent-cyan)' }}>~/.ergo</code>. You can customize the storage directory path below:
+              By default, all tasks, briefs, AI keys, and settings are saved in your user home directory at <code style={{ color: 'var(--accent-cyan)' }}>~/.bern</code>. You can customize the storage directory path below:
             </p>
 
             {/* Storage Path Input Controls */}
@@ -917,7 +917,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="input-text"
                 value={storagePathInput}
                 onChange={(e) => setStoragePathInput(e.target.value)}
-                placeholder="~/.ergo"
+                placeholder="~/.bern"
                 style={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}
               />
               <button
@@ -925,17 +925,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="btn btn-primary"
                 style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem', whiteSpace: 'nowrap' }}
                 onClick={handleSaveStoragePath}
-                disabled={isSavingPath || storagePathInput === (folderMetadata.storageDirectory || '~/.ergo')}
+                disabled={isSavingPath || storagePathInput === (folderMetadata.storageDirectory || '~/.bern')}
               >
                 {isSavingPath ? 'Saving...' : 'Apply Path'}
               </button>
-              {storagePathInput !== '~/.ergo' && (
+              {storagePathInput !== '~/.bern' && (
                 <button
                   type="button"
                   className="btn btn-secondary"
                   style={{ fontSize: '0.8rem', padding: '0.35rem 0.6rem', whiteSpace: 'nowrap' }}
                   onClick={handleResetStoragePath}
-                  title="Reset to default ~/.ergo"
+                  title="Reset to default ~/.bern"
                 >
                   Reset Default
                 </button>
@@ -970,7 +970,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             >
               <div style={{ color: 'var(--text-bright)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Folder size={13} color="var(--accent-amber)" />
-                <span>{folderMetadata.storageDirectory || '~/.ergo'}/</span>
+                <span>{folderMetadata.storageDirectory || '~/.bern'}/</span>
               </div>
               <div style={{ paddingLeft: '1.2rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Settings size={12} color="var(--accent-cyan)" />
@@ -1004,7 +1004,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <Laptop size={15} color="var(--accent-primary)" />
                   <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-bright)' }}>
-                    Ergo Desktop Helper
+                    Bern Desktop Helper
                   </span>
                   <span
                     className={`badge ${bridgeStatus.isConnected ? 'badge-done' : ''}`}
@@ -1022,7 +1022,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: '1.4' }}>
-                Enables this web app to interact with your local computer, stream terminal PTY sessions, and read/write your <code>~/.ergo</code> folders.
+                Enables this web app to interact with your local computer, stream terminal PTY sessions, and read/write your <code>~/.bern</code> folders.
               </div>
 
               <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.2rem' }}>
@@ -1330,7 +1330,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.85rem', lineHeight: '1.4' }}>
-              Local on-disk vector store run by the Ergo bridge (`all-MiniLM-L6-v2`, 384-dim), so the browser stays light as projects grow. Every task item is keyed strictly on its internal ID, isolated by project, and automatically overwrites on rerun.
+              Local on-disk vector store run by the Bern bridge (`all-MiniLM-L6-v2`, 384-dim), so the browser stays light as projects grow. Every task item is keyed strictly on its internal ID, isolated by project, and automatically overwrites on rerun.
             </p>
 
             <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
@@ -1735,7 +1735,7 @@ const AUTOSAVE_TEXT: Record<AutosaveStatus, string> = {
   pending: 'Waiting for you to stop typing.',
   saving: 'Saving…',
   saved: 'Saved to TODO.md.',
-  error: "The last save didn't reach the disk. Your edits are still here; Ergo tries again on the next change."
+  error: "The last save didn't reach the disk. Your edits are still here; Bern tries again on the next change."
 };
 
 const ACCEPT_KEYS: Array<{ id: AutocompleteSettings['keybinding']; label: string }> = [
@@ -1787,7 +1787,7 @@ const ProjectNameRow: React.FC<{ projectId: string; name: string }> = ({ project
     if (changed) setProjectDisplayName(projectId, draft);
   };
   return (
-    <SettingsRow title="Name" help="What Ergo calls this project in the top bar and project menu.">
+    <SettingsRow title="Name" help="What Bern calls this project in the top bar and project menu.">
       <div className="eg-settings-actions">
         <Input
           value={draft}
@@ -1808,7 +1808,7 @@ const ProjectNameRow: React.FC<{ projectId: string; name: string }> = ({ project
 };
 
 const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
-  const storageDir = p.folderMetadata.storageDirectory || '~/.ergo';
+  const storageDir = p.folderMetadata.storageDirectory || '~/.bern';
   const [airGap, setAirGap] = useState(() => isAirGapMode());
 
   if (p.section === 'appearance') {
@@ -1834,7 +1834,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
     const connected = p.bridgeStatus.isConnected;
     return (
       <>
-        <SettingsGroup title="Ergo Desktop Helper">
+        <SettingsGroup title="Bern Desktop Helper">
           <SettingsRow
             title={
               <span className="eg-settings-inline">
@@ -1844,10 +1844,10 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
             }
             help={
               connected
-                ? `Connected to this computer at ${p.bridgeStatus.url}. Ergo can reach your local files and run agents here.`
+                ? `Connected to this computer at ${p.bridgeStatus.url}. Bern can reach your local files and run agents here.`
                 : download
-                  ? 'A small app that lets Ergo reach your files and run agents on this computer. Install it once; it starts with your computer and Ergo connects to it automatically. Tasks still save while it is away.'
-                  : 'Ergo Desktop Helper runs on Windows, macOS and Linux. Open Ergo on one of those to connect it.'
+                  ? 'A small app that lets Bern reach your files and run agents on this computer. Install it once; it starts with your computer and Bern connects to it automatically. Tasks still save while it is away.'
+                  : 'Bern Desktop Helper runs on Windows, macOS and Linux. Open Bern on one of those to connect it.'
             }
           >
             {download && (
@@ -1873,7 +1873,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
               p.bridgeNotice ? (
                 <span className={p.bridgeNotice.type === 'success' ? 'eg-settings-ok' : 'eg-settings-bad'}>{p.bridgeNotice.text}</span>
               ) : (
-                'Where Ergo looks for the Desktop Helper. Change it only if you run it on another port.'
+                'Where Bern looks for the Desktop Helper. Change it only if you run it on another port.'
               )
             }
           >
@@ -2062,15 +2062,15 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
           </SettingsRow>
         )}
         <SettingsRow
-          title="Include Ergo formatting in exports"
-          help="Hidden task anchors and color tags. Leave them out when the file is going to another tool; Ergo's own copy always keeps them."
+          title="Include Bern formatting in exports"
+          help="Hidden task anchors and color tags. Leave them out when the file is going to another tool; Bern's own copy always keeps them."
         >
           <ExportFormattingToggle compact />
         </SettingsRow>
         {p.onRemoveProject && (
           <SettingsRow
             title="Remove project"
-            help="Takes it off Ergo's project list. Nothing is deleted: its folder moves aside and can be restored."
+            help="Takes it off Bern's project list. Nothing is deleted: its folder moves aside and can be restored."
           >
             <Button size="sm" variant="danger" icon={FolderMinus} onClick={p.onRemoveProject}>
               Remove project
@@ -2116,7 +2116,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
           help={
             p.isAutosaveEnabled
               ? `${AUTOSAVE_TEXT[p.autosaveStatus]}${p.lastSavedAt ? ` Last written ${new Date(p.lastSavedAt).toLocaleTimeString()}.` : ''}`
-              : 'Off. Changes stay in Ergo until you save them.'
+              : 'Off. Changes stay in Bern until you save them.'
           }
         >
           <div className="eg-settings-actions">
@@ -2128,7 +2128,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
             <Switch checked={p.isAutosaveEnabled} onChange={() => p.onToggleAutosave(!p.isAutosaveEnabled)} aria-label="Save to disk automatically" />
           </div>
         </SettingsRow>
-        <SettingsRow title="Save delay" help="Seconds Ergo waits after you stop typing before writing TODO.md.">
+        <SettingsRow title="Save delay" help="Seconds Bern waits after you stop typing before writing TODO.md.">
           <Input
             type="number"
             min={0.5}
@@ -2151,13 +2151,13 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
               <span className="eg-settings-ok">Storage folder updated.</span>
             ) : (
               <>
-                Where Ergo keeps tasks, briefs, settings and secrets.
+                Where Bern keeps tasks, briefs, settings and secrets.
                 {p.folderMetadata.resolvedPath && (
                   <>
                     {' '}On disk: <span className="eg-settings-mono">{p.folderMetadata.resolvedPath}</span>
                   </>
                 )}
-                {p.folderMetadata.status === 'needs_permission' && ' Ergo needs permission to use this folder again.'}
+                {p.folderMetadata.status === 'needs_permission' && ' Bern needs permission to use this folder again.'}
               </>
             )
           }
@@ -2167,7 +2167,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
               mono
               value={p.storagePathInput}
               onChange={(e) => p.setStoragePathInput(e.target.value)}
-              placeholder="~/.ergo"
+              placeholder="~/.bern"
               aria-label="Storage folder"
               style={{ width: 180 }}
             />
@@ -2182,7 +2182,7 @@ const EmbeddedSettingsSection: React.FC<EmbeddedSettingsSectionProps> = (p) => {
         </SettingsRow>
         <SettingsRow title="Choose another folder" help="Pick the storage folder with your system's folder picker, or rescan it for projects.">
           <div className="eg-settings-actions">
-            {p.storagePathInput !== '~/.ergo' && (
+            {p.storagePathInput !== '~/.bern' && (
               <Button size="sm" variant="ghost" onClick={p.onResetStoragePath}>
                 Use default
               </Button>

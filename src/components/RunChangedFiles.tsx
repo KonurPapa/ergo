@@ -122,7 +122,7 @@ const FileRow: React.FC<{
           </span>
           {canInAppDiff ? (
             <span className="eg-runfiles-actions">
-              {onPreview && <IconButton icon={Eye} size="sm" label="Preview" title={`Preview ${file.path} in Ergo`} onClick={onPreview} />}
+              {onPreview && <IconButton icon={Eye} size="sm" label="Preview" title={`Preview ${file.path} in Bern`} onClick={onPreview} />}
               <IconButton
                 icon={GitCompare}
                 size="sm"

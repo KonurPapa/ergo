@@ -110,9 +110,9 @@ export async function writeStorageFile(filePath: string, content: string): Promi
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ files: [{ filePath, content }] })
     });
-    if (!res.ok) console.warn(`[Ergo Bible] Failed to persist ${filePath}: HTTP ${res.status}`);
+    if (!res.ok) console.warn(`[Bern Bible] Failed to persist ${filePath}: HTTP ${res.status}`);
   } catch (err) {
-    console.warn(`[Ergo Bible] Failed to persist ${filePath}:`, err);
+    console.warn(`[Bern Bible] Failed to persist ${filePath}:`, err);
   }
 }
 
@@ -156,7 +156,7 @@ export class BibleStore {
     out.push('## Task Checklist');
     if (s.subtasks.length > 0) {
       // The ids the workspace_update_subtask tool takes, so a worker can check an item off on the user's board.
-      out.push(`_Task id in Ergo: "${s.metadata.taskId}"; each item's subtaskIndex follows it._`);
+      out.push(`_Task id in Bern: "${s.metadata.taskId}"; each item's subtaskIndex follows it._`);
       s.subtasks.forEach((st, i) => out.push(`- [${st.isDone ? 'x' : ' '}] ${st.text}${st.isHumanReview ? ' **[Human Review]**' : ''} (subtaskIndex ${i})`));
     } else {
       out.push(`- [ ] ${s.title}`);

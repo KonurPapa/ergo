@@ -70,7 +70,7 @@ function commit(next: CalibrationFile) {
     const snapshot = current!;
     saving = saving.then(async () => {
       const ok = await storageManager.saveModelCalibration({ ...snapshot, summary: buildSummary(snapshot) }).catch(() => false);
-      if (!ok) console.warn('[Ergo calibration] Could not save config/model-calibration.json');
+      if (!ok) console.warn('[Bern calibration] Could not save config/model-calibration.json');
     });
   }, 1000);
 }
@@ -80,7 +80,7 @@ async function update(fn: (file: CalibrationFile) => CalibrationFile) {
   commit(fn(current ?? file));
 }
 
-/** Clear everything Ergo has learned (Settings → Model data). */
+/** Clear everything Bern has learned (Settings → Model data). */
 export async function resetCalibration(): Promise<void> {
   await getCalibration();
   commit(emptyCalibration());
@@ -129,7 +129,7 @@ export function recordRunCalibration(input: RunCalibrationInput): void {
       ? { usage: { inputTokens: input.usage.inputTokens, outputTokens: input.usage.outputTokens, cachedInputTokens: input.usage.cachedInputTokens } }
       : {}),
   };
-  void update((file) => withSurvey(upsertRun(file, patch), patch.runId)).catch((err) => console.warn('[Ergo calibration] record failed:', err));
+  void update((file) => withSurvey(upsertRun(file, patch), patch.runId)).catch((err) => console.warn('[Bern calibration] record failed:', err));
 }
 
 // ─── "How did this task do?" ─────────────────────────────────────────────────
@@ -238,7 +238,7 @@ export function startSteeringCalibration(getAiConfig: () => AIProviderConfig | n
     if (!role) return;
     void classifySteeringMessage(message.text, steeringConfig?.()).then((signal) => {
       if (!signal) return;
-      console.log(`[Ergo calibration] Message on run ${message.runId} reads as "${signal}": ${message.text.slice(0, 80)}`);
+      console.log(`[Bern calibration] Message on run ${message.runId} reads as "${signal}": ${message.text.slice(0, 80)}`);
       void update((file) =>
         upsertRun(file, {
           runId: message.runId,

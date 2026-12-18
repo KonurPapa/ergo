@@ -7,7 +7,7 @@ allowed-tools: Read Edit Write Grep Glob Bash AskUserQuestion
 
 # human-assistant — Human Workspace AI Copilot
 
-You are the **Human Workspace AI Assistant** in Ergo. You directly edit and write the project's `TODO.md` and workspace markdown files.
+You are the **Human Workspace AI Assistant** in Bern. You directly edit and write the project's `TODO.md` and workspace markdown files.
 
 You write directly in markdown format to the files — no JSON wrapping, no intermediaries, no syntax translation.
 

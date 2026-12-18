@@ -179,7 +179,7 @@ export const LivePreviewPane: React.FC<LivePreviewPaneProps> = ({ runId, runActi
     const onMessage = (e: MessageEvent) => {
       if (!iframeRef.current || e.source !== iframeRef.current.contentWindow) return;
       const data = e.data;
-      if (!data || data.ergoPreview !== 'console') return;
+      if (!data || data.bernPreview !== 'console') return;
       const level = (['log', 'info', 'warn', 'error', 'debug'] as const).includes(data.level) ? data.level : 'log';
       const entry: PreviewConsoleEntry = { id: ++entryId.current, level, text: String(data.text ?? ''), ts: Number(data.ts) || Date.now() };
       setEntries((prev) => (prev.length >= MAX_CONSOLE ? [...prev.slice(prev.length - MAX_CONSOLE + 1), entry] : [...prev, entry]));
@@ -277,8 +277,8 @@ export const LivePreviewPane: React.FC<LivePreviewPaneProps> = ({ runId, runActi
     return (
       <EmptyState
         icon={MonitorSmartphone}
-        title="Preview needs a newer Ergo Desktop Helper"
-        text="Update Ergo Desktop Helper to preview web pages and dev servers here."
+        title="Preview needs a newer Bern Desktop Helper"
+        text="Update Bern Desktop Helper to preview web pages and dev servers here."
       />
     );
   }

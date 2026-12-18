@@ -1,11 +1,11 @@
-# Ergo Bridge (desktop app)
+# Bern Bridge (desktop app)
 
-Ergo Bridge runs Ergo's local device bridge in the background so the hosted web app (`https://ergo.appwrite.network`) can reach a user's computer without them opening a terminal. It is a tray-only Electron app:
+Bern Bridge runs Bern's local device bridge in the background so the hosted web app (`https://bern.appwrite.network`) can reach a user's computer without them opening a terminal. It is a tray-only Electron app:
 
 - It runs the same bridge `npm run dev` does: the plugins in `../bridge/plugins.ts`, started by `../bridge/standalone.ts` on the first free port of 5173–5180 or 3000.
 - The bridge runs in an Electron utility process (`src/bridge-process.ts`), from a writable folder in the app's user-data directory. If that process exits, the tray app (`src/main.ts`) restarts it.
-- On first run it turns on **Start at login** and shows a notification pointing back to Ergo. Starts at login are quiet. Opening it by hand on Windows or Linux opens Ergo in the browser.
-- The web app's onboarding links to the installers, and to `ergo-bridge://start` to open an installed bridge that isn't running.
+- On first run it turns on **Start at login** and shows a notification pointing back to Bern. Starts at login are quiet. Opening it by hand on Windows or Linux opens Bern in the browser.
+- The web app's onboarding links to the installers, and to `bern-bridge://start` to open an installed bridge that isn't running.
 - It checks GitHub Releases for updates every six hours (electron-updater). Updates install the next time the app quits.
 
 ## Run it locally
@@ -21,9 +21,9 @@ Quit any `npm run dev` first if you want the app on port 5173; otherwise it pick
 ## Release
 
 1. Bump `version` in `package.json` and commit.
-2. Run the **Ergo Bridge release** workflow (`.github/workflows/ergo-bridge.yml`) from the repository's Actions tab.
+2. Run the **Bern Bridge release** workflow (`.github/workflows/bern-bridge.yml`) from the repository's Actions tab.
 
-It builds the installers on Windows, macOS and Linux runners and publishes them to the GitHub release `v<version>`. File names don't change between versions (`Ergo-Bridge-Setup.exe`, `Ergo-Bridge.dmg`, `Ergo-Bridge.AppImage`), so the web app's `releases/latest/download/...` links always serve the newest release. **The download buttons in the web app return 404 until the first release is published.**
+It builds the installers on Windows, macOS and Linux runners and publishes them to the GitHub release `v<version>`. File names don't change between versions (`Bern-Bridge-Setup.exe`, `Bern-Bridge.dmg`, `Bern-Bridge.AppImage`), so the web app's `releases/latest/download/...` links always serve the newest release. **The download buttons in the web app return 404 until the first release is published.**
 
 To build locally: `npm run dist -- --linux --publish never` (Windows installers need Windows or Wine; macOS builds need a Mac).
 

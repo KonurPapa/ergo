@@ -236,13 +236,13 @@
   "truth": "on the selected provider’s available models, each model’s strengths, and the task’s type & complexity",
   "taskText": "A ‘full-auto’ mode that selects the most appropriate model for the task, based ",
   "contextBefore": "  - it also doesn’t seem to be correctly pulling in knowledge from other tasks / freeform text in the project — make sure it’s able to read from human workspace\n  - task overview still isn’t populated on task startup\n  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs",
-  "nextLine": "  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
+  "nextLine": "  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
   "parentTaskTitle": "AI workspace execution",
   "related": [
    "AI workspace execution",
-   "AI workspace execution: This will be an easy but valuable metric directly from the user, to help Ergo better determine on the next run whether it should route u",
-   "AI workspace execution: For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary",
-   "AI workspace execution: Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enou"
+   "AI workspace execution: This will be an easy but valuable metric directly from the user, to help Bern better determine on the next run whether it should route u",
+   "AI workspace execution: For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary",
+   "AI workspace execution: Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enou"
   ],
   "localRag": {
    "text": "on the user’s knowledge and experience",
@@ -278,14 +278,14 @@
  {
   "id": 6,
   "isSubtask": true,
-  "prefixText": "Periodic “how did this task do?” surveys for the tasks Ergo suspects might be ",
+  "prefixText": "Periodic “how did this task do?” surveys for the tasks Bern suspects might be ",
   "truth": "able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
-  "taskText": "Periodic “how did this task do?” surveys for the tasks Ergo suspects might be ",
+  "taskText": "Periodic “how did this task do?” surveys for the tasks Bern suspects might be ",
   "contextBefore": "  - task overview still isn’t populated on task startup\n  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity",
   "nextLine": "  - We just need simple good/bad button answers",
   "parentTaskTitle": "AI workspace execution",
   "related": [
-   "AI workspace execution: For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary",
+   "AI workspace execution: For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary",
    "AI workspace execution",
    "AI workspace execution: A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s",
    "AI workspace execution: this is especially weird and detrimental because the tasks don’t indicate they’re running, and thus have no way to stop them once they a"
@@ -327,14 +327,14 @@
   "prefixText": "We just need simple ",
   "truth": "good/bad button answers",
   "taskText": "We just need simple ",
-  "contextBefore": "  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
-  "nextLine": "  - This will be an easy but valuable metric directly from the user, to help Ergo better determine on the next run whether it should route up/down the model choice for similar tasks",
+  "contextBefore": "  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
+  "nextLine": "  - This will be an easy but valuable metric directly from the user, to help Bern better determine on the next run whether it should route up/down the model choice for similar tasks",
   "parentTaskTitle": "AI workspace execution",
   "related": [
    "AI workspace execution",
-   "AI workspace execution: For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary",
+   "AI workspace execution: For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary",
    "AI workspace execution: A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s",
-   "AI workspace execution: This will be an easy but valuable metric directly from the user, to help Ergo better determine on the next run whether it should route u"
+   "AI workspace execution: This will be an easy but valuable metric directly from the user, to help Bern better determine on the next run whether it should route u"
   ],
   "localRag": {
    "text": "",
@@ -371,16 +371,16 @@
   "id": 8,
   "isSubtask": true,
   "prefixText": "This will be an easy but valuable metric directly from the user, ",
-  "truth": "to help Ergo better determine on the next run whether it should route up/down the model choice for similar tasks",
+  "truth": "to help Bern better determine on the next run whether it should route up/down the model choice for similar tasks",
   "taskText": "This will be an easy but valuable metric directly from the user, ",
-  "contextBefore": "  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers",
-  "nextLine": "  - For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary",
+  "contextBefore": "  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers",
+  "nextLine": "  - For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary",
   "parentTaskTitle": "AI workspace execution",
   "related": [
    "AI workspace execution",
-   "AI workspace execution: For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary",
+   "AI workspace execution: For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary",
    "AI workspace execution: A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s",
-   "AI workspace execution: Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enou"
+   "AI workspace execution: Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enou"
   ],
   "localRag": {
    "text": "",
@@ -416,16 +416,16 @@
  {
   "id": 9,
   "isSubtask": true,
-  "prefixText": "For tasks where Ergo already has a good idea ",
+  "prefixText": "For tasks where Bern already has a good idea ",
   "truth": "of how they perform, surveying the user isn’t necessary",
-  "taskText": "For tasks where Ergo already has a good idea ",
-  "contextBefore": "  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers\n  - This will be an easy but valuable metric directly from the user, to help Ergo better determine on the next run whether it should route up/down the model choice for similar tasks",
+  "taskText": "For tasks where Bern already has a good idea ",
+  "contextBefore": "  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers\n  - This will be an easy but valuable metric directly from the user, to help Bern better determine on the next run whether it should route up/down the model choice for similar tasks",
   "nextLine": "  - finished tasks still have a bug where they start themselves back up again when the user opens their AI workspace card",
   "parentTaskTitle": "AI workspace execution",
   "related": [
-   "AI workspace execution: Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enou",
+   "AI workspace execution: Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enou",
    "AI workspace execution",
-   "AI workspace execution: This will be an easy but valuable metric directly from the user, to help Ergo better determine on the next run whether it should route u",
+   "AI workspace execution: This will be an easy but valuable metric directly from the user, to help Bern better determine on the next run whether it should route u",
    "AI workspace execution: A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s"
   ],
   "localRag": {
@@ -465,7 +465,7 @@
   "prefixText": "also the header truncation ",
   "truth": "in the AI Workspace tag name",
   "taskText": "also the header truncation ",
-  "contextBefore": "  - For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary\n  - finished tasks still have a bug where they start themselves back up again when the user opens their AI workspace card\n  - this is especially weird and detrimental because the tasks don’t indicate they’re running, and thus have no way to stop them once they automatically restart\n- UI/UX\n  - Light mode needs to be enforced by default\n  - header coloring",
+  "contextBefore": "  - For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary\n  - finished tasks still have a bug where they start themselves back up again when the user opens their AI workspace card\n  - this is especially weird and detrimental because the tasks don’t indicate they’re running, and thus have no way to stop them once they automatically restart\n- UI/UX\n  - Light mode needs to be enforced by default\n  - header coloring",
   "nextLine": "  - AI Workspace actions card has too much visual clutter — reduce the buttons and weird element wrapping",
   "parentTaskTitle": "UI/UX",
   "related": [
@@ -1834,7 +1834,7 @@
    "can we use a lightweight AI for scanning files (i.e. Sonnet), and then pass that to a more powerful AI that actually does the work (i.e. Opus)?",
    "can we index local files into the vector DB, so the AI can search through them to find relevant data?",
    "AI workspace execution",
-   "AI workspace execution: For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary"
+   "AI workspace execution: For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary"
   ],
   "localRag": {
    "text": "use a lightweight AI for scanning files (i.e. Sonnet), and then pass that to a more powerful AI",

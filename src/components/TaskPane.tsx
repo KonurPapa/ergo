@@ -98,7 +98,7 @@ interface WithMarkdownStorage {
 // Module-level persistent Set to remember collapsed cards across re-renders
 // Collapsed task cards, remembered across reloads. Keyed by lane file + task title (not position), so
 // adding or reordering tasks doesn't move the collapsed state onto a different card.
-const COLLAPSED_CARDS_KEY = 'ergo_collapsed_cards';
+const COLLAPSED_CARDS_KEY = 'bern_collapsed_cards';
 const collapsedCardsState: Set<string> = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(COLLAPSED_CARDS_KEY) || '[]');
@@ -121,7 +121,7 @@ const readShowFormattingBar = () => getPref(FORMATTING_BAR_PREF) !== 'hidden';
 const HIDE_DONE_PREF = 'human_hide_done';
 
 // Collapsed group headers, remembered across reloads: { [lane file]: ["<level>:<header name>", ...] }.
-const COLLAPSED_HEADERS_KEY = 'ergo_collapsed_headers';
+const COLLAPSED_HEADERS_KEY = 'bern_collapsed_headers';
 function loadCollapsedHeaders(laneKey: string): Set<string> {
   try {
     const all = JSON.parse(localStorage.getItem(COLLAPSED_HEADERS_KEY) || '{}');
@@ -2111,7 +2111,7 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
                 suggestion.pos,
                 () => {
                   const span = document.createElement('span');
-                  span.className = 'ergo-autocomplete-ghost';
+                  span.className = 'bern-autocomplete-ghost';
                   
                   // For whole-line rewrite vs suffix
                   const displayText = suggestion.replacementRange === 'line'
@@ -2120,7 +2120,7 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
                   span.textContent = displayText;
 
                   const badge = document.createElement('span');
-                  badge.className = 'ergo-autocomplete-badge';
+                  badge.className = 'bern-autocomplete-badge';
                   badge.textContent = autocompleteSettingsRef.current?.keybinding || 'Tab';
                   span.appendChild(badge);
 
@@ -2935,11 +2935,11 @@ const SwimLaneColumn: React.FC<SwimLaneColumnProps> = ({
         scheduleMoveTo(found);
       }
     };
-    window.addEventListener('ergo:focus-task', onTask);
-    window.addEventListener('ergo:focus-heading', onHeading);
+    window.addEventListener('bern:focus-task', onTask);
+    window.addEventListener('bern:focus-heading', onHeading);
     return () => {
-      window.removeEventListener('ergo:focus-task', onTask);
-      window.removeEventListener('ergo:focus-heading', onHeading);
+      window.removeEventListener('bern:focus-task', onTask);
+      window.removeEventListener('bern:focus-heading', onHeading);
     };
   }, [editor, lane.id]);
 
@@ -3493,13 +3493,13 @@ export const TaskPane: React.FC<TaskPaneProps> = ({
       const detail = (e as CustomEvent).detail as { laneId?: string } | undefined;
       switchToLane(detail?.laneId);
     };
-    window.addEventListener('ergo:focus-task', onFocusTask);
-    window.addEventListener('ergo:focus-heading', onFocusHeading);
-    window.addEventListener('ergo:focus-lane', onFocusLane);
+    window.addEventListener('bern:focus-task', onFocusTask);
+    window.addEventListener('bern:focus-heading', onFocusHeading);
+    window.addEventListener('bern:focus-lane', onFocusLane);
     return () => {
-      window.removeEventListener('ergo:focus-task', onFocusTask);
-      window.removeEventListener('ergo:focus-heading', onFocusHeading);
-      window.removeEventListener('ergo:focus-lane', onFocusLane);
+      window.removeEventListener('bern:focus-task', onFocusTask);
+      window.removeEventListener('bern:focus-heading', onFocusHeading);
+      window.removeEventListener('bern:focus-lane', onFocusLane);
     };
   }, [effectiveSwimLanes, _tasks]);
   const openCountByLane = useMemo(() => {

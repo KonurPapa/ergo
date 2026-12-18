@@ -1,5 +1,5 @@
 /**
- * Which editor opens files and diffs from Ergo, and the command line each one takes. Shared by the web app (the
+ * Which editor opens files and diffs from Bern, and the command line each one takes. Shared by the web app (the
  * Settings › Editor choices) and the bridge (which runs the commands), so it imports nothing.
  *
  * Line syntax per editor:
@@ -14,7 +14,7 @@ export type IdeId = (typeof IDE_IDS)[number];
 export const DEFAULT_IDE: IdeId = 'auto';
 
 /** The user's choice, in their preferences (userPrefs). */
-export const IDE_PREF_KEY = 'ergo_ide';
+export const IDE_PREF_KEY = 'bern_ide';
 
 export const IDE_OPTIONS: ReadonlyArray<{ id: IdeId; label: string; detail: string }> = [
   { id: 'auto', label: 'Auto-detect', detail: 'The first editor found on this computer: VS Code, Cursor, Windsurf, Zed, then JetBrains.' },

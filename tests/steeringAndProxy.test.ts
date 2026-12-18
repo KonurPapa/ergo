@@ -79,7 +79,7 @@ test('handleDevServerProxy injects CONSOLE_BRIDGE_SCRIPT into localhost HTML and
     const htmlRes = await fetch(`http://127.0.0.1:${proxyPort}/proxy/${targetPort}/`);
     assert.equal(htmlRes.status, 200);
     const htmlBody = await htmlRes.text();
-    assert.match(htmlBody, /ergoPreview:'console'/);
+    assert.match(htmlBody, /bernPreview:'console'/);
     assert.match(htmlBody, /Fetch failed/);
     assert.match(htmlBody, /<h1>Hello<\/h1>/);
 

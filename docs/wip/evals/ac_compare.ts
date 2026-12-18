@@ -1,6 +1,6 @@
-import { buildLocalFimPrompt, localCompletionToSuggestion } from '/home/konur/Documents/Ergo/src/lib/autocompleteService';
+import { buildLocalFimPrompt, localCompletionToSuggestion } from '/home/konur/Documents/Bern/src/lib/autocompleteService';
 import fs from 'node:fs';
-const S = '/tmp/claude-1000/-home-konur-Documents-Ergo/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad/actest';
+const S = '/tmp/claude-1000/-home-konur-Documents-Bern/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad/actest';
 const samples = JSON.parse(fs.readFileSync(`${S}/samples.json`, 'utf8'));
 const CLOUD_N = 60;
 const SYSTEM = `You are a real-time inline task autocomplete and copilot assistant like VS Code Copilot, operating inside a markdown task list.

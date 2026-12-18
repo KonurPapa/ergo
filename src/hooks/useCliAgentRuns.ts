@@ -132,7 +132,7 @@ export interface CliLaunchConfig {
 const MAX_WORKER_ROTATIONS = 10;
 
 /**
- * CLIs whose workers Ergo rotates: their logs report the conversation's size (codex, gemini). Claude Code compacts
+ * CLIs whose workers Bern rotates: their logs report the conversation's size (codex, gemini). Claude Code compacts
  * itself (at the user's threshold, claudeCodeCompactionEnv): its compaction keeps the process and the warm cache.
  */
 const ROTATING_CLIS = new Set(['codex', 'gemini']);
@@ -446,7 +446,7 @@ function extractCreatedFiles(md: string): string[] {
   for (const m of section.matchAll(/`([^`\s]+\.[A-Za-z0-9]{1,8})`/g)) {
     files.add(m[1].replace(/^\.\//, ''));
   }
-  return Array.from(files).filter((f) => !f.includes('.ergo/'));
+  return Array.from(files).filter((f) => !f.includes('.bern/'));
 }
 
 function verifierVerdictFrom(content: string, explicit?: 'PASS' | 'FAIL'): 'PASS' | 'FAIL' {
@@ -578,7 +578,7 @@ interface PersistedRunState {
   /** The task's `/skill` and `@file` commands as resolved at launch (a resumed manager sees the same). */
   references?: TaskReferenceContext;
   /**
-   * The manager's MCP server lists Ergo's workspace tools (this CLI can get them): an invoked skill uses them, or the
+   * The manager's MCP server lists Bern's workspace tools (this CLI can get them): an invoked skill uses them, or the
    * task has open checklist items for the manager to check off as it finishes them (workspace_update_subtask).
    */
   workspaceTools?: boolean;
@@ -739,7 +739,7 @@ function hasOpenChecklist(task: TaskItem): boolean {
  */
 function checklistOnlyError(taskKey: string, tool: string, args: Record<string, unknown>): string | null {
   if (tool !== 'workspace_update_subtask') {
-    return `In this run the Ergo workspace tools are only for checking off this task's checklist (workspace_update_subtask); ${tool} is not available.`;
+    return `In this run the Bern workspace tools are only for checking off this task's checklist (workspace_update_subtask); ${tool} is not available.`;
   }
   if (String(args.taskId ?? '').replace(/^#/, '').trim() !== taskKey) return `Only this task's own checklist (taskId "${taskKey}") can be updated in this run.`;
   if (args.isDone !== true || args.text !== undefined) return 'Only checking an item off (isDone: true, no text change) is allowed in this run.';
@@ -800,7 +800,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
   const flushingInputRef = useRef<Set<string>>(new Set());
   /** Project each agent session belongs to (its pty key carries a hash of it; legacy keys don't). */
   const sessionProjectRef = useRef<Map<string, string>>(new Map());
-  /** Prompt-box messages typed (or queued) into an agent: `delivered` fires once Ergo submits them, `dropped` if it ends first. */
+  /** Prompt-box messages typed (or queued) into an agent: `delivered` fires once Bern submits them, `dropped` if it ends first. */
   const userMessageWaitersRef = useRef<Map<string, Array<{ text: string; delivered: () => void; dropped: () => void }>>>(new Map());
   /** Text typed into an agent whose Enter is still held back by a prompt (the next SUBMIT_ONLY entry submits it). */
   const unsubmittedRef = useRef<Map<string, string>>(new Map());
@@ -992,7 +992,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
     runDirRel: runDirRel(run.runId),
     maxWorkers: run.maxWorkers,
     verifierEnabled: run.verifierEnabled,
-    // The bridge registers its ergo-memory MCP server for every CLI it can (claude, codex, gemini, agy); the
+    // The bridge registers its bern-memory MCP server for every CLI it can (claude, codex, gemini, agy); the
     // prompts keep a run-file fallback for the rest.
     memoryToolsAvailable: true,
     ...(memoryHits && memoryHits.length > 0 ? { memoryHits } : {}),
@@ -1031,7 +1031,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
     const prev = taskQueuesRef.current.get(taskKey) || Promise.resolve();
     const next = prev
       .then(() => job())
-      .catch((err) => console.warn('[Ergo CLI runs] event handler failed:', err));
+      .catch((err) => console.warn('[Bern CLI runs] event handler failed:', err));
     taskQueuesRef.current.set(taskKey, next);
     return next;
   };
@@ -1058,7 +1058,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
       run.startEscalation = run.launch.startEscalation;
       return run.launch;
     } catch (err) {
-      console.warn('[Ergo CLI runs] could not resolve CLI launch config:', err);
+      console.warn('[Bern CLI runs] could not resolve CLI launch config:', err);
       return null;
     }
   };
@@ -1208,7 +1208,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
     return { ok: true, session: findSession(ptySessionId) || session, stage: { ...roleCfg } };
   };
 
-  /** A message Ergo typed into the agent was submitted: settle the prompt-box message it was, if any. */
+  /** A message Bern typed into the agent was submitted: settle the prompt-box message it was, if any. */
   const notifySubmitted = (ptySessionId: string, text: string | undefined) => {
     if (!text) return;
     const list = userMessageWaitersRef.current.get(ptySessionId);
@@ -1219,7 +1219,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
     try {
       waiter.delivered();
     } catch (err) {
-      console.warn('[Ergo CLI runs] message delivery callback failed:', err);
+      console.warn('[Bern CLI runs] message delivery callback failed:', err);
     }
   };
 
@@ -1471,7 +1471,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
     patchStep(run, run.managerStepId, (s) => ({
       ...s,
       status: 'running',
-      detail: `${s.detail}\n\n${sent ? '↳' : '⚠'} ${okCount}/${round.length} worker(s) finished${sent ? '; results handed back to the manager.' : ', but Ergo could not type the hand-off into the manager terminal — tell it to read the worker result files.'
+      detail: `${s.detail}\n\n${sent ? '↳' : '⚠'} ${okCount}/${round.length} worker(s) finished${sent ? '; results handed back to the manager.' : ', but Bern could not type the hand-off into the manager terminal — tell it to read the worker result files.'
         }`,
     }));
   };
@@ -1559,7 +1559,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
       const sent = await typeIntoAgent(s.ptySessionId, buildWorkerHandoffRequest(runCtx(run), w.piece.id));
       patchStep(run, w.stepId, (st) => ({
         ...st,
-        detail: `${st.detail}\n\n${sent ? '↻' : '⚠'} Context at ${k(context.tokens)} tokens (rotates at ${k(at)}): ${sent ? 'asked the worker for a handoff note; a fresh session on the same model continues from it.' : 'Ergo could not ask the worker for a handoff note, so it continues in this session.'
+        detail: `${st.detail}\n\n${sent ? '↻' : '⚠'} Context at ${k(context.tokens)} tokens (rotates at ${k(at)}): ${sent ? 'asked the worker for a handoff note; a fresh session on the same model continues from it.' : 'Bern could not ask the worker for a handoff note, so it continues in this session.'
           }`,
       }));
     })();
@@ -1810,23 +1810,23 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
             ? 'agent exited'
             : typeof exitCode === 'number'
               ? `agent exited with code ${exitCode}`
-              : 'agent session ended while Ergo was not connected';
+              : 'agent session ended while Bern was not connected';
       }
     })();
 
-    // Human review items: the agent's own, plus Ergo's when the verifier failed / couldn't run / no record exists.
+    // Human review items: the agent's own, plus Bern's when the verifier failed / couldn't run / no record exists.
     const agentReviewItems = agentRecord ? extractHumanReviewItems(agentRecord) : [];
-    const ergoReviewItems: string[] = [];
+    const bernReviewItems: string[] = [];
     if (opts.reason === 'verifier-fail' && verifier) {
-      ergoReviewItems.push(`The verifier reported failures after ${run.verifierRuns - (run.verifierBase ?? 0)} attempt(s) — check the verifier findings in the completion log.`);
+      bernReviewItems.push(`The verifier reported failures after ${run.verifierRuns - (run.verifierBase ?? 0)} attempt(s) — check the verifier findings in the completion log.`);
     }
     if (opts.reason === 'verifier-error') {
-      ergoReviewItems.push(`Manually verify the work: ${run.verifierNote || 'the verifier did not reach a verdict'}.`);
+      bernReviewItems.push(`Manually verify the work: ${run.verifierNote || 'the verifier did not reach a verdict'}.`);
     }
     if (!agentRecord && opts.reason === 'exit' && exitCode !== 0) {
-      ergoReviewItems.push('The agent ended without writing a completion record — review its terminal output and the changed files.');
+      bernReviewItems.push('The agent ended without writing a completion record — review its terminal output and the changed files.');
     }
-    const reviewItems = [...agentReviewItems, ...ergoReviewItems];
+    const reviewItems = [...agentReviewItems, ...bernReviewItems];
 
     // The completion log is a brief, human-scannable check of what got done — never a dump of terminal output or
     // agent reports (that only costs tokens wherever the log is read back). Long agent text is cut down here too.
@@ -1861,8 +1861,8 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
     } else if (run.verifierNote) {
       parts.push(`### Verifier\n${truncate(run.verifierNote, 500)}`);
     }
-    if (ergoReviewItems.length > 0 && !agentRecord) {
-      parts.push(`### Needs your review\n${reviewList(ergoReviewItems)}`);
+    if (bernReviewItems.length > 0 && !agentRecord) {
+      parts.push(`### Needs your review\n${reviewList(bernReviewItems)}`);
     }
     const completionText = parts.join('\n\n').trim();
 
@@ -2341,7 +2341,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
 
   /**
    * Type a prompt-box message into an agent through typeIntoAgent (so never into an open approval prompt: it is held
-   * and typed once the prompt clears). `delivered` fires when Ergo submits it, `dropped` if the agent ends first.
+   * and typed once the prompt clears). `delivered` fires when Bern submits it, `dropped` if the agent ends first.
    */
   const typeUserMessage = async (
     ptySessionId: string,
@@ -2875,14 +2875,14 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
       case 'delegate': {
         if (run.finalized || run.deferredFinalize || ev.role !== 'manager') return;
         if (currentRoundWorkers(run).some((w) => w.status === 'queued' || w.status === 'running')) {
-          console.warn('[Ergo CLI runs] Ignoring delegate.json while workers of the previous round are still running.');
+          console.warn('[Bern CLI runs] Ignoring delegate.json while workers of the previous round are still running.');
           return;
         }
         let pieces: CliWorkerPiece[] = [];
         try {
           pieces = parseDelegatePlan(ev.content, run.maxWorkers);
         } catch (err) {
-          console.warn('[Ergo CLI runs] delegate.json could not be parsed:', err);
+          console.warn('[Bern CLI runs] delegate.json could not be parsed:', err);
         }
         if (pieces.length === 0) {
           await typeIntoAgent(run.managerSessionId, buildWorkersDoneMessage([], runCtx(run)));
@@ -2927,7 +2927,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
         if (ev.role !== 'worker' || run.finalized || run.deferredFinalize || run.paused) return;
         const w = [...run.workers].reverse().find((x) => x.ptySessionId === ev.sessionId);
         if (!w || w.status !== 'running') return;
-        // Only a note Ergo asked this process for rotates the worker.
+        // Only a note Bern asked this process for rotates the worker.
         const s = findSession(ev.sessionId);
         if (!s?.spawnId || !rotationAskedRef.current.has(s.spawnId)) return;
         await rotateWorker(run, w, ev.content, ev.file);
@@ -3171,7 +3171,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
   };
 
   /**
-   * A manager called one of Ergo's workspace tools (an invoked skill needs them). Only the window that owns the run
+   * A manager called one of Bern's workspace tools (an invoked skill needs them). Only the window that owns the run
    * answers: it claims the call (another window may have the run too), runs it on the open project, and replies.
    */
   const handleWorkspaceCall = async (ev: Extract<CliAgentEvent, { type: 'workspace-call' }>) => {
@@ -3189,7 +3189,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
     const result = denied
       ? { success: false, error: denied }
       : run.projectId && run.projectId !== d.projectId
-        ? { success: false, error: `Ergo has another project open. Open "${run.taskTitle}"'s project in Ergo and try again.` }
+        ? { success: false, error: `Bern has another project open. Open "${run.taskTitle}"'s project in Bern and try again.` }
         : await executeWorkspaceToolAction(ev.tool, ev.args || {}).catch((err: unknown) => ({
           success: false,
           error: err instanceof Error ? err.message : String(err),
@@ -3420,7 +3420,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
       else if (r.isActive) flushDeferredInput(r.id);
     }
 
-    // Reconcile agents that ended while Ergo wasn't listening.
+    // Reconcile agents that ended while Bern wasn't listening.
     const activeIds = new Set(relevant.filter((r) => r.isActive).map((r) => r.id));
     const reconcile = async (run: RunState) => {
       const managerNow = findSession(run.managerSessionId);
@@ -3445,14 +3445,14 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
         const s = findSession(w.ptySessionId);
         if (s?.status === 'starting') continue;
         if (!activeIds.has(w.ptySessionId)) {
-          finishWorker(run, w, false, 'Worker ended while Ergo was not connected, without reporting a result.');
+          finishWorker(run, w, false, 'Worker ended while Bern was not connected, without reporting a result.');
         }
       }
       if (run.finalized) return;
       const verifierId = runSessionId(run, 'verifier');
       if (run.verifierActive && !activeIds.has(verifierId) && findSession(verifierId)?.status !== 'starting') {
         run.verifierActive = false;
-        run.verifierNote = 'The verifier ended while Ergo was not connected, without a verdict';
+        run.verifierNote = 'The verifier ended while Bern was not connected, without a verdict';
         saveRunState(run);
         patchStep(run, verifierStepId(run), { status: 'error', detail: run.verifierNote });
         await finalizeRun(run, { reason: 'verifier-error', completionMarkdown: run.lastCompletion });
@@ -3685,7 +3685,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
         d.showToast({
           type: 'warning',
           title: 'Approval mode overridden',
-          message: `Your ${launch.cliName} extra arguments contain a permission flag, so Ergo's approval mode is not applied to its launch flags. Remove it from the AI profile to let the approval mode take effect.`,
+          message: `Your ${launch.cliName} extra arguments contain a permission flag, so Bern's approval mode is not applied to its launch flags. Remove it from the AI profile to let the approval mode take effect.`,
           duration: 9000,
         });
       }
@@ -3737,7 +3737,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
         ...(projectRules && projectRules.trim() ? { projectRules: projectRules.trim() } : {}),
         ...(runNotes && runNotes.trim() ? { runNotes: runNotes.trim() } : {}),
         ...(references ? { references } : {}),
-        // Claude Code and Codex reach the ergo-memory server per agent (its URL names the session); Gemini and
+        // Claude Code and Codex reach the bern-memory server per agent (its URL names the session); Gemini and
         // Antigravity share one config entry, so they run skills without the workspace tools (and their checklist is
         // checked off when the run completes).
         ...((references?.skills.some((s) => s.usesWorkspaceTools) || hasOpenChecklist(task)) &&
@@ -3902,7 +3902,7 @@ export function useCliAgentRuns(deps: CliAgentRunsDeps): {
       const failToast = () =>
         depsRef.current.showToast({
           type: 'error',
-          title: !res.ok && res.bridgeProblem ? 'Ergo Desktop Helper needs fixing' : 'Agent failed to start',
+          title: !res.ok && res.bridgeProblem ? 'Bern Desktop Helper needs fixing' : 'Agent failed to start',
           message: `"${task.title}": ${res.error}`,
           duration: 8000,
         });

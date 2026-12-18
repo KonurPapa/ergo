@@ -1,6 +1,6 @@
-# Ergo AI Step Logic & Workflow Architecture
+# Bern AI Step Logic & Workflow Architecture
 
-This document details the step-by-step logic, data flow, context boundaries, and agent handoffs for both core AI pipelines in Ergo:
+This document details the step-by-step logic, data flow, context boundaries, and agent handoffs for both core AI pipelines in Bern:
 1. **The Human AI Assistant Pipeline** (`runHumanAiAssistant`) — Workspace drafting and task structuring.
 2. **The Task Execution Pipeline** (`executeTaskWithAi`) — The 3-stage execution engine invoked when running a task.
 
@@ -68,7 +68,7 @@ flowchart TD
 
 ## 2. Task Execution Pipeline (`executeTaskWithAi`)
 
-When a user clicks **Run Task** on an individual task item (without an active CLI PTY agent), Ergo initiates the **4-stage execution pipeline**.
+When a user clicks **Run Task** on an individual task item (without an active CLI PTY agent), Bern initiates the **4-stage execution pipeline**.
 
 ```mermaid
 flowchart TD
@@ -160,7 +160,7 @@ flowchart TD
 
   ## Run Environment
   - **Required MCPs**: Filesystem MCP
-  - **Allowed Boundaries**: `/workspace/.ergo`
+  - **Allowed Boundaries**: `/workspace/.bern`
 
   ## Execution Event Log (Append-Only)
   - [Progress notes, subagent results, and test diagnostics will be recorded here]
@@ -176,9 +176,9 @@ flowchart TD
   - **Decomposition**: The Manager decomposes the brief's "Done when" criteria (C1, C2, …) into discrete "puzzle pieces" (`setup` preconditions, `build` implementation, `verify` acceptance checks, `edge` failure and edge cases).
   - **Accumulation Rule**: The Manager is **only finished** with the complete task when it has accumulated all completed pieces of the puzzle and every criterion passes verification.
 - **Strict Filesystem Boundaries:**
-  - The AI has access **ONLY** to write files within the `.ergo` directory (`~/.ergo`) or folders explicitly permitted under **Connections -> Allowed Folders**.
+  - The AI has access **ONLY** to write files within the `.bern` directory (`~/.bern`) or folders explicitly permitted under **Connections -> Allowed Folders**.
   - Writing to the app's codebase repository or outside approved boundaries is strictly forbidden and rejected at the MCP host gateway with HTTP 403.
-  - All project files, generated scripts, and artifacts live under `.ergo` (`projects/<project-id>/...`) or permitted external folders.
+  - All project files, generated scripts, and artifacts live under `.bern` (`projects/<project-id>/...`) or permitted external folders.
 - **Interactive Mid-Build Human Clarification (`ask_human` Tool):**
   - All providers have access to the built-in `ask_human` tool (`{ question: string, options?: string[], context?: string, allowFreeform?: boolean }`).
   - When the Manager AI is missing critical information, credentials, or faces architectural forks, it invokes `ask_human`.
@@ -247,5 +247,5 @@ flowchart TD
 
 ### Offline / Fallback Execution (`runOfflineExecution`)
 When no AI provider is configured (`provider: 'none'` or missing API keys):
-- Ergo runs a deterministic step simulator that walks through the 5 UI stages (`Reading Context` → `Executing MCP Tool` → `Executing Subtasks` → `Rendering Widget Preview` → `Updating Markdown Files`).
+- Bern runs a deterministic step simulator that walks through the 5 UI stages (`Reading Context` → `Executing MCP Tool` → `Executing Subtasks` → `Rendering Widget Preview` → `Updating Markdown Files`).
 - Preserves explicit `**human review**` subtasks, triggers simulation for interactive questions when tasks request clarification, and maintains UI responsiveness.

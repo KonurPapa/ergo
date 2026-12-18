@@ -1,5 +1,5 @@
 /**
- * Persistent cron/interval task scheduler running inside the Ergo Bridge process.
+ * Persistent cron/interval task scheduler running inside the Bern Bridge process.
  *
  * Schedules are stored under `<storageDir>/config/schedules.json` and execution history is stored
  * in `<storageDir>/config/schedule-history.json` (last 100 entries). A background 30s ticker marks
@@ -83,7 +83,7 @@ export async function dispatchScheduleAlert(opts: {
 
   const channels: string[] = [];
   const statusLabel = entry.status === 'failed' ? 'FAILED' : entry.status === 'missed' ? 'MISSED' : 'COMPLETED';
-  const summary = `[Ergo Scheduler] ${statusLabel}: "${job.taskTitle}"${entry.note ? ` — ${entry.note}` : ''}`;
+  const summary = `[Bern Scheduler] ${statusLabel}: "${job.taskTitle}"${entry.note ? ` — ${entry.note}` : ''}`;
 
   if (job.alertSlackChannel?.trim() && slackToken?.trim()) {
     try {
@@ -111,7 +111,7 @@ export async function dispatchScheduleAlert(opts: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          event: 'ergo.schedule.outcome',
+          event: 'bern.schedule.outcome',
           status: entry.status,
           jobId: job.id,
           taskId: job.taskId,

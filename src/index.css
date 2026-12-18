@@ -8887,7 +8887,7 @@ button.related-task-title.is-link:focus-visible {
 }
 
 /* ── Task Autocomplete Ghost Decoration ─────────────────── */
-.ergo-autocomplete-ghost {
+.bern-autocomplete-ghost {
   display: inline-flex;
   align-items: baseline;
   color: var(--text-dim);
@@ -8898,7 +8898,7 @@ button.related-task-title.is-link:focus-visible {
   margin-left: 1px;
 }
 
-.ergo-autocomplete-badge {
+.bern-autocomplete-badge {
   display: inline-flex;
   align-items: center;
   margin-left: 0.45rem;
@@ -9616,7 +9616,7 @@ button.related-task-title.is-link:focus-visible {
   }
 }
 
-/* Settings → Model data → What Ergo has learned (Auto mode calibration) */
+/* Settings → Model data → What Bern has learned (Auto mode calibration) */
 .md-learned {
   display: flex;
   flex-direction: column;

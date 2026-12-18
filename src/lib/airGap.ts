@@ -1,7 +1,7 @@
-export type ErgoUserRole = 'engineering' | 'product_ops' | 'writing_docs';
+export type BernUserRole = 'engineering' | 'product_ops' | 'writing_docs';
 
-export const USER_ROLE_PREF_KEY = 'ergo_user_role';
-export const AIRGAP_PREF_KEY = 'ergo_airgap_mode';
+export const USER_ROLE_PREF_KEY = 'bern_user_role';
+export const AIRGAP_PREF_KEY = 'bern_airgap_mode';
 
 export interface AirGapPrefStore {
   get: (key: string) => string | null;
@@ -20,7 +20,7 @@ export function registerAirGapPrefStore(store: AirGapPrefStore): void {
   }
 }
 
-/** Registers a callback to push Air-Gap Mode state to Ergo Bridge when changed in the UI. */
+/** Registers a callback to push Air-Gap Mode state to Bern Bridge when changed in the UI. */
 export function registerAirGapBridgeSync(fn: (enabled: boolean) => void): void {
   bridgeSyncFn = fn;
 }
@@ -38,13 +38,13 @@ function writePref(key: string, value: string): void {
   prefStore?.set(key, value);
 }
 
-export function getUserRole(): ErgoUserRole {
+export function getUserRole(): BernUserRole {
   const v = readPref(USER_ROLE_PREF_KEY);
   if (v === 'product_ops' || v === 'writing_docs' || v === 'engineering') return v;
   return 'engineering';
 }
 
-export function setUserRole(role: ErgoUserRole): void {
+export function setUserRole(role: BernUserRole): void {
   writePref(USER_ROLE_PREF_KEY, role);
 }
 

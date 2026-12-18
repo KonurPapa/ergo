@@ -79,7 +79,7 @@ export const TaskCommandMenu = React.forwardRef<TaskCommandMenuHandle, TaskComma
         } catch {
           if (!cancelled) {
             setPaths([]);
-            setError('The Ergo bridge is not reachable.');
+            setError('The Bern bridge is not reachable.');
           }
         } finally {
           if (!cancelled) setLoading(false);
@@ -130,7 +130,7 @@ export const TaskCommandMenu = React.forwardRef<TaskCommandMenuHandle, TaskComma
           setError(json?.error || 'Could not open the file dialog.');
         }
       } catch {
-        setError('The Ergo bridge is not reachable.');
+        setError('The Bern bridge is not reachable.');
       } finally {
         setBrowsing(false);
       }
@@ -243,7 +243,7 @@ export const TaskCommandMenu = React.forwardRef<TaskCommandMenuHandle, TaskComma
         {trigger === '@' && (loading || error || !canListFiles) && (
           <div className="task-command-menu-foot">
             {!canListFiles
-              ? 'Update the Ergo bridge to list files here. Typed @paths still work.'
+              ? 'Update the Bern bridge to list files here. Typed @paths still work.'
               : loading && items.length <= 1
                 ? 'Looking for files…'
                 : error}

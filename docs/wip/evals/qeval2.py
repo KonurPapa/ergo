@@ -1,7 +1,7 @@
 import json, re, sys, time, urllib.request
 from data import T, SERVERS
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 11501
-S = '/tmp/claude-1000/-home-konur-Documents-Ergo/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad'
+S = '/tmp/claude-1000/-home-konur-Documents-Bern/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad'
 KINDS = ['coding', 'writing', 'research', 'ops', 'data', 'other']
 lat = []
 def ask(messages, schema, max_tokens=60):

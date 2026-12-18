@@ -15,14 +15,14 @@ export function isBridgeOutdated(status: BridgeStatus): boolean {
 function describe(info: BridgeInfo | null): { text: string; busy: boolean; offerDownload: boolean } {
   if (!info) {
     return {
-      text: 'Your Ergo Desktop Helper is out of date. Quit Ergo Desktop Helper from its tray icon and open it again: it installs the update it has already downloaded. If that doesn’t help, download the latest version.',
+      text: 'Your Bern Desktop Helper is out of date. Quit Bern Desktop Helper from its tray icon and open it again: it installs the update it has already downloaded. If that doesn’t help, download the latest version.',
       busy: false,
       offerDownload: true,
     };
   }
   if (info.kind === 'source') {
     return {
-      text: 'The helper running from your Ergo checkout is out of date: pull the latest code (git pull), then restart it (npm run dev).',
+      text: 'The helper running from your Bern checkout is out of date: pull the latest code (git pull), then restart it (npm run dev).',
       busy: false,
       offerDownload: false,
     };
@@ -30,32 +30,32 @@ function describe(info: BridgeInfo | null): { text: string; busy: boolean; offer
   const u = info.update ?? { status: 'idle' as const };
   switch (u.status) {
     case 'checking':
-      return { text: 'Updating Ergo Desktop Helper: looking for the new version…', busy: true, offerDownload: false };
+      return { text: 'Updating Bern Desktop Helper: looking for the new version…', busy: true, offerDownload: false };
     case 'downloading':
-      return { text: `Updating Ergo Desktop Helper: downloading ${u.version ?? 'the new version'} (${u.percent ?? 0}%)…`, busy: true, offerDownload: false };
+      return { text: `Updating Bern Desktop Helper: downloading ${u.version ?? 'the new version'} (${u.percent ?? 0}%)…`, busy: true, offerDownload: false };
     case 'ready':
       return u.waitingForSessions
         ? {
-            text: `The Ergo Desktop Helper update is ready and installs as soon as your running agents finish (${u.waitingForSessions} running).`,
+            text: `The Bern Desktop Helper update is ready and installs as soon as your running agents finish (${u.waitingForSessions} running).`,
             busy: true,
             offerDownload: false,
           }
-        : { text: 'Installing the Ergo Desktop Helper update…', busy: true, offerDownload: false };
+        : { text: 'Installing the Bern Desktop Helper update…', busy: true, offerDownload: false };
     case 'installing':
-      return { text: 'Installing the Ergo Desktop Helper update: it restarts and reconnects by itself in a few seconds.', busy: true, offerDownload: false };
+      return { text: 'Installing the Bern Desktop Helper update: it restarts and reconnects by itself in a few seconds.', busy: true, offerDownload: false };
     case 'up-to-date':
-      return { text: 'This Ergo app needs a newer Ergo Desktop Helper than the one published so far. Try again shortly.', busy: false, offerDownload: false };
+      return { text: 'This Bern app needs a newer Bern Desktop Helper than the one published so far. Try again shortly.', busy: false, offerDownload: false };
     case 'error':
-      return { text: `Ergo Desktop Helper couldn’t update itself${u.message ? ` (${u.message})` : ''}. Download the latest version to update it.`, busy: false, offerDownload: true };
+      return { text: `Bern Desktop Helper couldn’t update itself${u.message ? ` (${u.message})` : ''}. Download the latest version to update it.`, busy: false, offerDownload: true };
     default:
-      return { text: 'Updating Ergo Desktop Helper…', busy: true, offerDownload: false };
+      return { text: 'Updating Bern Desktop Helper…', busy: true, offerDownload: false };
   }
 }
 
 const UPDATE_IN_PROGRESS: ReadonlySet<BridgeUpdateState['status']> = new Set(['checking', 'downloading', 'ready', 'installing']);
 
 /**
- * Asks an Ergo Bridge app to update now. `requested` stays true until the heartbeat shows the bridge's own progress;
+ * Asks an Bern Bridge app to update now. `requested` stays true until the heartbeat shows the bridge's own progress;
  * `failed` when the update ended in an error (the steps then fall back to downloading it by hand).
  */
 function useBridgeSelfUpdate(info: BridgeInfo | null | undefined) {
@@ -82,7 +82,7 @@ const CopyDetailsButton: React.FC<{ status: BridgeStatus; message: string }> = (
   const info = status.bridgeInfo;
   const copy = () => {
     const lines = [
-      `Ergo Bridge ${info?.version ?? 'unknown version'} (${info?.kind ?? 'unknown'}, protocol ${info?.protocol ?? '?'}) at ${status.bridgeUrl}`,
+      `Bern Bridge ${info?.version ?? 'unknown version'} (${info?.kind ?? 'unknown'}, protocol ${info?.protocol ?? '?'}) at ${status.bridgeUrl}`,
       `Browser: ${navigator.userAgent}`,
       message,
     ];
@@ -98,22 +98,22 @@ const CopyDetailsButton: React.FC<{ status: BridgeStatus; message: string }> = (
   );
 };
 
-/** Platform-specific wording for installing a freshly downloaded Ergo Bridge over the old one. */
+/** Platform-specific wording for installing a freshly downloaded Bern Bridge over the old one. */
 function installStep(platform: string | undefined): React.ReactNode {
   switch (platform) {
     case 'Windows':
-      return <>Open the downloaded <strong>Ergo-Bridge-Setup.exe</strong> to install it over the old one.</>;
+      return <>Open the downloaded <strong>Bern-Bridge-Setup.exe</strong> to install it over the old one.</>;
     case 'macOS':
-      return <>Open the downloaded <strong>Ergo-Bridge.dmg</strong> and drag Ergo Desktop Helper into Applications, replacing the old one.</>;
+      return <>Open the downloaded <strong>Bern-Bridge.dmg</strong> and drag Bern Desktop Helper into Applications, replacing the old one.</>;
     case 'Linux':
       return (
         <>
-          Replace your old <strong>Ergo-Bridge.AppImage</strong> with the downloaded one. If it won't open, right-click it, choose
+          Replace your old <strong>Bern-Bridge.AppImage</strong> with the downloaded one. If it won't open, right-click it, choose
           Properties, and allow it to run as a program.
         </>
       );
     default:
-      return <>Install the downloaded Ergo Desktop Helper over the old one.</>;
+      return <>Install the downloaded Bern Desktop Helper over the old one.</>;
   }
 }
 
@@ -142,7 +142,7 @@ export const BridgeFixSteps: React.FC<{
           </li>
           <li>
             <span>
-              In the Ergo folder{status.appDir ? <> (<code>{status.appDir}</code>)</> : null}, run <code>npm install</code>, then{' '}
+              In the Bern folder{status.appDir ? <> (<code>{status.appDir}</code>)</> : null}, run <code>npm install</code>, then{' '}
               <code>npm rebuild node-pty</code>.
             </span>
           </li>
@@ -159,14 +159,14 @@ export const BridgeFixSteps: React.FC<{
     );
   }
 
-  // The Ergo Bridge app can update itself to a fixed release: one click, no reinstall.
+  // The Bern Bridge app can update itself to a fixed release: one click, no reinstall.
   if (updateAvailable && !update.failed) {
     return (
       <>
         <ol className="eg-steps">
           <li>
             <span>
-              Click <strong>Update Ergo Desktop Helper</strong> below. It downloads version {latest} and restarts by itself.
+              Click <strong>Update Bern Desktop Helper</strong> below. It downloads version {latest} and restarts by itself.
             </span>
           </li>
           <li>
@@ -179,7 +179,7 @@ export const BridgeFixSteps: React.FC<{
         {update.progress && <p className="eg-bridge-fix-progress">{update.progress}</p>}
         <div className="eg-banner-actions">
           <Button size="sm" variant="primary" icon={RefreshCw} onClick={update.start} disabled={update.busy}>
-            {update.busy ? 'Updating…' : 'Update Ergo Desktop Helper'}
+            {update.busy ? 'Updating…' : 'Update Bern Desktop Helper'}
           </Button>
           <CopyDetailsButton status={status} message={message} />
         </div>
@@ -193,23 +193,23 @@ export const BridgeFixSteps: React.FC<{
       <ol className="eg-steps">
         <li>
           <span>
-            Quit Ergo Desktop Helper: click its icon in the {platform === 'macOS' ? 'menu bar' : 'system tray'} and choose{' '}
+            Quit Bern Desktop Helper: click its icon in the {platform === 'macOS' ? 'menu bar' : 'system tray'} and choose{' '}
             <strong>Quit</strong>.
           </span>
         </li>
         <li>
-          <span>Download Ergo Desktop Helper again with the button below.</span>
+          <span>Download Bern Desktop Helper again with the button below.</span>
         </li>
         <li>
           <span>{installStep(platform)}</span>
         </li>
         <li>
-          <span>Open Ergo Desktop Helper. Ergo reconnects by itself in a few seconds; then run your task again.</span>
+          <span>Open Bern Desktop Helper. Bern reconnects by itself in a few seconds; then run your task again.</span>
         </li>
       </ol>
       {newestInstalled && (
         <p className="eg-bridge-fix-progress">
-          You already have the newest Ergo Desktop Helper ({info?.version}). If this message comes back after reinstalling, the release itself is
+          You already have the newest Bern Desktop Helper ({info?.version}). If this message comes back after reinstalling, the release itself is
           broken: copy the details and report it.
         </p>
       )}
@@ -221,9 +221,9 @@ export const BridgeFixSteps: React.FC<{
   );
 };
 
-const DISMISSED_UPDATE_KEY = 'ergo_bridge_update_dismissed';
+const DISMISSED_UPDATE_KEY = 'bern_bridge_update_dismissed';
 
-/** A newer Ergo Bridge is published: say so in one line, with a one-click update. Dismissed per version. */
+/** A newer Bern Bridge is published: say so in one line, with a one-click update. Dismissed per version. */
 const UpdateAvailableStrip: React.FC<{ status: BridgeStatus; latest: string }> = ({ status, latest }) => {
   const info = status.bridgeInfo;
   const update = useBridgeSelfUpdate(info);
@@ -251,8 +251,8 @@ const UpdateAvailableStrip: React.FC<{ status: BridgeStatus; latest: string }> =
       <span className="dlg-strip-text">
         {update.progress ??
           (update.failed
-            ? 'Ergo Desktop Helper couldn’t update itself. Quit it from its tray icon, download the new version, and install it over the old one.'
-            : `A newer Ergo Desktop Helper is available: version ${latest} (you have ${info?.version}). It installs by itself when no agents are running, or you can update now.`)}
+            ? 'Bern Desktop Helper couldn’t update itself. Quit it from its tray icon, download the new version, and install it over the old one.'
+            : `A newer Bern Desktop Helper is available: version ${latest} (you have ${info?.version}). It installs by itself when no agents are running, or you can update now.`)}
       </span>
       {update.failed ? (
         getBridgeDownload() && <BridgeDownloadButton subtle size="sm" />
@@ -269,7 +269,7 @@ const UpdateAvailableStrip: React.FC<{ status: BridgeStatus; latest: string }> =
 /**
  * The bridge's health at the top of the app:
  * - broken (it can't start agents on this computer): what went wrong and numbered steps to fix it;
- * - older than this web app needs: an Ergo Bridge app is asked to update right away (it downloads, then installs and
+ * - older than this web app needs: an Bern Bridge app is asked to update right away (it downloads, then installs and
  *   restarts once no agent is running); the heartbeat shows its progress;
  * - a newer release is out: one line with "Update now".
  * Each goes away by itself once the bridge reconnects fixed or updated.
@@ -291,9 +291,9 @@ export const BridgeUpdateBanner: React.FC<{ status: BridgeStatus }> = ({ status 
       <div className="eg-banner eg-banner-danger eg-bridge-fix" role="alert">
         <Icon icon={Wrench} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="eg-banner-title">Ergo Desktop Helper can't start agents on this computer</div>
+          <div className="eg-banner-title">Bern Desktop Helper can't start agents on this computer</div>
           <div className="eg-banner-text">
-            {explainBridgeError(health.message)} This is a problem with the Ergo Desktop Helper app, not with your tasks or your AI account. To fix
+            {explainBridgeError(health.message)} This is a problem with the Bern Desktop Helper app, not with your tasks or your AI account. To fix
             it:
           </div>
           <BridgeFixSteps status={status} message={health.message} latest={health.latest} updateAvailable={health.updateAvailable} />

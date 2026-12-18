@@ -43,7 +43,7 @@ export async function writeFilesToDisk(
       files: files.map((f) => f.filePath)
     };
   } catch (err: any) {
-    console.warn('[Ergo FS] Failed to write files to disk:', err);
+    console.warn('[Bern FS] Failed to write files to disk:', err);
     return {
       success: false,
       error: err?.message || 'Error writing files to disk'
@@ -95,7 +95,7 @@ export async function readFilesFromDisk(
     const data = await res.json();
     return data.files || {};
   } catch (err) {
-    console.warn('[Ergo FS] Failed to read files from disk:', err);
+    console.warn('[Bern FS] Failed to read files from disk:', err);
     return {};
   }
 }
@@ -122,7 +122,7 @@ export async function createProjectOnDisk(
       todoPath: `${folderPath}/TODO.md`
     };
   } catch (err: any) {
-    console.warn('[Ergo FS] Failed to create project on disk:', err);
+    console.warn('[Bern FS] Failed to create project on disk:', err);
     return {
       success: false,
       error: err?.message || 'Failed to create project directory'

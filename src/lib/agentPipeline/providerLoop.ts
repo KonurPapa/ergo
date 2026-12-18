@@ -96,10 +96,10 @@ async function compactConversation(
         applySummary(messages, shape, note, tail);
         return true;
       }
-      console.warn('[Ergo Provider] Handoff note came back empty; summarizing separately.');
+      console.warn('[Bern Provider] Handoff note came back empty; summarizing separately.');
     } catch (err) {
       if (req.signal?.aborted) throw err;
-      console.warn('[Ergo Provider] Handoff note failed; summarizing separately.', err);
+      console.warn('[Bern Provider] Handoff note failed; summarizing separately.', err);
     }
   }
   try {
@@ -125,10 +125,10 @@ async function compactConversation(
       applySummary(messages, shape, res.text, tail);
       return true;
     }
-    console.warn('[Ergo Provider] Compaction summary failed; clearing old tool output instead.', res.error);
+    console.warn('[Bern Provider] Compaction summary failed; clearing old tool output instead.', res.error);
   } catch (err) {
     if (req.signal?.aborted) throw err;
-    console.warn('[Ergo Provider] Compaction summary failed; clearing old tool output instead.', err);
+    console.warn('[Bern Provider] Compaction summary failed; clearing old tool output instead.', err);
   }
   return clearOldToolResults(messages) > 0;
 }
@@ -597,7 +597,7 @@ async function runAnthropic(req: ToolLoopRequest, tools: ToolDefinition[], usage
         continue;
       }
       if (req.fallbackModel && activeModel !== req.fallbackModel && isModelRejection(outcome)) {
-        console.warn(`[Ergo Provider] Anthropic rejected model ${activeModel}; retrying with ${req.fallbackModel}.`, outcome.errorMessage);
+        console.warn(`[Bern Provider] Anthropic rejected model ${activeModel}; retrying with ${req.fallbackModel}.`, outcome.errorMessage);
         activeModel = req.fallbackModel;
         round--;
         continue;
@@ -714,7 +714,7 @@ async function runOpenAiCompatible(req: ToolLoopRequest, tools: ToolDefinition[]
   // OpenAI's own API only: requests with one key are routed to the same cache, so every agent of a task (one shared
   // bible + tool prefix) and every restart of its conversation reads the same cached prefix.
   let cacheKeyDisabled = isOllama || Boolean(req.baseUrl);
-  const cacheKey = `ergo-${String(req.taskId ?? 'agent').slice(0, 48)}`;
+  const cacheKey = `bern-${String(req.taskId ?? 'agent').slice(0, 48)}`;
   let lastPromptTokens = 0;
 
   const currentEffort = () => (isOllama || effortDisabled ? undefined : openAiEffortFor(activeModel, req.effort));
@@ -816,7 +816,7 @@ async function runOpenAiCompatible(req: ToolLoopRequest, tools: ToolDefinition[]
         continue;
       }
       if (req.fallbackModel && activeModel !== req.fallbackModel && isModelRejection(outcome)) {
-        console.warn(`[Ergo Provider] ${providerLabel} rejected model ${activeModel}; retrying with ${req.fallbackModel}.`, outcome.errorMessage);
+        console.warn(`[Bern Provider] ${providerLabel} rejected model ${activeModel}; retrying with ${req.fallbackModel}.`, outcome.errorMessage);
         activeModel = req.fallbackModel;
         round--;
         continue;
@@ -996,7 +996,7 @@ async function runGemini(req: ToolLoopRequest, tools: ToolDefinition[], usage: T
         continue;
       }
       if (req.fallbackModel && activeModel !== req.fallbackModel && isModelRejection(outcome)) {
-        console.warn(`[Ergo Provider] Gemini rejected model ${activeModel}; retrying with ${req.fallbackModel}.`, outcome.errorMessage);
+        console.warn(`[Bern Provider] Gemini rejected model ${activeModel}; retrying with ${req.fallbackModel}.`, outcome.errorMessage);
         activeModel = req.fallbackModel;
         round--;
         continue;
@@ -1136,7 +1136,7 @@ async function runCliSubscription(req: ToolLoopRequest, tools: ToolDefinition[],
         }
       } catch (err) {
         if (req.signal?.aborted) throw err;
-        console.warn('[Ergo Provider] Headless CLI handoff failed; keeping the full conversation.', err);
+        console.warn('[Bern Provider] Headless CLI handoff failed; keeping the full conversation.', err);
       }
       // Also after a failed attempt: the next one waits until the conversation has grown again.
       gate.compacted();
@@ -1174,7 +1174,7 @@ async function runCliSubscription(req: ToolLoopRequest, tools: ToolDefinition[],
       const failure = `${data.stderr || ''} ${data.error || ''}`;
       // A routed model the subscription can't use: retry this round with the un-routed model (or the CLI default).
       if (cliModel && /model/i.test(failure) && /not (?:found|available|supported)|invalid|unknown|access|permission|unsupported/i.test(failure)) {
-        console.warn(`[Ergo Provider] ${binary} rejected model ${cliModel}; retrying with ${cliFallbackModel || 'the CLI default'}.`);
+        console.warn(`[Bern Provider] ${binary} rejected model ${cliModel}; retrying with ${cliFallbackModel || 'the CLI default'}.`);
         cliModel = cliFallbackModel && cliFallbackModel !== cliModel ? cliFallbackModel : undefined;
         round--;
         continue;

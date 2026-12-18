@@ -17,11 +17,11 @@ function gitSync(args: string[], cwd: string) {
 }
 
 test('ephemeral Git worktree lifecycle: create -> edit -> merge -> cleanup', async () => {
-  const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-wt-'));
+  const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-wt-'));
   try {
     gitSync(['init'], repo);
-    gitSync(['config', 'user.email', 'test@ergo.local'], repo);
-    gitSync(['config', 'user.name', 'Ergo Test'], repo);
+    gitSync(['config', 'user.email', 'test@bern.local'], repo);
+    gitSync(['config', 'user.name', 'Bern Test'], repo);
     await fs.writeFile(path.join(repo, 'app.ts'), 'export const v = 1;\n', 'utf8');
     gitSync(['add', '-A'], repo);
     gitSync(['commit', '-m', 'init'], repo);
@@ -29,7 +29,7 @@ test('ephemeral Git worktree lifecycle: create -> edit -> merge -> cleanup', asy
     const wt = await createRunWorktree(repo, 'run-123');
     assert.equal(wt.ok, true);
     assert.ok(wt.worktreePath);
-    assert.equal(wt.branch, 'ergo/run-run-123');
+    assert.equal(wt.branch, 'bern/run-run-123');
 
     // Edit inside worktree and verify main repo stays untouched
     await fs.writeFile(path.join(wt.worktreePath!, 'app.ts'), 'export const v = 2;\n', 'utf8');
@@ -55,11 +55,11 @@ test('ephemeral Git worktree lifecycle: create -> edit -> merge -> cleanup', asy
 });
 
 test('revertRunHunk reverts one hunk while preserving other edits in the same file', async () => {
-  const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-hunk-'));
+  const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-hunk-'));
   try {
     gitSync(['init'], repo);
-    gitSync(['config', 'user.email', 'test@ergo.local'], repo);
-    gitSync(['config', 'user.name', 'Ergo Test'], repo);
+    gitSync(['config', 'user.email', 'test@bern.local'], repo);
+    gitSync(['config', 'user.name', 'Bern Test'], repo);
     const lines = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`);
     await fs.writeFile(path.join(repo, 'file.txt'), lines.join('\n') + '\n', 'utf8');
     gitSync(['add', '-A'], repo);
@@ -88,11 +88,11 @@ test('revertRunHunk reverts one hunk while preserving other edits in the same fi
 });
 
 test('commitAndCreatePr creates branch and commits specified files cleanly', async () => {
-  const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-commit-'));
+  const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-commit-'));
   try {
     gitSync(['init'], repo);
-    gitSync(['config', 'user.email', 'test@ergo.local'], repo);
-    gitSync(['config', 'user.name', 'Ergo Test'], repo);
+    gitSync(['config', 'user.email', 'test@bern.local'], repo);
+    gitSync(['config', 'user.name', 'Bern Test'], repo);
     await fs.writeFile(path.join(repo, 'a.txt'), 'one\n', 'utf8');
     gitSync(['add', '-A'], repo);
     gitSync(['commit', '-m', 'init'], repo);

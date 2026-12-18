@@ -1,19 +1,19 @@
 /**
- * Task anchors: a hidden `<!-- ergo:k3x9qa -->` comment at the end of each top-level task line in TODO.md.
+ * Task anchors: a hidden `<!-- bern:k3x9qa -->` comment at the end of each top-level task line in TODO.md.
  *
  * Briefs, runs, the queue and schedules attach to a task by id. Ids used to be positional (`lane_task_3`), so moving
  * or inserting a line silently re-pointed every brief below it. An anchor travels with its line instead: the editor
  * keeps it as a hidden attribute on the list item (see listItemAnchor.ts), and the parser builds the task id from it.
- * The editor never shows anchors; exports leave them out unless the user asks for Ergo's formatting.
+ * The editor never shows anchors; exports leave them out unless the user asks for Bern's formatting.
  */
 import { cleanAndUnescapeMarkdown } from './parser';
 import { getPref, setPref } from './userPrefs';
 
 /** Matches an anchor anywhere in a line (it may sit inside a `~~done~~` wrap written by older code). */
-export const ANCHOR_RE = /\s*<!--\s*ergo:([a-z0-9]{4,16})\s*-->/i;
-const ANCHOR_RE_G = /\s*<!--\s*ergo:[a-z0-9]{4,16}\s*-->/gi;
+export const ANCHOR_RE = /\s*<!--\s*bern:([a-z0-9]{4,16})\s*-->/i;
+const ANCHOR_RE_G = /\s*<!--\s*bern:[a-z0-9]{4,16}\s*-->/gi;
 
-export const anchorComment = (id: string) => `<!-- ergo:${id} -->`;
+export const anchorComment = (id: string) => `<!-- bern:${id} -->`;
 
 /** A line without its anchor, and the anchor's id. */
 export function splitAnchor(line: string): { text: string; id: string | null } {
@@ -96,7 +96,7 @@ export interface AnchorResult {
 }
 
 /**
- * Gives every top-level task line an anchor. A line that lost its anchor (an AI rewrite, an edit outside Ergo) gets
+ * Gives every top-level task line an anchor. A line that lost its anchor (an AI rewrite, an edit outside Bern) gets
  * back the one its title had in `previous`, so its brief stays attached; any other line gets a new one. Duplicate
  * anchors (a copied line) keep the first and re-anchor the rest.
  */
@@ -150,16 +150,16 @@ export function withAnchor(content: string, id: string | null): string {
   return id ? `${content} ${anchorComment(id)}` : content;
 }
 
-/** The markdown without task anchors (e.g. for an AI to rewrite; Ergo restores them by title afterwards). */
+/** The markdown without task anchors (e.g. for an AI to rewrite; Bern restores them by title afterwards). */
 export function stripAnchors(markdown: string): string {
   return markdown.replace(ANCHOR_RE_G, '');
 }
 
 /**
- * The markdown without Ergo's own formatting: task anchors, header color tags (`## Name {color=teal}`) and inline
+ * The markdown without Bern's own formatting: task anchors, header color tags (`## Name {color=teal}`) and inline
  * color tags (`{color=red}text{/color}`). For exports meant for other tools.
  */
-export function stripErgoFormatting(markdown: string): string {
+export function stripBernFormatting(markdown: string): string {
   return markdown
     .replace(ANCHOR_RE_G, '')
     // Inline color first, within one line, so a header's trailing tag never pairs with a later {/color}.
@@ -168,18 +168,18 @@ export function stripErgoFormatting(markdown: string): string {
 }
 
 // ── Export option ──
-// Exports leave Ergo's formatting out by default (the file is headed for another tool); the user can keep it.
-const EXPORT_FORMATTING_PREF = 'export_include_ergo_formatting';
+// Exports leave Bern's formatting out by default (the file is headed for another tool); the user can keep it.
+const EXPORT_FORMATTING_PREF = 'export_include_bern_formatting';
 
-export function exportIncludesErgoFormatting(): boolean {
+export function exportIncludesBernFormatting(): boolean {
   return getPref(EXPORT_FORMATTING_PREF) === 'true';
 }
 
-export function setExportIncludesErgoFormatting(include: boolean): void {
+export function setExportIncludesBernFormatting(include: boolean): void {
   setPref(EXPORT_FORMATTING_PREF, include ? 'true' : 'false');
 }
 
-/** A lane's markdown as exported: with or without Ergo's formatting, per the export option. */
+/** A lane's markdown as exported: with or without Bern's formatting, per the export option. */
 export function markdownForExport(markdown: string): string {
-  return exportIncludesErgoFormatting() ? markdown : stripErgoFormatting(markdown);
+  return exportIncludesBernFormatting() ? markdown : stripBernFormatting(markdown);
 }

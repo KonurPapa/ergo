@@ -141,7 +141,7 @@ export const ExecutionSettingsBar: React.FC<ExecutionSettingsBarProps> = ({ opti
       </div>
 
       <p className="exec-settings-footnote">
-        Permission changes apply immediately to running agents. CLI agents that can't switch mode live are flagged so you can restart them; in Full access Ergo approves their prompts for them. Effort and Models apply from the next run.
+        Permission changes apply immediately to running agents. CLI agents that can't switch mode live are flagged so you can restart them; in Full access Bern approves their prompts for them. Effort and Models apply from the next run.
       </p>
     </div>
   );

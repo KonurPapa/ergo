@@ -106,7 +106,7 @@ export function buildExecutiveHtmlReport(input: ProjectExportInput): string {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>${escapeHtml(input.projectName)} — Ergo Project Report</title>
+<title>${escapeHtml(input.projectName)} — Bern Project Report</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; margin: 32px auto; max-width: 980px; padding: 0 20px; line-height: 1.5; }
   h1 { font-size: 24px; margin: 0 0 6px; }
@@ -147,7 +147,7 @@ export function buildExecutiveHtmlReport(input: ProjectExportInput): string {
 export async function buildProjectZipBlob(input: ProjectExportInput): Promise<Blob> {
   const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
-  const root = zip.folder(input.folderSlug || 'ergo-project')!;
+  const root = zip.folder(input.folderSlug || 'bern-project')!;
   for (const lane of input.lanes) {
     const rawName = lane.filePath.split('/').pop() || 'TODO.md';
     const fileName = rawName.endsWith('.md') ? rawName : `${rawName}.md`;

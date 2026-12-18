@@ -1,12 +1,12 @@
-import { localCompletionToSuggestion } from '/home/konur/Documents/Ergo/src/lib/autocompleteService';
+import { localCompletionToSuggestion } from '/home/konur/Documents/Bern/src/lib/autocompleteService';
 import fs from 'node:fs';
-const S = '/tmp/claude-1000/-home-konur-Documents-Ergo/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad/actest';
+const S = '/tmp/claude-1000/-home-konur-Documents-Bern/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad/actest';
 const F = (globalThis as any).__realFetch;
 const samples = JSON.parse(fs.readFileSync(`${S}/samples.json`, 'utf8')).slice(0, 60);
 const norm = (t: string) => t.toLowerCase().replace(/[’']/g, "'").replace(/[^\w']+/g, ' ').trim();
 async function related(s: any): Promise<string[]> {
   const query = (s.isSubtask && s.parentTaskTitle ? `${s.parentTaskTitle}: ` : '') + s.prefixText.trim();
-  const r = await F('http://127.0.0.1:5173/api/memory/search', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:5173' }, body: JSON.stringify({ query, namespace: 'workspace', projectId: 'ergo-todos', topK: 8, minSimilarity: 0.35 }) });
+  const r = await F('http://127.0.0.1:5173/api/memory/search', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:5173' }, body: JSON.stringify({ query, namespace: 'workspace', projectId: 'bern-todos', topK: 8, minSimilarity: 0.35 }) });
   const j: any = await r.json();
   const full = norm(s.prefixText + s.truth);
   const truth = norm(s.truth);

@@ -54,7 +54,7 @@ test('projectExport builds RFC-4180 CSV, executive HTML, and readable ZIP archiv
     tasks: [
       {
         id: 't1',
-        anchorId: 'ergo1',
+        anchorId: 'bern1',
         title: 'Ship "Rich" Export, CSV & ZIP',
         category: 'Engineering',
         status: 'done',
@@ -68,7 +68,7 @@ test('projectExport builds RFC-4180 CSV, executive HTML, and readable ZIP archiv
     briefs: [
       {
         id: 'b1',
-        sourceTaskId: 'ergo1',
+        sourceTaskId: 'bern1',
         content: 'Implemented archive export.',
         completion: 'Done!',
         usage: { model: 'claude-sonnet', inputTokens: 1000, outputTokens: 500, costUsd: 0.0105 },

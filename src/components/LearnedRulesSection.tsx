@@ -1,5 +1,5 @@
 /**
- * Learned rules — Settings › Rules (and the old Archives modal's Learnings tab) where the user sees and steers what Ergo learned from their feedback
+ * Learned rules — Settings › Rules (and the old Archives modal's Learnings tab) where the user sees and steers what Bern learned from their feedback
  * (memory/insights.ts): edit, delete, choose whether a rule applies to every task. The last change can
  * be undone. Every run of the project gets these rules.
  */
@@ -81,12 +81,12 @@ export const LearnedRulesSection: React.FC<{ projectId: string }> = ({ projectId
   return (
     <div className="eg-settings-rules">
       <p className="eg-settings-groupdesc">
-        When you correct the agent, Ergo saves what should apply to future tasks here, and every run follows
+        When you correct the agent, Bern saves what should apply to future tasks here, and every run follows
         these rules. "Every task" rules always apply; topical ones guide related work.
       </p>
 
       {!supported ? (
-        <Banner tone="warning" title="Rules need a newer Desktop Helper" text="Update Ergo Desktop Helper to see and edit learned rules." />
+        <Banner tone="warning" title="Rules need a newer Desktop Helper" text="Update Bern Desktop Helper to see and edit learned rules." />
       ) : (
         <>
           {error && <Banner tone="danger" title="Couldn't load rules" text={error} />}

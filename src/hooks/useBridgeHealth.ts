@@ -7,12 +7,12 @@ export type BridgeHealth =
   | { state: 'ok'; latest: string | null }
   /** The bridge can't start agents on this computer. `message` is the technical reason. */
   | { state: 'broken'; message: string; latest: string | null; updateAvailable: boolean }
-  /** An Ergo Bridge app older than the newest published release. */
+  /** An Bern Bridge app older than the newest published release. */
   | { state: 'update-available'; latest: string };
 
 /**
  * How the connected bridge is doing: broken (it reports a problem, or an agent start failed for a bridge-side
- * reason), out of date (an Ergo Bridge app older than the newest release), or fine. Too old for this web app at all
+ * reason), out of date (an Bern Bridge app older than the newest release), or fine. Too old for this web app at all
  * (below MIN_BRIDGE_PROTOCOL) is BridgeUpdateBanner's own check.
  */
 export function useBridgeHealth(status: BridgeStatus): BridgeHealth {

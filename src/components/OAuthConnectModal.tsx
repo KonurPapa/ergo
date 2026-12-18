@@ -73,7 +73,7 @@ const PROVIDER_METADATA: Record<string, ProviderMeta> = {
     title: 'Connect GitHub',
     subtitle: 'Sign in to let AI agents search repositories, review pull requests, create issues, and manage commits.',
     accentColor: '#3b82f6',
-    docsUrl: 'https://github.com/settings/tokens/new?scopes=repo,read:org,user&description=Ergo%20MCP',
+    docsUrl: 'https://github.com/settings/tokens/new?scopes=repo,read:org,user&description=Bern%20MCP',
     tokenLabel: 'Personal Access Token',
     tokenPlaceholder: 'ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
     tokenHelp: 'Classic token with repo, read:org, user scopes.',
@@ -961,7 +961,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
                     <>
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.5 }}>
                         {hasBundledOAuth ? (
-                          <span>Sign in securely in your browser using Ergo&apos;s verified OAuth app.</span>
+                          <span>Sign in securely in your browser using Bern&apos;s verified OAuth app.</span>
                         ) : (
                           <span>
                             1-click sign-in isn&apos;t pre-configured in this build for {server.name}. Use the{' '}
@@ -1265,7 +1265,7 @@ export const OAuthConnectModal: React.FC<OAuthConnectModalProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
             <Lock size={12} color="var(--accent-cyan, #06b6d4)" />
-            <span>Tokens are saved locally on your device and never sent to Ergo cloud.</span>
+            <span>Tokens are saved locally on your device and never sent to Bern cloud.</span>
           </div>
         </div>
       </div>

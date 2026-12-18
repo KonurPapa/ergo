@@ -74,7 +74,7 @@ export const BUILTIN_WORKSPACE_SKILLS: WorkspaceSkill[] = [
  */
 const SKILLS_FILE = 'config/workspace-skills.json';
 /** Where skills used to be kept (browser localStorage): moved to SKILLS_FILE once, then cleared. */
-const LEGACY_STORAGE_KEY = 'ergo_workspace_skills';
+const LEGACY_STORAGE_KEY = 'bern_workspace_skills';
 
 interface SkillsFile {
   version: 1;
@@ -255,11 +255,11 @@ ${s.instructions.split('\n').map((line) => `     ${line}`).join('\n')}`;
   }).join('\n\n');
 
   return `### Active Workspace Skills & Rules
-You have direct access to Ergo Workspace MCP tools to execute these actions inside the app. When addressing user goals, apply the corresponding skill workflows:
+You have direct access to Bern Workspace MCP tools to execute these actions inside the app. When addressing user goals, apply the corresponding skill workflows:
 
 ${skillEntries}
 
-You can invoke Ergo Workspace MCP tools directly at any time:
+You can invoke Bern Workspace MCP tools directly at any time:
 - Tasks & Subtasks: \`workspace_create_task\`, \`workspace_update_task\`, \`workspace_delete_task\`, \`workspace_create_subtask\`, \`workspace_update_subtask\`, \`workspace_delete_subtask\`
 - Swim Lanes: \`workspace_list_swim_lanes\`, \`workspace_create_swim_lane\`, \`workspace_update_swim_lane\`, \`workspace_delete_swim_lane\`, \`workspace_move_task_lane\`
 - Execution & Scheduler: \`workspace_execute_ai_task\`, \`workspace_run_tasks_sequence\`, \`workspace_run_tasks_parallel\`, \`workspace_schedule_task\`, \`workspace_cancel_scheduled_task\`, \`workspace_create_ai_brief\`, \`workspace_update_ai_brief\`

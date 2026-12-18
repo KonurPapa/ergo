@@ -689,7 +689,7 @@ export const AiCredentialsModal: React.FC<AiCredentialsModalProps> = ({
         if (setting?.mode === 'off' || !chosen) return 'Claude Code compacts its own conversation with its built-in settings. Set a threshold to move its auto-compaction to that size.';
         return chosen < MIN_CLAUDE_CODE_COMPACT_TOKENS
           ? `Claude Code auto-compacts at ${k(MIN_CLAUDE_CODE_COMPACT_TOKENS)} tokens, its lowest safe point: its own prompt and tools take ~20–35k, and lower thresholds made it compact over and over until it gave up.`
-          : `Claude Code auto-compacts at about ${k(chosen)} tokens (its own compaction, Ergo only sets the point; capped at the model's window).`;
+          : `Claude Code auto-compacts at about ${k(chosen)} tokens (its own compaction, Bern only sets the point; capped at the model's window).`;
       }
       if (cli !== 'codex' && cli !== 'gemini') return 'This CLI compacts with its own built-in settings.';
       if (setting?.mode === 'off') return 'Off: workers keep one session and the CLI compacts it itself.';
@@ -775,7 +775,7 @@ export const AiCredentialsModal: React.FC<AiCredentialsModalProps> = ({
       {compactMode !== 'off' && (
         <div>
           <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem', display: 'block' }}>
-            {providerId === 'ollama' ? 'Model context window (tokens, also sent to Ollama as num_ctx):' : 'Model context window (tokens, only if Ergo doesn\'t know your model):'}
+            {providerId === 'ollama' ? 'Model context window (tokens, also sent to Ollama as num_ctx):' : 'Model context window (tokens, only if Bern doesn\'t know your model):'}
           </label>
           <input
             type="text"
@@ -1304,7 +1304,7 @@ export const AiCredentialsModal: React.FC<AiCredentialsModalProps> = ({
                   <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
                     {connected
                       ? <>Signed in{subAuthStatus?.userEmail ? <> as <strong style={{ color: 'var(--text-bright)' }}>{subAuthStatus.userEmail}</strong></> : ''}. Save the profile to use your subscription.</>
-                      : 'Connect in one click. Ergo installs and signs in for you.'}
+                      : 'Connect in one click. Bern installs and signs in for you.'}
                   </p>
                   {!connected && (
                     <button
@@ -1343,7 +1343,7 @@ export const AiCredentialsModal: React.FC<AiCredentialsModalProps> = ({
                       minHeight={200}
                       maxHeight={650}
                       maximizedHeight={560}
-                      storageKey="ergo_terminal_height_credentials"
+                      storageKey="bern_terminal_height_credentials"
                       style={{ border: '1px solid var(--line)', borderRadius: '6px' }}
                       headerLeft={
                         <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-bright)' }}>{cliTerminalState.title}</span>
@@ -1895,7 +1895,7 @@ export const AiCredentialsModal: React.FC<AiCredentialsModalProps> = ({
                             minHeight={220}
                             maxHeight={650}
                             maximizedHeight={560}
-                            storageKey="ergo_terminal_height_credentials"
+                            storageKey="bern_terminal_height_credentials"
                             style={{
                               border: '1px solid var(--line)',
                               borderRadius: '6px',
@@ -2112,7 +2112,7 @@ export const AiCredentialsModal: React.FC<AiCredentialsModalProps> = ({
                             </span>
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                            When executing coding tasks, Ergo spins up this CLI agent inside an embedded terminal for manager & worker agents.
+                            When executing coding tasks, Bern spins up this CLI agent inside an embedded terminal for manager & worker agents.
                           </div>
                         </div>
                       </div>
@@ -2354,7 +2354,7 @@ export const AiCredentialsModal: React.FC<AiCredentialsModalProps> = ({
                       </span>
                     </div>
                     <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '-0.3rem 0 0.6rem' }}>
-                      Used when Models is set to Manual. In Auto, Ergo picks these per task.
+                      Used when Models is set to Manual. In Auto, Bern picks these per task.
                     </p>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>

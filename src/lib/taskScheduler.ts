@@ -36,7 +36,7 @@ export interface ScheduleHistoryEntry {
 }
 
 /** Kept on the user's machine with their other preferences (userPrefs.ts) as offline/preview fallback. */
-const STORAGE_KEY = 'ergo_scheduled_tasks';
+const STORAGE_KEY = 'bern_scheduled_tasks';
 
 export function getScheduledJobs(): ScheduledJob[] {
   try {

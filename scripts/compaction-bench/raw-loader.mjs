@@ -28,7 +28,7 @@ if (typeof globalThis.localStorage?.getItem !== 'function') {
   });
 }
 
-if (!globalThis.__ergoRawLoader) {
-  globalThis.__ergoRawLoader = true;
+if (!globalThis.__bernRawLoader) {
+  globalThis.__bernRawLoader = true;
   register(import.meta.url);
 }

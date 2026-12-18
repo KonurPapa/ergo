@@ -52,7 +52,7 @@ interface PendingApprovalState {
   resolve: (decision: PrompterConfirmDecision) => void;
 }
 
-const HISTORY_STORAGE_KEY = 'ergo_assistant_history';
+const HISTORY_STORAGE_KEY = 'bern_assistant_history';
 
 function needsProviderSetup(aiConfig: AIProviderConfig): boolean {
   if (!aiConfig || aiConfig.provider === 'none' || aiConfig.provider === 'mock') return true;
@@ -341,7 +341,7 @@ export const HumanAiAssistantModal: React.FC<HumanAiAssistantModalProps> = ({
 
   return (
     <Dialog
-      title="Ask Ergo"
+      title="Ask Bern"
       description="Create or rewrite tasks, organize lists, generate skills, or run and schedule work across your project."
       onClose={handleDismiss}
       width={680}
@@ -350,12 +350,12 @@ export const HumanAiAssistantModal: React.FC<HumanAiAssistantModalProps> = ({
         <div className="eg-hstack" style={{ gap: 'var(--space-2)' }}>
           <span
             className="dlg-prompter-mcp-pill"
-            title={`Built-in Ergo MCP (${WORKSPACE_MCP_TOOLS.length} workspace tools)${
+            title={`Built-in Bern MCP (${WORKSPACE_MCP_TOOLS.length} workspace tools)${
               connectedExternalCount > 0 ? ` + ${connectedExternalCount} connected MCP server(s)` : ''
             }`}
           >
             <Icon icon={Wrench} size="sm" />
-            Ergo MCP
+            Bern MCP
           </span>
           {turns.length > 0 && (
             <Button
@@ -427,8 +427,8 @@ export const HumanAiAssistantModal: React.FC<HumanAiAssistantModalProps> = ({
         {missingProvider && (
           <Banner
             tone="warning"
-            title="Connect an AI model to use Ask Ergo"
-            text="Ask Ergo needs an API key, local Ollama, or a CLI subscription to inspect your project and run actions."
+            title="Connect an AI model to use Ask Bern"
+            text="Ask Bern needs an API key, local Ollama, or a CLI subscription to inspect your project and run actions."
             actions={
               onOpenAiSettings ? (
                 <Button variant="secondary" size="sm" onClick={onOpenAiSettings}>
@@ -527,7 +527,7 @@ export const HumanAiAssistantModal: React.FC<HumanAiAssistantModalProps> = ({
                   {turn.error && (
                     <Banner
                       tone="warning"
-                      title="Ask Ergo couldn’t finish this request"
+                      title="Ask Bern couldn’t finish this request"
                       text={turn.error}
                     />
                   )}
@@ -545,8 +545,8 @@ export const HumanAiAssistantModal: React.FC<HumanAiAssistantModalProps> = ({
             rows={turns.length > 0 ? 2 : 3}
             autoFocus
             disabled={isRunning}
-            aria-label="Ask Ergo to do anything across your project"
-            placeholder="Ask Ergo to do anything — e.g. create tasks in bulk, rewrite #3, generate a skill, or run Backlog…"
+            aria-label="Ask Bern to do anything across your project"
+            placeholder="Ask Bern to do anything — e.g. create tasks in bulk, rewrite #3, generate a skill, or run Backlog…"
             value={prompt}
             onChange={(e) => {
               setPrompt(e.target.value);

@@ -1,10 +1,10 @@
 /**
- * Ergo Local Device Bridge Client
+ * Bern Local Device Bridge Client
  *
  * Facilitates secure, seamless local device access for both:
  * 1. Localhost deployments (direct native port connection)
  * 2. Hosted web deployments (e.g. Appwrite, Vercel) connecting to the user's
- *    local Ergo bridge daemon on localhost:5173 (or custom port).
+ *    local Bern bridge daemon on localhost:5173 (or custom port).
  *
  * Provides:
  * - Persistent configuration in localStorage
@@ -44,10 +44,10 @@ export type BridgeDiagnosis = 'ok' | 'unreachable' | 'origin-refused' | 'permiss
 /** The browser's permission for this page to reach localhost; 'unsupported' where there is none to ask for. */
 export type LoopbackPermission = PermissionState | 'unsupported';
 
-const STORAGE_KEY_BRIDGE_URL = 'ergo_local_bridge_url';
-const STORAGE_KEY_AUTO_CONNECT = 'ergo_bridge_auto_connect';
-const STORAGE_KEY_APP_DIR = 'ergo_bridge_app_dir';
-const STORAGE_KEY_BRIDGE_TOKEN = 'ergo_bridge_session_token';
+const STORAGE_KEY_BRIDGE_URL = 'bern_local_bridge_url';
+const STORAGE_KEY_AUTO_CONNECT = 'bern_bridge_auto_connect';
+const STORAGE_KEY_APP_DIR = 'bern_bridge_app_dir';
+const STORAGE_KEY_BRIDGE_TOKEN = 'bern_bridge_session_token';
 export const DEFAULT_BRIDGE_URL = 'http://localhost:5173';
 // Vite silently moves to the next free port when 5173 is taken, so the bridge is often on 5174, 5175, ...
 const FALLBACK_BRIDGE_PORTS = [5173, 5174, 5175, 5176, 5177, 5178, 5179, 5180, 3000];
@@ -61,25 +61,25 @@ const PERMISSION_WAIT_MS = 120_000;
 const HELD_REQUEST_HINT_MS = 6000;
 // Chrome 145+ and Firefox call it 'loopback-network'; Chrome 142–144 only know the combined 'local-network-access'.
 const LOOPBACK_PERMISSION_NAMES = ['loopback-network', 'local-network-access'];
-// Ergo Bridge installers (desktop/electron-builder.yml); "latest/download" always serves the newest release.
-const BRIDGE_DOWNLOADS = 'https://github.com/KonurPapa/ergo/releases/latest/download';
-const BRIDGE_LATEST_RELEASE_API = 'https://api.github.com/repos/KonurPapa/ergo/releases/latest';
-/** Registered by Ergo Bridge when installed: opens it if it isn't running. */
-export const BRIDGE_LAUNCH_URL = 'ergo-bridge://start';
+// Bern Bridge installers (desktop/electron-builder.yml); "latest/download" always serves the newest release.
+const BRIDGE_DOWNLOADS = 'https://github.com/KonurPapa/bern/releases/latest/download';
+const BRIDGE_LATEST_RELEASE_API = 'https://api.github.com/repos/KonurPapa/bern/releases/latest';
+/** Registered by Bern Bridge when installed: opens it if it isn't running. */
+export const BRIDGE_LAUNCH_URL = 'bern-bridge://start';
 
-/** The Ergo Bridge installer for this computer, or null where there is none (phones, tablets, ChromeOS). */
+/** The Bern Bridge installer for this computer, or null where there is none (phones, tablets, ChromeOS). */
 export function getBridgeDownload(): { platform: string; url: string } | null {
   if (typeof navigator === 'undefined') return null;
   const ua = navigator.userAgent;
   // iPads ask for desktop sites with a Mac user agent.
   if (/Android|iPhone|iPad|iPod|CrOS/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return null;
-  if (/Windows/.test(ua)) return { platform: 'Windows', url: `${BRIDGE_DOWNLOADS}/Ergo-Bridge-Setup.exe` };
-  if (/Macintosh/.test(ua)) return { platform: 'macOS', url: `${BRIDGE_DOWNLOADS}/Ergo-Bridge.dmg` };
-  if (/Linux/.test(ua)) return { platform: 'Linux', url: `${BRIDGE_DOWNLOADS}/Ergo-Bridge.AppImage` };
+  if (/Windows/.test(ua)) return { platform: 'Windows', url: `${BRIDGE_DOWNLOADS}/Bern-Bridge-Setup.exe` };
+  if (/Macintosh/.test(ua)) return { platform: 'macOS', url: `${BRIDGE_DOWNLOADS}/Bern-Bridge.dmg` };
+  if (/Linux/.test(ua)) return { platform: 'Linux', url: `${BRIDGE_DOWNLOADS}/Bern-Bridge.AppImage` };
   return null;
 }
 
-/** The newest published Ergo Bridge release: its version (no leading v; null before the first release) and files. */
+/** The newest published Bern Bridge release: its version (no leading v; null before the first release) and files. */
 interface LatestBridgeRelease {
   version: string | null;
   assets: Set<string>;
@@ -111,7 +111,7 @@ export async function isBridgeDownloadPublished(url: string): Promise<boolean | 
   return release ? release.assets.has(url.slice(url.lastIndexOf('/') + 1)) : null;
 }
 
-/** The newest published Ergo Bridge version (e.g. "0.8.0"); null when unknown or nothing is published yet. */
+/** The newest published Bern Bridge version (e.g. "0.8.0"); null when unknown or nothing is published yet. */
 export async function latestBridgeVersion(): Promise<string | null> {
   return (await fetchLatestBridgeRelease())?.version ?? null;
 }
@@ -145,7 +145,7 @@ class BridgeClient {
   private bridgeUrl: string = DEFAULT_BRIDGE_URL;
   private isConnected: boolean = false;
   private isChecking: boolean = false;
-  private storageDir: string = '~/.ergo';
+  private storageDir: string = '~/.bern';
   private homeDir: string = '';
   private appDir: string = '';
   private bridgeInfo: BridgeInfo | null = null;
@@ -164,11 +164,11 @@ class BridgeClient {
 
   constructor() {
     if (typeof window !== 'undefined') {
-      const injected = (window as any).__ERGO_BRIDGE_TOKEN__;
+      const injected = (window as any).__BERN_BRIDGE_TOKEN__;
       if (typeof injected === 'string' && injected.trim()) {
         this.bridgeToken = injected.trim();
       }
-      // Check URL hash (#bridge_token=...) handed off from Ergo Bridge tray launch and scrub from address bar.
+      // Check URL hash (#bridge_token=...) handed off from Bern Bridge tray launch and scrub from address bar.
       try {
         const hash = window.location.hash || '';
         const match = /(?:#|&)bridge_token=([^&]+)/.exec(hash);
@@ -305,33 +305,33 @@ class BridgeClient {
    */
   public describeUnreachable(diagnosis: BridgeDiagnosis = this.lastDiagnosis): string {
     if (!this.isHostedWeb()) {
-      return 'Unable to reach the local Ergo server. Make sure `npm run dev` is still running.';
+      return 'Unable to reach the local Bern server. Make sure `npm run dev` is still running.';
     }
     const origin = window.location.origin;
     const site = window.location.host;
     switch (diagnosis) {
       case 'origin-refused':
         return `A local server answered on this device, but it refuses requests from ${origin}. ` +
-          `Update your local Ergo copy (git pull), restart it (npm run dev), then try again. ` +
-          `If you host Ergo on another domain, add ${origin} to ERGO_ALLOWED_ORIGINS in .env.local.`;
+          `Update your local Bern copy (git pull), restart it (npm run dev), then try again. ` +
+          `If you host Bern on another domain, add ${origin} to BERN_ALLOWED_ORIGINS in .env.local.`;
       case 'permission-denied':
-        return `Your browser is blocking ${site} from accessing apps on this device, so it can't reach Ergo Desktop Helper. ` +
+        return `Your browser is blocking ${site} from accessing apps on this device, so it can't reach Bern Desktop Helper. ` +
           `To allow it, ${unblockInstructions()}`;
       case 'permission-prompt':
         return `Your browser is asking whether ${site} may "access other apps and services on this device". ` +
-          `Click Allow in that prompt next to the address bar: that is how this page reaches Ergo Desktop Helper on your computer.`;
+          `Click Allow in that prompt next to the address bar: that is how this page reaches Bern Desktop Helper on your computer.`;
       case 'ok':
-        return 'Ergo Desktop Helper is running, but this request failed before an answer came back. ' +
+        return 'Bern Desktop Helper is running, but this request failed before an answer came back. ' +
           'Check the terminal running npm run dev for errors, then try again.';
       default:
         if (isWebKitOnlyBrowser()) {
-          return `Safari (like every browser on iPhone and iPad) blocks websites from reaching apps on your computer, so ${site} can't reach Ergo Desktop Helper. ` +
-            'Use Chrome, Edge or Firefox, or open Ergo directly at http://localhost:5173.';
+          return `Safari (like every browser on iPhone and iPad) blocks websites from reaching apps on your computer, so ${site} can't reach Bern Desktop Helper. ` +
+            'Use Chrome, Edge or Firefox, or open Bern directly at http://localhost:5173.';
         }
         // Browsers only ask for local access once something answers, so "nothing answered" means nothing is running.
-        return "Ergo Desktop Helper isn't running on this computer, so this page can't reach your files or run AI tools here " +
-          `(nothing answered at ${this.bridgeUrl} or the nearby ports Ergo checks). Install Ergo Desktop Helper, or open it if you ` +
-          `already have it: Ergo connects as soon as it's running, once you allow ${site} to access apps on this device.`;
+        return "Bern Desktop Helper isn't running on this computer, so this page can't reach your files or run AI tools here " +
+          `(nothing answered at ${this.bridgeUrl} or the nearby ports Bern checks). Install Bern Desktop Helper, or open it if you ` +
+          `already have it: Bern connects as soon as it's running, once you allow ${site} to access apps on this device.`;
     }
   }
 
@@ -437,7 +437,7 @@ class BridgeClient {
   }
 
   /**
-   * Probe one candidate URL. Resolves with the bridge info if it's a reachable Ergo bridge,
+   * Probe one candidate URL. Resolves with the bridge info if it's a reachable Bern bridge,
    * otherwise with why not: 'refused' (an HTTP error came back), 'origin-refused' (something is
    * listening but the browser blocked the response, i.e. CORS), 'timeout' or 'unreachable'.
    */
@@ -458,7 +458,7 @@ class BridgeClient {
       return { ok: false, url: baseUrl, reason: 'refused', message: `Device bridge at ${baseUrl} returned HTTP ${res.status}` };
     } catch (err: any) {
       if (err?.name === 'AbortError') {
-        return { ok: false, url: baseUrl, reason: 'timeout', message: 'Connection timed out. Make sure Ergo is running locally on your device.' };
+        return { ok: false, url: baseUrl, reason: 'timeout', message: 'Connection timed out. Make sure Bern is running locally on your device.' };
       }
       if (!isNetworkError(err)) {
         return { ok: false, url: baseUrl, reason: 'unreachable', message: err?.message || 'Unable to reach local bridge' };
@@ -471,7 +471,7 @@ class BridgeClient {
       } catch (fallbackErr: any) {
         // Held by the prompt until our timer ran out: something is listening there.
         if (fallbackErr?.name === 'AbortError') {
-          return { ok: false, url: baseUrl, reason: 'timeout', message: 'Connection timed out. Make sure Ergo is running locally on your device.' };
+          return { ok: false, url: baseUrl, reason: 'timeout', message: 'Connection timed out. Make sure Bern is running locally on your device.' };
         }
         return { ok: false, url: baseUrl, reason: 'unreachable', message: `Nothing answered at ${baseUrl}.` };
       }
@@ -577,7 +577,7 @@ class BridgeClient {
 
     const failures = results.filter((r): r is Extract<typeof r, { ok: false }> => !r.ok);
     // Other apps often sit on the fallback ports (3000 especially) and answer without CORS headers too, so only the
-    // bridge's own address can mean "an outdated Ergo refusing this site"; anything else is just not Ergo.
+    // bridge's own address can mean "an outdated Bern refusing this site"; anything else is just not Bern.
     const originRefused = failures.find(
       (f) => f.reason === 'origin-refused' && (f.url === preferred || f.url === DEFAULT_BRIDGE_URL || f.url === 'http://127.0.0.1:5173')
     );

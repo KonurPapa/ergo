@@ -12,7 +12,7 @@ const GROUPS: Array<{ title: string; items: Array<{ label: string; keys: string[
     title: 'Navigation',
     items: [
       { label: 'Command palette', keys: [MOD, 'K'] },
-      { label: 'Ask Ergo (draft tasks)', keys: [SHIFT, MOD, 'D'] },
+      { label: 'Ask Bern (draft tasks)', keys: [SHIFT, MOD, 'D'] },
       { label: 'Show or hide detail pane', keys: [MOD, 'J'] },
       { label: 'Keyboard shortcuts', keys: [MOD, '/'] },
       { label: 'Settings', keys: [MOD, ','] },

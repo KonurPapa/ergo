@@ -78,7 +78,7 @@ const BUNDLED_TOOL_SPECS: Record<string, BundledToolSpec> = {
   },
   code_search: {
     description:
-      'Find code in the project: semantic + keyword search over Ergo\'s index of the folder. Describe what you need in plain words and/or name identifiers. Returns the best-matching code with line numbers and surrounding lines, the enclosing function and each file\'s outline. Use it FIRST every time you need to locate code; fall back to search_files only if it cannot find what you need (e.g. you need every call site).',
+      'Find code in the project: semantic + keyword search over Bern\'s index of the folder. Describe what you need in plain words and/or name identifiers. Returns the best-matching code with line numbers and surrounding lines, the enclosing function and each file\'s outline. Use it FIRST every time you need to locate code; fall back to search_files only if it cannot find what you need (e.g. you need every call site).',
     schema: obj(
       {
         query: str('What you are looking for, in plain words and/or identifiers.'),
@@ -190,7 +190,7 @@ export const ASK_HUMAN_TOOL: ToolDefinition = {
     ['question']
   ),
   serverId: 'builtin',
-  serverName: 'Ergo',
+  serverName: 'Bern',
   readOnly: true,
   autoApprove: true
 };
@@ -222,13 +222,13 @@ export function buildToolDefinitions(connectedMcps: MCPServer[], requiredMcps: s
   const defs: ToolDefinition[] = [ASK_HUMAN_TOOL];
   const seen = new Set<string>([ASK_HUMAN_TOOL.name]);
 
-  // 1. Always include Ergo Workspace MCP tools globally for the AI
+  // 1. Always include Bern Workspace MCP tools globally for the AI
   for (const tool of WORKSPACE_MCP_SERVER.tools) {
     if (seen.has(tool.name)) continue;
     seen.add(tool.name);
     defs.push({
       name: tool.name,
-      description: `[Ergo Workspace] ${tool.description}`,
+      description: `[Bern Workspace] ${tool.description}`,
       inputSchema: tool.inputSchema || {
         type: 'object',
         properties: { args: { type: 'object', description: 'Tool arguments as a JSON object.' } },

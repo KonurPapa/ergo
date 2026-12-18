@@ -7,7 +7,7 @@
  * otherwise from the built-in strengths table (builtinStrengths.ts).
  */
 
-/** Direct-API providers the catalog covers (Ergo's provider ids). */
+/** Direct-API providers the catalog covers (Bern's provider ids). */
 export type CatalogProvider = 'anthropic' | 'openai' | 'gemini' | 'grok';
 
 export const CATALOG_PROVIDERS: readonly CatalogProvider[] = ['anthropic', 'openai', 'gemini', 'grok'];
@@ -27,7 +27,7 @@ export interface BenchmarkScores {
 }
 
 export interface CatalogModel {
-  /** The id the provider's API (and Ergo) uses, e.g. "claude-opus-5-5", "gpt-5.6-terra", "gemini-3.8-flash", "grok-4.7". */
+  /** The id the provider's API (and Bern) uses, e.g. "claude-opus-5-5", "gpt-5.6-terra", "gemini-3.8-flash", "grok-4.7". */
   id: string;
   provider: CatalogProvider;
   /** USD per million input tokens. */

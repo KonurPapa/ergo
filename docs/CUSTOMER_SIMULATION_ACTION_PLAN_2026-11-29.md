@@ -1,8 +1,8 @@
-# Ergo: 20-Customer Critical 1-Week Simulation & Actionable Implementation Plan (2026-11-29)
+# Bern: 20-Customer Critical 1-Week Simulation & Actionable Implementation Plan (2026-11-29)
 
-> **Methodology:** Twenty skeptical, demanding prospective customers across software engineering, infrastructure, data/ML, design, product, legal, finance, marketing, academia, hardware, security, operations, and education trialed Ergo's current codebase (`src/`, `bridge/`, `desktop/`, `tests/`) for a simulated 7-day workweek. Every strength, bug, and friction point below was verified directly in source files and test runs (`tsc -b && vite build`, `oxlint`, and `tests/*.test.ts`).
+> **Methodology:** Twenty skeptical, demanding prospective customers across software engineering, infrastructure, data/ML, design, product, legal, finance, marketing, academia, hardware, security, operations, and education trialed Bern's current codebase (`src/`, `bridge/`, `desktop/`, `tests/`) for a simulated 7-day workweek. Every strength, bug, and friction point below was verified directly in source files and test runs (`tsc -b && vite build`, `oxlint`, and `tests/*.test.ts`).
 >
-> **Delta vs. Earlier Baseline ([`docs/CUSTOMER_SIMULATION_ACTION_PLAN.md`](./CUSTOMER_SIMULATION_ACTION_PLAN.md)):** Significant infrastructure landed in the working tree—AES-256-GCM / `safeStorage` `secretsVault.ts`, `docParser.ts` (`.pdf`, `.docx`, `.xlsx`, `.csv`), `astChunker.ts` + `.ipynb` + `.ergoignore` + `gamedev` presets, ephemeral Git worktrees + hunk revert + PR creation in `ideGit.ts`, `handleDevServerProxy` console capture, `estimateTaskCost` + `activeCostCapUsd` mid-run pause, `projectExport.ts` (ZIP/CSV/HTML), `airGap.ts` + role-adaptive onboarding, and `externalMcp.ts` PKCE + Linear/Jira/Figma/GSheets. This re-simulation evaluates what actually works end-to-end vs. remaining wiring bugs, security holes, and stubbed integrations.
+> **Delta vs. Earlier Baseline ([`docs/CUSTOMER_SIMULATION_ACTION_PLAN.md`](./CUSTOMER_SIMULATION_ACTION_PLAN.md)):** Significant infrastructure landed in the working tree—AES-256-GCM / `safeStorage` `secretsVault.ts`, `docParser.ts` (`.pdf`, `.docx`, `.xlsx`, `.csv`), `astChunker.ts` + `.ipynb` + `.bernignore` + `gamedev` presets, ephemeral Git worktrees + hunk revert + PR creation in `ideGit.ts`, `handleDevServerProxy` console capture, `estimateTaskCost` + `activeCostCapUsd` mid-run pause, `projectExport.ts` (ZIP/CSV/HTML), `airGap.ts` + role-adaptive onboarding, and `externalMcp.ts` PKCE + Linear/Jira/Figma/GSheets. This re-simulation evaluates what actually works end-to-end vs. remaining wiring bugs, security holes, and stubbed integrations.
 >
 > **Scoring Scale (`0–10`):**
 > - **0:** Hard abandon; could not install or hit a fatal blocker on Day 1–2.
@@ -18,7 +18,7 @@
 
 - **Sample Size:** 20 critical prospective customers
 - **Mean Score:** **5.60 / 10** (up from `4.95 / 10` in prior baseline) | **Median Score:** **5.5 / 10**
-- **Willingness to Pay Today:** **5 / 20 (25%)** would pay monthly today (`Yes`); **5 / 20 (25%)** are borderline (`Maybe` / `Not yet`); **10 / 20 (50%)** reject Ergo (`No`) due to security/policy gaps, stubbed SaaS MCP tools, non-headless scheduling, or missing team/collaboration features.
+- **Willingness to Pay Today:** **5 / 20 (25%)** would pay monthly today (`Yes`); **5 / 20 (25%)** are borderline (`Maybe` / `Not yet`); **10 / 20 (50%)** reject Bern (`No`) due to security/policy gaps, stubbed SaaS MCP tools, non-headless scheduling, or missing team/collaboration features.
 
 | # | Customer | Field / Role | Mindset | Score | Pay Today? | Primary Comparison |
 |:-:|:---|:---|:---|:---:|:---:|:---|
@@ -54,7 +54,7 @@
 7. **Cold-Start Setup, No Hosted Trial Credits & Test Runner Friction (6/20 customers):** Non-devs still face Bridge + BYOK/CLI setup (`OnboardingScreen.tsx`), `$0` evaluators lack hosted trial credits, and `package.json` lacks a `"test"` script (`npx tsx --test tests/*.test.ts` fails on 4 files without `--import ./scripts/compaction-bench/raw-loader.mjs` due to `.md` imports).
 8. **Split-View Hunk Revert, Visual Diff & Direct PDF Export Gaps (6/20 customers):** `VisualDiffModal.tsx` supports hunk-level revert only in Unified view (not Split view) and has no image/screenshot diffing; `ExportProjectModal.tsx` exports ZIP/CSV/HTML but has no direct PDF export or in-app Print button.
 9. **Mid-Run Pause Blindspot in Manager Loops & CLI Sessions (4/20 customers):** `managerProviderBase.beforeRound` (`manager.ts`) omits `waitIfPaused`, so Pause does not halt Solo/Decompose/Verify LLM rounds; `RunTimelineView.tsx` lacks Pause/Steer controls, and `AgentLiveStatus.tsx` hides them during PTY sessions.
-10. **Structural AST Chunking Lacks Call-Graph & `codeIndex.ts` Context Budget Mismatch (4/20 customers):** `astChunker.ts` improves function/class boundaries and `.ipynb` extraction, but `probeTreeSitterGrammar` is optional without bundled `.wasm` grammars, `codeIndex.ts` still computes search context with `CHUNK_LINES = 30`, and `!` negation rules in `.ergoignore` are skipped.
+10. **Structural AST Chunking Lacks Call-Graph & `codeIndex.ts` Context Budget Mismatch (4/20 customers):** `astChunker.ts` improves function/class boundaries and `.ipynb` extraction, but `probeTreeSitterGrammar` is optional without bundled `.wasm` grammars, `codeIndex.ts` still computes search context with `CHUNK_LINES = 30`, and `!` negation rules in `.bernignore` are skipped.
 
 ---
 
@@ -96,7 +96,7 @@
 ### 3. Devon Kowalski — Indie Game Developer (Godot / HTML5)
 - **Mindset:** Solo creator, budget-conscious; uses Godot (`.gd`, `.tscn`, `.tres`, `.gdshader`) and HTML5 Canvas.
 - **Week Log:**
-  - *Day 1:* Enabled the `gamedev` preset in `McpHubModal.tsx` (`L904-994`) and added `.ergoignore` to skip `addons/` and `.godot/`.
+  - *Day 1:* Enabled the `gamedev` preset in `McpHubModal.tsx` (`L904-994`) and added `.bernignore` to skip `addons/` and `.godot/`.
   - *Day 2–3:* `codeIndex.ts` (`GAMEDEV_EXT`) and `astChunker.ts` indexed his GDScript `func`/`signal` blocks and `.gdshader` files cleanly. `LivePreviewPane.tsx` previewed his HTML5 mini-game build with console logs.
   - *Day 4–5:* Used `RunTaskDialog.tsx` pre-run cost estimate (`estimateTaskCost`) and set a `$1.50` task cap (`activeCostCapUsd`) before refactoring his inventory system.
   - *Day 6–7:* Loved Solo mode speed and `$` control, though `ProjectUsagePanel.tsx` under-reported fan-out worker spend, and Godot desktop scenes still required alt-tabbing.
@@ -109,12 +109,12 @@
   - Auto-detect `project.godot` / `Assets/` to enable `gamedev` indexing automatically, and fix `costUsd` + `continuation.ts` cap inheritance.
 
 ### 4. Elena Rostova — Staff SRE / DevOps / Platform Engineer
-- **Mindset:** Skeptical evaluator forced by VP to test Ergo; cares about command allow/deny policies, cron reliability, and local daemon security.
+- **Mindset:** Skeptical evaluator forced by VP to test Bern; cares about command allow/deny policies, cron reliability, and local daemon security.
 - **Week Log:**
   - *Day 1:* Inspected `bridge/plugins.ts` and `toolExecutor.ts`. Liked fail-closed `parseSimpleShell` (`L125-369`) and `evaluateCommandPolicy` (`L436-466`) where deny overrides allow and `bypass`.
   - *Day 2–3:* Tested `ScheduleTaskModal.tsx` + `bridge/scheduler.ts` for a recurring 08:00 infrastructure drift check. Closed her laptop/browser overnight—discovered next morning that `SchedulerService` (`bridge/scheduler.ts:229-259`) only marked the job `'due'` and **never executed it headlessly** until she reopened the UI (`src/App.tsx:4176-4261`).
   - *Day 4–5:* Audited Bridge security: found `guardBridgeRequest` (`bridge/plugins.ts:1400-1478`) has **no Bearer token auth**, meaning any local process on the host can hit `/api/cli/execute` or `/api/secrets`. Also found `toolExecutor.ts` auto-approves `run_command("cat .env")` and `printenv` because `ARGS_SAFE_COMMANDS` classifies them as read-only!
-  - *Day 6–7:* Rejected Ergo for SRE/platform automation.
+  - *Day 6–7:* Rejected Bern for SRE/platform automation.
 - **Final Score:** **4 / 10** | **Pay Monthly?** **No**
 - **Exact Friction Points:**
   1. `bridge/scheduler.ts` (`L2-8, 229-259`) does not execute scheduled tasks headlessly; execution relies on `src/App.tsx` (`L4176-4261`) polling `/api/schedules` in an open client.
@@ -129,7 +129,7 @@
 - **Week Log:**
   - *Day 1:* Selected local Ollama path in `OnboardingScreen.tsx` (`parseOllamaTagsResponse` cleanly labeled his `qwen2.5-coder:7b` as `Solo mode (7B+)` and warned against full multi-agent fan-out).
   - *Day 2–3:* Indexed a class ML repo with `.ipynb` labs; `extractNotebookText` (`astChunker.ts:66-106`) stripped huge base64 plots and kept code/markdown cells clean.
-  - *Day 4–5:* Tried running the repo's own unit tests (`npx tsx --test tests/*.test.ts`) inside Ergo's terminal—4 test files crashed with `ERR_UNKNOWN_FILE_EXTENSION: Unknown file extension ".md"` because `package.json` has no `"test"` script wiring `raw-loader.mjs`.
+  - *Day 4–5:* Tried running the repo's own unit tests (`npx tsx --test tests/*.test.ts`) inside Bern's terminal—4 test files crashed with `ERR_UNKNOWN_FILE_EXTENSION: Unknown file extension ".md"` because `package.json` has no `"test"` script wiring `raw-loader.mjs`.
   - *Day 6–7:* Useful free local organizer, but without hosted free trial credits and with 7B models struggling on complex tasks, he won't pay.
 - **Final Score:** **5 / 10** | **Pay Monthly?** **No (\$0 max)**
 - **Exact Friction Points:**
@@ -140,7 +140,7 @@
   - Add a modest free hosted trial quota, wire `"test"` in `package.json`, and expose cap/worktree controls in `RunScreen`.
 
 ### 6. Nadia Al-Mansoor — Senior B2B Product Manager
-- **Mindset:** Skeptical non-dev forced by engineering leadership to try Ergo; lives in Linear, Jira, Slack, Notion, and Google Docs.
+- **Mindset:** Skeptical non-dev forced by engineering leadership to try Bern; lives in Linear, Jira, Slack, Notion, and Google Docs.
 - **Week Log:**
   - *Day 1:* Picked `Product & Ops` in `OnboardingScreen.tsx` (`setUserRole('product_ops')`), which hid CLI tool clutter and defaulted to API key mode. Still had to install/run Bridge and paste an API key.
   - *Day 2–3:* Used `parseInlineTaskMetadata` (`!high`, `@nadia`, `due:2026-12-05`, `#q4`) in `TODO.md` and `KanbanBoard.tsx`—liked the clean board and `ExportProjectModal.tsx` HTML summary.
@@ -187,7 +187,7 @@
 ### 9. Victor Okafor — Boutique Web Agency Founder
 - **Mindset:** Runs a 6-person agency; evaluates client margin tracking, team handoff, and client-ready deliverables.
 - **Week Log:**
-  - *Day 1–2:* Tested Ergo on a client landing-page sprint. `LivePreviewPane.tsx` + `ExportProjectModal.tsx` (`buildExecutiveHtmlReport` + `buildProjectZipBlob`) produced clean client-ready HTML summaries and ZIP handoffs.
+  - *Day 1–2:* Tested Bern on a client landing-page sprint. `LivePreviewPane.tsx` + `ExportProjectModal.tsx` (`buildExecutiveHtmlReport` + `buildProjectZipBlob`) produced clean client-ready HTML summaries and ZIP handoffs.
   - *Day 3–5:* Used `ProjectUsagePanel.tsx` and `buildTasksCsv` (`projectExport.ts`) to audit AI cost per task, but discovered worker costs from multi-agent runs were missing (`manager.ts:974-981`), making client margin math wrong.
   - *Day 6–7:* Could not roll up spend across multiple client workspaces or share a live board with his 5 developers and clients.
 - **Final Score:** **6 / 10** | **Pay Monthly?** **Not yet**
@@ -247,7 +247,7 @@
 - **Week Log:**
   - *Day 1–2:* Enabled `research` + `notebooks` presets in `McpHubModal.tsx` (`codeIndex.ts` supports `.tex`, `.bib`, `.r`, `.rmd`, `.ipynb`).
   - *Day 3–5:* `.ipynb` extraction (`extractNotebookText`) and `.pdf` paper parsing (`docParser.ts`) worked well for literature synthesis and pipeline scripts.
-  - *Day 6–7:* Tried pointing Ergo at his university's remote SSH cluster—no remote SSH workspace support in Bridge. Also wanted rendered LaTeX/PDF preview in `LivePreviewPane.tsx`.
+  - *Day 6–7:* Tried pointing Bern at his university's remote SSH cluster—no remote SSH workspace support in Bridge. Also wanted rendered LaTeX/PDF preview in `LivePreviewPane.tsx`.
 - **Final Score:** **6 / 10** | **Pay Monthly?** **Maybe**
 - **Exact Friction Points:**
   1. No remote SSH workspace / remote Bridge tunnel support for HPC/cluster workflows.
@@ -259,15 +259,15 @@
 ### 14. Keiko Takahashi — Embedded Firmware / Hardware Test Engineer
 - **Mindset:** C/C++/Rust, vendor SDKs, strict air-gapped lab requirements.
 - **Week Log:**
-  - *Day 1:* Enabled **Air-Gap Mode** (`setAirGapMode(true)` in `SettingsScreen.tsx` / `airGap.ts`) and added vendor SDK directories to `.ergoignore`.
+  - *Day 1:* Enabled **Air-Gap Mode** (`setAirGapMode(true)` in `SettingsScreen.tsx` / `airGap.ts`) and added vendor SDK directories to `.bernignore`.
   - *Day 2–3:* `astChunker.ts` (`BRACE_LANG_RE`) indexed C/C++/Rust functions cleanly, and `commandTimeoutMs` (clamped 5s–600s in `toolExecutor.ts:841-848`) handled long firmware builds.
   - *Day 4–5:* Audited Air-Gap Mode network isolation: `llmClient.ts` and `providerLoop.ts` blocked cloud LLM calls, **but** `localModel/client.ts:128` (`installLocalModel`), `aiProviders.ts:382` (`executeCliHeadless`), `cliRunClient.ts:149` (`/api/pty/spawn`), and `mcpClient.ts` / `/api/mcp/tools/call` (`mcp-fetch`) **did NOT check `isAirGapMode()`**! Worse, `memoryStore.ts:139` sets `env.allowLocalModels = false`, breaking offline embedding loads if uncached.
-  - *Day 6–7:* Cannot certify Ergo for an air-gapped lab until all outbound paths are gated.
+  - *Day 6–7:* Cannot certify Bern for an air-gapped lab until all outbound paths are gated.
 - **Final Score:** **5 / 10** | **Pay Monthly?** **No**
 - **Exact Friction Points:**
   1. `src/lib/airGap.ts` (`assertNetworkAllowed`) is not enforced in `src/lib/localModel/client.ts` (`L128`), `src/lib/aiProviders.ts` (`L382`), `src/lib/cliRunClient.ts` (`L149`), `src/lib/mcpClient.ts` (`L19`), or `bridge/plugins.ts` (`/api/mcp/tools/call`, `/api/cli/execute`, `/api/pty/spawn`).
   2. `src/lib/memory/memoryStore.ts` (`L139`) hardcodes `env.allowLocalModels = false`, preventing offline local-disk `all-MiniLM-L6-v2` loading in air-gapped environments.
-  3. `src/lib/codeIndex/codeIndex.ts` (`L158`) skips `!` negation rules in `.ergoignore`.
+  3. `src/lib/codeIndex/codeIndex.ts` (`L158`) skips `!` negation rules in `.bernignore`.
 - **What Must Be Resolved for 10/10:**
   - Strict process-wide Air-Gap Mode enforcement (blocking `mcp-fetch`, CLI/PTY, and remote model downloads) + bundled offline embedding weights.
 

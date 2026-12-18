@@ -1,4 +1,4 @@
-# Why Ergo?
+# Why Bern?
 
 ## The Problem with Modern AI
 
@@ -13,19 +13,19 @@ When you're forced to pick between **tedious micromanagement** and **expensive, 
 
 ## The Solution: Shared Working Memory
 
-Ergo was built on a simple premise: **AI produces far better results when it shares the same mental model of your project that you have.**
+Bern was built on a simple premise: **AI produces far better results when it shares the same mental model of your project that you have.**
 
-Instead of hiding the AI's thoughts behind a chat curtain or overwhelming you with walls of technical jargon, Ergo aligns human and machine through three foundational pillars:
+Instead of hiding the AI's thoughts behind a chat curtain or overwhelming you with walls of technical jargon, Bern aligns human and machine through three foundational pillars:
 
 ### 1. The Dual-Layer Markdown Model
 - **Human Layer (`TODO.md`):** Terse, scannable, and clean. You get a distraction-free checklist of tasks and subtasks you can read in seconds.
-- **AI Layer (`TASK_CONTEXT.md` / Working Brief):** The moment you run a task, Ergo synthesizes a structured technical brief containing the task goal, constraints, checklist criteria, and relevant project guidelines (`AGENTS.md` / `CLAUDE.md`).
+- **AI Layer (`TASK_CONTEXT.md` / Working Brief):** The moment you run a task, Bern synthesizes a structured technical brief containing the task goal, constraints, checklist criteria, and relevant project guidelines (`AGENTS.md` / `CLAUDE.md`).
 - **You stay in control:** You manage your project in simple English; the AI receives the deep technical context it needs to execute without hallucinations.
 
 ### 2. Zero-Token Local-First Semantic Memory
-Most agent systems burn your budget just figuring out where to look. Ergo doesn't:
-- A disk-backed local vector store (`.ergo/memory/`) computes embeddings locally on your machine using `all-MiniLM-L6-v2` paired with a fast BM25 keyword index.
-- **Before an LLM call is even made**, Ergo deterministically retrieves relevant historical context, architectural decisions, and related code sections at **zero token cost**.
+Most agent systems burn your budget just figuring out where to look. Bern doesn't:
+- A disk-backed local vector store (`.bern/memory/`) computes embeddings locally on your machine using `all-MiniLM-L6-v2` paired with a fast BM25 keyword index.
+- **Before an LLM call is even made**, Bern deterministically retrieves relevant historical context, architectural decisions, and related code sections at **zero token cost**.
 - The AI starts every task with pre-warmed, highly accurate context instead of starting from scratch.
 
 ### 3. Killing the "Agent Tax" (Direct Execution vs. Fan-Out)
@@ -43,4 +43,4 @@ Whether you're an experienced engineer orchestrating CLI agents (like Claude Cod
 - **Zero lock-in:** Everything lives in standard, open Markdown files on your local drive. Your project is yours.
 - **Complete visibility:** Action → Pause → Review → Execution. You are always in the driver's seat.
 
-Ergo turns the AI from an unpredictable black box into a reliable, transparent collaborator that truly understands your big picture.
+Bern turns the AI from an unpredictable black box into a reliable, transparent collaborator that truly understands your big picture.

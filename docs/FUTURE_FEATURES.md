@@ -125,7 +125,7 @@ Maybe the implementation looks something like the AI drafting its plan and build
     - the last-used project needs to be the one that restores when the user returns to the page again / reloads
     - the AI profile and project need to be synced, so that if the user last used a different AI profile on a different project, switching projects automatically switches to the last AI profile as well
     - the AI should only check off tasks as completed if it successfully gets to the end, not if the user stops a task partway through
-    - **make the Ergo app icon `❯` but with a purple gradient across it**
+    - **make the Bern app icon `❯` but with a purple gradient across it**
     - tasks with a code line in them don't correctly check/uncheck from the boxes
     - ~~nest the download button into the settings panel~~
     - remove the AI workstation form being a panel and instead have it be a section directly against the background
@@ -154,7 +154,7 @@ Maybe the implementation looks something like the AI drafting its plan and build
         - Select All (Ctrl+A)
     - instead of each stage being a dropdown card, it should be a series of tabs horizontally below the token usage card that open one by one as execution progresses through each stage
 **UI Redesign Follow-ups (2026-11)**
-    - **Runs tab: run detail from the design** (RunningScreen in public/design/ergo-design)
+    - **Runs tab: run detail from the design** (RunningScreen in public/design/bern-design)
         - a full-width live status line (agent, action, target, elapsed, tokens) and one meta line (model, permission mode, files changed)
         - a **Changes** diff toggle on the terminal header, showing the run's diff log (+/- per file)
         - **Up next** (this project's run queue) and **Earlier runs** (each run with its outcome, date and duration) at the bottom of the tab
@@ -166,4 +166,4 @@ Maybe the implementation looks something like the AI drafting its plan and build
         - "add only the checked items" currently diffs the assistant's new TODO.md against the old one; revisit once the assistant returns structured items
     - Sub-items always render with checkboxes; the design shows plain bullets for "- " items and checkboxes only for "- [ ]" items (needs a change to how done/not-done is stored)
     - **Interactive MCP widgets inside tasks** (deferred): the design reserves a slot in the Overview and Notes tabs (a surface-1 well, radius-md, the integration's name in its header). Needs a sandboxing decision first (e.g. iframe with an allow-list) before any visual work.
-    - **Run queue: flexible multi-task assignment** (to revisit). Today each project has its own queue (stored in its RUNNING_JOBS.json) that runs tasks one after another and only advances while that project is open in Ergo. Planned: more flexible ways to assign and run several tasks at once.
+    - **Run queue: flexible multi-task assignment** (to revisit). Today each project has its own queue (stored in its RUNNING_JOBS.json) that runs tasks one after another and only advances while that project is open in Bern. Planned: more flexible ways to assign and run several tasks at once.

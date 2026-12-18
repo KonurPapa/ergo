@@ -1,7 +1,7 @@
 /**
  * The editor side of task commands (taskReferences.ts): typing `@` or `/` in a task opens the command menu
  * (TaskCommandMenu) at the cursor, the menu's keys take over while it is open, and `/slug` words that name an enabled
- * skill are highlighted so the user can see which slash words Ergo will run as skills.
+ * skill are highlighted so the user can see which slash words Bern will run as skills.
  */
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';

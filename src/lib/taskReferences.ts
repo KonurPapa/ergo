@@ -23,7 +23,7 @@ export function bridgeSupportsTaskReferences(): boolean {
 
 /**
  * The folder a project's agents work in (the cwd CLI runs launch with); relative paths in `@` references start here.
- * The first of the project's own Allowed Folders (its repo), else its folder in Ergo's storage.
+ * The first of the project's own Allowed Folders (its repo), else its folder in Bern's storage.
  */
 export function projectWorkingFolder(project: Pick<ProjectData, 'folderPath' | 'folders'> | null | undefined): string {
   return project?.folders?.[0]?.path || project?.folderPath || '~';
@@ -77,7 +77,7 @@ export function skillTokenRanges(text: string, slugs: Set<string>): Array<{ from
   return out;
 }
 
-/** True when a skill calls Ergo's workspace tools (workspace_create_task, …): CLI agents then get them for the run. */
+/** True when a skill calls Bern's workspace tools (workspace_create_task, …): CLI agents then get them for the run. */
 export function skillUsesWorkspaceTools(skill: WorkspaceSkill): boolean {
   return /\bworkspace_[a-z_]+/.test(`${skill.instructions}\n${skill.rules || ''}`);
 }
@@ -210,7 +210,7 @@ export async function resolveTaskReferences(
       const json = await res.json();
       if (res.ok && Array.isArray(json?.files)) files = json.files as ResolvedFileReference[];
     } catch (err) {
-      console.warn('[Ergo References] Could not resolve the referenced files:', err);
+      console.warn('[Bern References] Could not resolve the referenced files:', err);
     }
   }
   if (invoked.length === 0 && files.length === 0) return undefined;
@@ -220,7 +220,7 @@ export async function resolveTaskReferences(
 // ── Prompt sections ──
 
 export interface ReferenceSectionOptions {
-  /** The agent can call Ergo's workspace_* tools (in-app runs always; CLI runs through the bridge relay). */
+  /** The agent can call Bern's workspace_* tools (in-app runs always; CLI runs through the bridge relay). */
   workspaceTools: boolean;
 }
 
@@ -239,8 +239,8 @@ export function formatReferenceSections(refs: TaskReferenceContext | undefined, 
     const toolsNote = !needsTools
       ? ''
       : opts.workspaceTools
-        ? `\nThe Ergo workspace tools these skills call (workspace_list_swim_lanes, workspace_create_subtask, …) are available to you as tools; they act on the user's task board in Ergo.`
-        : `\nThe Ergo workspace tools these skills mention (workspace_*) are NOT available in this run. Do every part you can without them, and list the steps you could not do in your completion record.`;
+        ? `\nThe Bern workspace tools these skills call (workspace_list_swim_lanes, workspace_create_subtask, …) are available to you as tools; they act on the user's task board in Bern.`
+        : `\nThe Bern workspace tools these skills mention (workspace_*) are NOT available in this run. Do every part you can without them, and list the steps you could not do in your completion record.`;
     sections.push(
       `SKILLS THE USER INVOKED (written as /name in the task, or set by the user for every task or for this task's swim lane; apply each one as part of this task, following its rules):${toolsNote}\n\n${blocks.join('\n\n')}`
     );

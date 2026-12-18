@@ -93,19 +93,19 @@ const PAGE_ICONS: Record<SettingsPage, LucideIcon> = {
 };
 
 const PAGE_DESCRIPTIONS: Record<SettingsPage, string> = {
-  general: "The project's files, how the editor behaves, and where Ergo keeps its data.",
+  general: "The project's files, how the editor behaves, and where Bern keeps its data.",
   folders: 'Folders agents may read and write. Each one is indexed so agents can search its code.',
   rules: 'Instructions the agent follows on every run of this project.',
   memory: 'What the agent knows about this project and searches before it works.',
   archive: 'Tasks and runs you archived. Restore them any time.',
-  models: 'Which agent runs your tasks, and how Ergo picks a model for each stage.',
+  models: 'Which agent runs your tasks, and how Bern picks a model for each stage.',
   permissions: 'How much agents may do before they ask you.',
   skills: 'Reusable workflows the agent can follow.',
-  integrations: "Services agents can use through MCP, and Ergo's built-in tools.",
-  bridge: 'The small helper app that connects Ergo to this computer.',
-  editor: 'Which app opens files, lines and diffs from Ergo.',
-  appearance: 'How Ergo looks.',
-  shortcuts: `Keyboard shortcuts. Ergo uses ${MOD} as the main modifier on this computer.`,
+  integrations: "Services agents can use through MCP, and Bern's built-in tools.",
+  bridge: 'The small helper app that connects Bern to this computer.',
+  editor: 'Which app opens files, lines and diffs from Bern.',
+  appearance: 'How Bern looks.',
+  shortcuts: `Keyboard shortcuts. Bern uses ${MOD} as the main modifier on this computer.`,
 };
 
 const GROUP_LABELS: Record<SettingsGroupId, string> = { project: 'Project', agents: 'Agents', app: 'App' };
@@ -306,7 +306,7 @@ const ModelsPage: React.FC<{
           </div>
           <p className="eg-settings-groupdesc eg-settings-after">
             {mode === 'auto'
-              ? 'In Auto, Ergo picks each stage’s model per task. Switch Selection to Manual to set them yourself.'
+              ? 'In Auto, Bern picks each stage’s model per task. Switch Selection to Manual to set them yourself.'
               : 'Each stage covers several agents; edit the profile to set one agent’s model or provider on its own.'}
           </p>
         </>
@@ -423,7 +423,7 @@ const PermissionsPage: React.FC<{ settings: SettingsScreenProps['settings'] }> =
           className="eg-settings-banner"
           tone="warning"
           title="Agents never ask in Full access"
-          text="Edits, commands and tools all run without your approval, and Ergo approves CLI agents' prompts for them."
+          text="Edits, commands and tools all run without your approval, and Bern approves CLI agents' prompts for them."
         />
       )}
       <SettingsGroup title="Command policies & timeout">
@@ -514,7 +514,7 @@ const PermissionsPage: React.FC<{ settings: SettingsScreenProps['settings'] }> =
 /** `available` is true only where a handler exists today (the editor's list keymap). */
 const SHORTCUTS: Array<{ label: string; keys: string[]; available: boolean }> = [
   { label: 'Command palette', keys: [MOD, 'K'], available: true },
-  { label: 'Ask Ergo', keys: [SHIFT, MOD, 'D'], available: true },
+  { label: 'Ask Bern', keys: [SHIFT, MOD, 'D'], available: true },
   { label: 'Run the current task', keys: [SHIFT, MOD, ENTER], available: true },
   { label: 'Stop the run', keys: [SHIFT, MOD, '.'], available: true },
   { label: 'Show or hide the detail pane', keys: [MOD, 'J'], available: true },
@@ -533,7 +533,7 @@ const VIM_SHORTCUTS: Array<{ label: string; keys: string[] }> = [
 ];
 
 const ShortcutsPage: React.FC = () => {
-  const [vimEnabled, setVimEnabled] = useState(() => getPref('ergo_vim_mode') === 'true');
+  const [vimEnabled, setVimEnabled] = useState(() => getPref('bern_vim_mode') === 'true');
   return (
     <>
       <SettingsGroup title="Navigation preset">
@@ -546,7 +546,7 @@ const ShortcutsPage: React.FC = () => {
             onChange={(e) => {
               const next = e.target.checked;
               setVimEnabled(next);
-              setPref('ergo_vim_mode', next ? 'true' : 'false');
+              setPref('bern_vim_mode', next ? 'true' : 'false');
             }}
             aria-label="Enable Vim keyboard navigation"
           />
@@ -660,7 +660,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ page, onNavigate
       </nav>
       <section className="eg-scontent">
         <div className="eg-scontent-inner">
-          {/* Below 960px the side nav hides (ergo.css); this row takes its place. */}
+          {/* Below 960px the side nav hides (bern.css); this row takes its place. */}
           <div className="eg-settings-compactnav">
             <Button variant="ghost" size="sm" icon={ChevronLeft} onClick={onClose}>
               Back to tasks

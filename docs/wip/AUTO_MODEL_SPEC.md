@@ -36,7 +36,7 @@
   - Match each AA model to catalog ids by normalized name and slug. Normalize: lowercase, map `.` → `-`, strip the creator prefix, then compare token sets, so that `claude-5-5-opus` ≈ `claude-opus-5-5`. Require all numeric version tokens to match.
   - Attach `benchmarks` to matched models.
   - Never log or persist the key.
-- **Cache** under `<storage>/.ergo/model-catalog/`:
+- **Cache** under `<storage>/.bern/model-catalog/`:
   - `prices.json`: the normalized models + `fetchedAt`. Fresh for 12 h.
   - `benchmarks.json`: normalized AA rows + `fetchedAt`, stored without the key. Fresh for 24 h; the free tier allows 1,000 requests/day.
   - Stale-while-revalidate: serve the cache and refresh in the background; concurrent requests share one fetch. `refresh: true` bypasses the age check at most once per 5 min.
@@ -130,7 +130,7 @@ Returns the candidate models for one role target:
 - **SettingsModal:** new "Model data" section.
   - Optional AA key field (password input, show/hide), a "Check" button that refreshes the catalog and reports "Matched N models" or the error, the price source and age, and the attribution link "Benchmark data: Artificial Analysis" (required by their terms).
   - Without a key: "Using built-in strengths (as of <date>) and live prices."
-- **AiCredentialsModal:** add one line in the per-role section: "Used when Models is set to Manual. In Auto, Ergo picks these per task."
+- **AiCredentialsModal:** add one line in the per-role section: "Used when Models is set to Manual. In Auto, Bern picks these per task."
 
 ## Out of scope
 - Picking across several providers in one profile.

@@ -18,14 +18,14 @@ import workerAgentSkillRaw from '../../docs/skills/worker-agent/SKILL.md?raw';
 import cleanerAgentSkillRaw from '../../docs/skills/cleaner-agent/SKILL.md?raw';
 import verifierAgentSkillRaw from '../../docs/skills/verifier-agent/SKILL.md?raw';
 
-const DB_NAME = 'ergo_storage_db';
+const DB_NAME = 'bern_storage_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'handles';
 const ROOT_HANDLE_KEY = 'root_directory_handle';
-const ROOT_HANDLE_NAME_KEY = 'ergo_root_folder_name';
+const ROOT_HANDLE_NAME_KEY = 'bern_root_folder_name';
 
 /**
- * Ergo's built-in skills (docs/skills), shipped with the app so every user has the current version. A user who edits
+ * Bern's built-in skills (docs/skills), shipped with the app so every user has the current version. A user who edits
  * their copy on disk (<storage root>/config/skills/<name>/SKILL.md) gets their own version instead: the bridge reports
  * whether a disk copy differs from the default it seeded (`edited`).
  */
@@ -296,7 +296,7 @@ export class StorageManager {
   }
 
   /**
-   * Fetch current storage directory configuration (~/.ergo default)
+   * Fetch current storage directory configuration (~/.bern default)
    */
   public async getStorageConfig(): Promise<{
     defaultPath: string;
@@ -311,9 +311,9 @@ export class StorageManager {
       }
     } catch {}
 
-    const saved = localStorage.getItem('ergo_storage_directory') || '~/.ergo';
+    const saved = localStorage.getItem('bern_storage_directory') || '~/.bern';
     return {
-      defaultPath: '~/.ergo',
+      defaultPath: '~/.bern',
       activePath: saved,
       resolvedPath: saved,
       homeDir: ''
@@ -321,7 +321,7 @@ export class StorageManager {
   }
 
   /**
-   * Update active storage directory (e.g. change from ~/.ergo to custom folder)
+   * Update active storage directory (e.g. change from ~/.bern to custom folder)
    */
   public async setStorageDirectory(newPath: string): Promise<{
     success: boolean;
@@ -330,7 +330,7 @@ export class StorageManager {
     error?: string;
   }> {
     try {
-      localStorage.setItem('ergo_storage_directory', newPath);
+      localStorage.setItem('bern_storage_directory', newPath);
       const res = await this.apiFetch('/api/storage/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -406,7 +406,7 @@ export class StorageManager {
     const projects = await this.scanProjects();
 
     this.folderMetadata = {
-      name: storageConfig.activePath || '~/.ergo',
+      name: storageConfig.activePath || '~/.bern',
       storageDirectory: storageConfig.activePath,
       resolvedPath: storageConfig.resolvedPath,
       status: 'connected',
@@ -441,7 +441,7 @@ export class StorageManager {
 
     try {
       const handle: FileSystemDirectoryHandle = await (window as any).showDirectoryPicker({
-        id: 'ergo_workspace_root',
+        id: 'bern_workspace_root',
         mode: 'readwrite'
       });
 
@@ -570,7 +570,7 @@ export class StorageManager {
     } catch {}
 
     // Fallback to localStorage
-    const saved = localStorage.getItem('ergo_app_settings');
+    const saved = localStorage.getItem('bern_app_settings');
     if (saved) {
       try {
         return parseSavedJson(saved);
@@ -584,7 +584,7 @@ export class StorageManager {
    */
   public async saveSettings(settings: AppSettings): Promise<boolean> {
     try {
-      localStorage.setItem('ergo_app_settings', JSON.stringify(settings));
+      localStorage.setItem('bern_app_settings', JSON.stringify(settings));
     } catch {}
 
     let saved = false;
@@ -662,7 +662,7 @@ export class StorageManager {
     }
 
     // 4. Fallback to localStorage legacy keys (when offline/without Bridge)
-    const savedKeys = localStorage.getItem('ergo_user_api_keys');
+    const savedKeys = localStorage.getItem('bern_user_api_keys');
     if (savedKeys) {
       try {
         const parsedKeys: UserApiKey[] = parseSavedJson(savedKeys);
@@ -709,7 +709,7 @@ export class StorageManager {
         saved = true;
         // Clear plaintext localStorage copy once vaulted in Bridge
         try {
-          localStorage.removeItem('ergo_user_api_keys');
+          localStorage.removeItem('bern_user_api_keys');
         } catch {}
       }
     } catch {}
@@ -738,7 +738,7 @@ export class StorageManager {
 
     if (!saved) {
       try {
-        localStorage.setItem('ergo_user_api_keys', JSON.stringify(secrets.userApiKeys));
+        localStorage.setItem('bern_user_api_keys', JSON.stringify(secrets.userApiKeys));
       } catch {}
     }
 
@@ -802,8 +802,8 @@ export class StorageManager {
   }
 
   /**
-   * A skill's text: the user's own copy when they edited it on disk (config/skills/<skillName>/SKILL.md), else Ergo's
-   * built-in version. A skill Ergo doesn't ship comes from disk only. Null when there is neither.
+   * A skill's text: the user's own copy when they edited it on disk (config/skills/<skillName>/SKILL.md), else Bern's
+   * built-in version. A skill Bern doesn't ship comes from disk only. Null when there is neither.
    */
   public async loadSkillDoc(skillName = 'human-assistant'): Promise<string | null> {
     const builtin = BUILTIN_SKILL_DOCS[skillName] ?? null;
@@ -918,7 +918,7 @@ export class StorageManager {
     } catch {}
 
     // Fallback to localStorage or INITIAL_PROJECTS
-    const saved = localStorage.getItem('ergo_projects');
+    const saved = localStorage.getItem('bern_projects');
     if (saved) {
       try {
         const parsed = parseSavedJson(saved);
@@ -1139,7 +1139,7 @@ export class StorageManager {
   }
 
   /**
-   * Takes a project off Ergo's project list without deleting anything: its folder (projects/<id>: task lists, briefs,
+   * Takes a project off Bern's project list without deleting anything: its folder (projects/<id>: task lists, briefs,
    * run history, its Allowed Folders) moves to removed-projects/<id>-<date>, which the project scan doesn't read.
    * Moving it back into projects/ brings the project back. Needs the bridge (a browser folder handle can't move
    * folders).
@@ -1148,7 +1148,7 @@ export class StorageManager {
     const rel = folderPath.replace(/\\/g, '/').replace(/\/+$/, '');
     const name = rel.split('/').pop() || '';
     if (!/^projects\/[^/]+$/.test(rel) || !name) {
-      return { success: false, error: `"${folderPath}" isn't a project folder Ergo can move.` };
+      return { success: false, error: `"${folderPath}" isn't a project folder Bern can move.` };
     }
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').replace(/\..*$/, '');
     const movedTo = `removed-projects/${name}-${stamp}`;

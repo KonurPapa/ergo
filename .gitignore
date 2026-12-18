@@ -23,13 +23,13 @@ dist-ssr
 *.sln
 *.sw?
 
-# Ergo Local Configuration & Secrets
-.ergo-config/
+# Bern Local Configuration & Secrets
+.bern-config/
 config/
 
 
-# Ergo Bridge desktop app build output
+# Bern Bridge desktop app build output
 desktop/release/
 
-# Symlink to ~/.ergo (live app data, for agent visibility)
-ergo-home
+# Symlink to ~/.bern (live app data, for agent visibility)
+bern-home

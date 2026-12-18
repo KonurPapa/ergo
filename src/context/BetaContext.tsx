@@ -11,7 +11,7 @@ const BetaContext = createContext<BetaContextType>({
   setIsBetaEnabled: () => {},
 });
 
-export const BETA_STORAGE_KEY = 'ergo_beta_features_enabled';
+export const BETA_STORAGE_KEY = 'bern_beta_features_enabled';
 
 export const BetaProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isBetaEnabled, setIsBetaEnabledState] = useState<boolean>(() => getPref(BETA_STORAGE_KEY) === 'true');

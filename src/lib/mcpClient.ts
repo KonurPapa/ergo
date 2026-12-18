@@ -23,12 +23,12 @@ export async function callMcpTool(
   args: Record<string, any> = {},
   options?: { endpoint?: string; authHeader?: string }
 ): Promise<McpToolExecutionResult> {
-  // Direct execution for Ergo Workspace MCP tools
-  if (serverId === 'mcp-ergo-workspace' || toolName.startsWith('workspace_')) {
+  // Direct execution for Bern Workspace MCP tools
+  if (serverId === 'mcp-bern-workspace' || toolName.startsWith('workspace_')) {
     return executeWorkspaceToolAction(toolName, args);
   }
   if (isAirGapMode()) {
-    const LOCAL_SAFE_SERVERS = new Set(['mcp-filesystem', 'mcp-git', 'mcp-ergo-workspace', 'builtin', 'ergo-workspace']);
+    const LOCAL_SAFE_SERVERS = new Set(['mcp-filesystem', 'mcp-git', 'mcp-bern-workspace', 'builtin', 'bern-workspace']);
     if (serverId === 'mcp-fetch' || toolName === 'fetch_url' || toolName === 'fetch_markdown') {
       try {
         assertUrlAllowedInAirGap(typeof args?.url === 'string' ? args.url : '', 'Web Fetcher MCP');
@@ -112,7 +112,7 @@ export async function openFileInIdeOrSystem(
     const data = await res.json();
     return data;
   } catch (err: any) {
-    console.warn(`[Ergo Client] Error opening ${filePath}:`, err);
+    console.warn(`[Bern Client] Error opening ${filePath}:`, err);
     return {
       success: false,
       error: err?.message || 'Network error opening file'
@@ -153,7 +153,7 @@ async function fetchRoots(projectId: string | null): Promise<McpRootBoundary[]> 
 
   // Allowed folders live in the bridge's config/roots.json; without a bridge only the default exists.
   return [
-    { id: 'root-default', path: '~/.ergo', name: 'Default Storage (~/.ergo)', isDefault: true }
+    { id: 'root-default', path: '~/.bern', name: 'Default Storage (~/.bern)', isDefault: true }
   ];
 }
 
@@ -835,7 +835,7 @@ export function getAvailableTools(mcpServers: MCPServer[]): MCPTool[] {
  */
 export function getAllConnectionsSummary(
   mcpServers: MCPServer[],
-  roots: McpRootBoundary[] = [{ id: 'root-default', path: '~/.ergo', name: 'Default Storage (~/.ergo)', isDefault: true }]
+  roots: McpRootBoundary[] = [{ id: 'root-default', path: '~/.bern', name: 'Default Storage (~/.bern)', isDefault: true }]
 ): McpRuntimeSummary {
   const connectedServers = getAvailableConnections(mcpServers);
   const availableTools = getAvailableTools(mcpServers);
@@ -855,7 +855,7 @@ export function getAllConnectionsSummary(
  */
 export function formatConnectionsForAiPrompt(
   mcpServers: MCPServer[],
-  roots: McpRootBoundary[] = [{ id: 'root-default', path: '~/.ergo', name: 'Default Storage (~/.ergo)', isDefault: true }]
+  roots: McpRootBoundary[] = [{ id: 'root-default', path: '~/.bern', name: 'Default Storage (~/.bern)', isDefault: true }]
 ): string {
   const connected = getAvailableConnections(mcpServers);
   if (connected.length === 0) {

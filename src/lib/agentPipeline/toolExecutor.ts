@@ -393,7 +393,7 @@ export function permissionRuleKey(def: ToolDefinition, call: ToolCallRequest): {
 
 export type PermissionVerdict = 'allow' | 'prompt' | 'block';
 
-const TRUSTED_SERVERS = new Set(['mcp-filesystem', 'builtin', 'ergo-workspace']);
+const TRUSTED_SERVERS = new Set(['mcp-filesystem', 'builtin', 'bern-workspace']);
 const READ_STYLE_TOOL_RE = /^(get|list|read|search|fetch|find|view|describe|query|show|lookup|stat|count|check)(_|[A-Z]|$)/;
 
 /**

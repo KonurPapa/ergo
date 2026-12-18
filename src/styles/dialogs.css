@@ -1,4 +1,4 @@
-/* Ergo — dialogs and small floating components.
+/* Bern — dialogs and small floating components.
    Loaded after index.css. Two parts:
    1. Legacy modal classes (.modal-*, .btn*, .tab-btn, form controls in modals) restyled to the Dialog/Button anatomy,
       so modals that still use them pick up the new look.
@@ -291,7 +291,7 @@ select.eg-input { padding-right: var(--space-6); cursor: pointer; }
 }
 .dlg-raw-md-text:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-/* Generalist prompter (Ask Ergo) */
+/* Generalist prompter (Ask Bern) */
 .dlg-prompter .eg-dialog-body { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-3); }
 .dlg-prompter-body { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; }
 .dlg-prompter-mcp-pill {

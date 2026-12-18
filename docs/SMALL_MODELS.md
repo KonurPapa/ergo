@@ -1,16 +1,16 @@
 # Small background jobs: which model does what
 
-Besides the agents that do the actual work, Ergo runs several small background jobs: suggestions while you type, quick decisions before a run, steering signal checks, and searching for the files a task needs. They use fast local models or cheap small cloud models so they stay responsive and cost almost nothing:
+Besides the agents that do the actual work, Bern runs several small background jobs: suggestions while you type, quick decisions before a run, steering signal checks, and searching for the files a task needs. They use fast local models or cheap small cloud models so they stay responsive and cost almost nothing:
 
-- **Local helper model (hardware-matched Tier 0–3)** — A `Qwen2.5-Coder` model run locally via `llama.cpp` (`b13002`, Metal/Vulkan GPU accelerated when available, with automatic CPU fallback) managed by Ergo Desktop Helper. Free. Recommended dynamically during onboarding based on your computer's RAM, GPU/VRAM, and free disk space:
+- **Local helper model (hardware-matched Tier 0–3)** — A `Qwen2.5-Coder` model run locally via `llama.cpp` (`b13002`, Metal/Vulkan GPU accelerated when available, with automatic CPU fallback) managed by Bern Desktop Helper. Free. Recommended dynamically during onboarding based on your computer's RAM, GPU/VRAM, and free disk space:
   - **Tier 0 (Skip, 0 MB)** — Mobile devices, `< 8 GB` RAM, or `< 3 GB` free disk automatically skip any download and use your AI account or built-in rules.
   - **Tier 1 (Light, 491 MB)** — `Qwen2.5-Coder-0.5B-Instruct`: inline autocomplete and run-shape planning.
   - **Tier 2 (Balanced, 2.10 GB)** — `Qwen2.5-Coder-3B-Instruct`: adds task-kind detection (`93.8%`) and mid-run steering classification (`100.0%`).
   - **Tier 3 (Power, 4.68 GB, GPU required)** — `Qwen2.5-Coder-7B-Instruct`: higher-accuracy verifier gating (`80.0%` vs `60.0%` at 3B) and multi-phrase autocomplete on Apple Silicon `24 GB+` or `8 GB+` Vulkan GPUs.
 - **The small cloud model** — the cheapest capable model of your AI profile's provider (Claude Haiku, GPT Luna, Gemini Flash-Lite or Grok), used for anything your active local tier hasn't earned or when local mode is skipped.
-- **MiniLM** — a small embedding model inside Ergo Desktop Helper that turns text into vectors for searching (with pure-TypeScript BM25 lexical fallback offline).
+- **MiniLM** — a small embedding model inside Bern Desktop Helper that turns text into vectors for searching (with pure-TypeScript BM25 lexical fallback offline).
 
-> **Main task work stays on your AI account (or Ollama):** Ergo never offloads main task execution (Manager, Worker, Verifier, or Working Brief generation) to its managed local helper model. If you want full local execution, connect your own 7B+ or 14B+ model via Ollama.
+> **Main task work stays on your AI account (or Ollama):** Bern never offloads main task execution (Manager, Worker, Verifier, or Working Brief generation) to its managed local helper model. If you want full local execution, connect your own 7B+ or 14B+ model via Ollama.
 
 ## The jobs
 
@@ -32,7 +32,7 @@ Two details:
 
 ## Why models only get jobs they pass benchmarks for
 
-Every candidate tier was evaluated on real Ergo task sets in `docs/wip/evals/TIER_BENCHMARK_2026-12-04.md` (and earlier `docs/wip/evals/README.md`). A local model only earns a background job when its accuracy meets the bar set by the small cloud model.
+Every candidate tier was evaluated on real Bern task sets in `docs/wip/evals/TIER_BENCHMARK_2026-12-04.md` (and earlier `docs/wip/evals/README.md`). A local model only earns a background job when its accuracy meets the bar set by the small cloud model.
 
 | Job | Tier 1 (`0.5B`) | Tier 2 (`3B`) | Tier 3 (`7B`) | Earned by |
 |---|---|---|---|---|

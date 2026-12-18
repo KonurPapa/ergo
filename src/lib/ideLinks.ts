@@ -1,9 +1,9 @@
 /**
- * Deep links from Ergo into the user's editor: open a file at a line, list the files a run changed, open one change as
+ * Deep links from Bern into the user's editor: open a file at a line, list the files a run changed, open one change as
  * a diff. The editor is the user's choice in Settings › Editor (`IDE_PREF_KEY`), sent with each request; the bridge
  * finds the editor's launcher, keeps everything inside the project's Allowed Folders, and falls back to the system app.
  *
- * Problems surface as toasts (`ergo:toast` events, shown by App) so a click on a link never fails silently.
+ * Problems surface as toasts (`bern:toast` events, shown by App) so a click on a link never fails silently.
  */
 import { bridgeClient, type BridgeStatus } from './bridgeClient';
 import { IDE_LINKS_PROTOCOL, VISUAL_DIFF_PROTOCOL } from './bridgeProtocol';
@@ -62,7 +62,7 @@ type ToastType = 'warning' | 'info' | 'error' | 'success';
 
 export function showAppToast(type: ToastType, title: string, message: string): void {
   try {
-    window.dispatchEvent(new CustomEvent('ergo:toast', { detail: { type, title, message, duration: 6000 } }));
+    window.dispatchEvent(new CustomEvent('bern:toast', { detail: { type, title, message, duration: 6000 } }));
   } catch { }
 }
 

@@ -1,8 +1,8 @@
 /**
  * The user's small app state with no other home (scheduled tasks, beta flag, providers they disconnected) on their
  * machine: <storage root>/config/preferences.json, through the bridge (app settings live in config/settings.json).
- * Nothing about a user is kept by the Ergo site; until the file loads (on each bridge connection) the app runs on
- * Ergo's defaults.
+ * Nothing about a user is kept by the Bern site; until the file loads (on each bridge connection) the app runs on
+ * Bern's defaults.
  *
  * Reads are synchronous from a copy in memory; writes go to the file shortly after each change. Components whose
  * state starts from a preference subscribe to pick up the loaded values.
@@ -14,10 +14,10 @@ const PREFS_FILE = 'config/preferences.json';
 const WRITE_DELAY_MS = 400;
 
 /** Keys these preferences were kept under in browser localStorage: moved to PREFS_FILE once, then cleared. */
-const LEGACY_KEYS = ['ergo_scheduled_tasks', 'ergo_beta_features_enabled'];
+const LEGACY_KEYS = ['bern_scheduled_tasks', 'bern_beta_features_enabled'];
 /** Browser copies of values config/settings.json already holds: just removed. */
-const STALE_MIRROR_KEYS = ['ergo_autosave_enabled', 'ergo_autosave_delay_sec', 'ergo_active_key_id', 'ergo_autocomplete_settings'];
-const LEGACY_PREFIXES = ['ergo_disconnected_'];
+const STALE_MIRROR_KEYS = ['bern_autosave_enabled', 'bern_autosave_delay_sec', 'bern_active_key_id', 'bern_autocomplete_settings'];
+const LEGACY_PREFIXES = ['bern_disconnected_'];
 
 let prefs: Record<string, string> = {};
 let loaded = false;

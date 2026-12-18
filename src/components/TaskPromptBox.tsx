@@ -35,7 +35,7 @@ interface SentMessage {
 const FOLLOW_UP_DELIVERIES = new Set<TaskMessageResult['delivery']>(['continued', 'resumed', 'restarted']);
 
 /**
- * The task's prompt box, pinned under the timeline (ergo-design Composer). Mid-run (any stage) a message gives the run
+ * The task's prompt box, pinned under the timeline (bern-design Composer). Mid-run (any stage) a message gives the run
  * direction; after the task finished it is a follow-up that continues the same task. ⌘↵ sends, ↵ is a new line.
  */
 export const TaskPromptBox: React.FC<TaskPromptBoxProps> = ({ running, onSend, targets = [], hint, status }) => {

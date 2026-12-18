@@ -2,11 +2,11 @@
  * Context-compaction benchmark: the same worker pieces run on a real CLI twice and are compared on tokens,
  * API-equivalent cost, wall time and hidden-test accuracy.
  *   baseline: one session for the whole piece, on the CLI's own defaults;
- *   rotate:   (gemini, codex) Ergo's short-context rotation (useCliAgentRuns.ts): past the threshold the worker is asked
+ *   rotate:   (gemini, codex) Bern's short-context rotation (useCliAgentRuns.ts): past the threshold the worker is asked
  *             for a handoff note and a fresh session on the same model continues from it;
- *   compact:  (claude) Claude Code's own auto-compaction moved to the threshold (claudeCodeCompactionEnv), as Ergo does.
+ *   compact:  (claude) Claude Code's own auto-compaction moved to the threshold (claudeCodeCompactionEnv), as Bern does.
  *
- * It drives the CLI in a PTY directly (no bridge, no Ergo app data or memory), with Ergo's real worker prompt, handoff
+ * It drives the CLI in a PTY directly (no bridge, no Bern app data or memory), with Bern's real worker prompt, handoff
  * request, rotation note and threshold. Run it where the CLI is signed in:
  *
  *   npm run bench:compaction -- --cli gemini --tasks bugs,save,combined --model gemini-3-flash-preview
@@ -51,10 +51,10 @@ const opts = {
   parallel: Math.max(1, Number(arg('parallel', '2'))),
   timeoutMs: Math.max(1, Number(arg('timeout-min', '40'))) * 60_000,
   // Outside any git repository: a CLI respects the repo's .gitignore and would refuse to read ignored workspaces.
-  out: path.resolve(arg('out', path.join(os.tmpdir(), 'ergo-compaction-bench', stamp))),
+  out: path.resolve(arg('out', path.join(os.tmpdir(), 'bern-compaction-bench', stamp))),
   cliCmd: arg('cli-cmd', cli),
   geminiHome: path.resolve(arg('gemini-home', path.join(os.homedir(), '.gemini'))),
-  source: path.resolve(arg('source', path.join(REPO, 'ergo-tests'))),
+  source: path.resolve(arg('source', path.join(REPO, 'bern-tests'))),
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -267,7 +267,7 @@ async function runOne(task: BenchTask, condition: Condition, rep: number): Promi
   const dir = path.join(opts.out, name);
   prepareWorkspace(task, opts.source, dir);
   const runId = `bench-${stamp}-${name}`.replace(/[^A-Za-z0-9-]/g, '-');
-  const ctx: CliRunPromptContext = { runId, runDirRel: `.ergo/runs/${runId}`, maxWorkers: 1, verifierEnabled: false, memoryToolsAvailable: false };
+  const ctx: CliRunPromptContext = { runId, runDirRel: `.bern/runs/${runId}`, maxWorkers: 1, verifierEnabled: false, memoryToolsAvailable: false };
   const runDir = path.join(dir, ctx.runDirRel);
   fs.mkdirSync(runDir, { recursive: true });
   const piece = { id: '1', title: task.title, instructions: task.instructions, files: task.files };
@@ -278,7 +278,7 @@ async function runOne(task: BenchTask, condition: Condition, rep: number): Promi
   const log = (msg: string) => console.log(`[${new Date().toLocaleTimeString()}] ${name}: ${msg}`);
 
   const spawns: Array<{ log: string | null; started: number; marker: string; sessionId?: string; transcript?: string }> = [];
-  /** The running CLI: a PTY (Gemini CLI, interactive like Ergo's agents) or a child process (`claude -p`). */
+  /** The running CLI: a PTY (Gemini CLI, interactive like Bern's agents) or a child process (`claude -p`). */
   let proc: { write: (data: string) => void; kill: () => void } | null = null;
   let exited = false;
   const start = Date.now();
@@ -293,7 +293,7 @@ async function runOne(task: BenchTask, condition: Condition, rep: number): Promi
     if (opts.cli === 'claude') {
       // Non-interactive Claude Code: no folder-trust prompt to answer, and a narrow permission set instead of bypass —
       // edits inside the workspace plus node / npm commands (to run the tests). Its auto-compaction is the same engine
-      // as in a terminal session. No user plugins or MCP servers (Ergo's agents drop the plugins too: ~9k tokens).
+      // as in a terminal session. No user plugins or MCP servers (Bern's agents drop the plugins too: ~9k tokens).
       const sessionId = crypto.randomUUID();
       if (condition === 'compact') Object.assign(env, claudeCodeCompactionEnv({ mode: 'auto', tokens: opts.threshold }));
       const args = ['-p', prompt, '--session-id', sessionId, '--model', opts.model, '--permission-mode', 'acceptEdits',
@@ -307,7 +307,7 @@ async function runOne(task: BenchTask, condition: Condition, rep: number): Promi
       return;
     }
     const args = buildCliArgsForTask(opts.cli, '', prompt, false, { permissionLevel: 'bypass', model: opts.model });
-    // --skip-trust: the workspace is a fresh copy made for this run (Ergo's bridge handles trust for its agents).
+    // --skip-trust: the workspace is a fresh copy made for this run (Bern's bridge handles trust for its agents).
     const term = pty.spawn(opts.cliCmd, ['--skip-trust', ...args], { name: 'xterm-256color', cols: 120, rows: 40, cwd: dir, env });
     term.onData((d) => fs.appendFileSync(transcript, strip(d)));
     term.onExit(() => { exited = true; });

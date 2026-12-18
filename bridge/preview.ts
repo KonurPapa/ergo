@@ -19,8 +19,8 @@ export const PREVIEW_PROXY_PREFIX = '/api/preview/proxy/';
 
 /**
  * Proxies a local dev server (`http://127.0.0.1:<port>/<restPath>`) so HTML pages get
- * CONSOLE_BRIDGE_SCRIPT injected and console logs/errors stream back to Ergo's preview pane.
- * Strictly localhost-only (`1024 <= port <= 65535`) and refuses proxying Ergo's own bridge port.
+ * CONSOLE_BRIDGE_SCRIPT injected and console logs/errors stream back to Bern's preview pane.
+ * Strictly localhost-only (`1024 <= port <= 65535`) and refuses proxying Bern's own bridge port.
  */
 export async function handleDevServerProxy(
   req: IncomingMessage,
@@ -214,7 +214,7 @@ const MIME: Record<string, string> = {
 /** Sent to the parent (LivePreviewPane) so the console drawer shows the page's logs and errors. */
 const CONSOLE_BRIDGE_SCRIPT = `<script>(function(){try{if(window.parent===window)return;var P=window.parent;
 function s(v){try{if(v instanceof Error)return v.stack||String(v);if(typeof v==='object'&&v!==null)return JSON.stringify(v,null,0).slice(0,2000);return String(v)}catch(e){return String(v)}}
-function send(level,args){try{P.postMessage({ergoPreview:'console',level:level,text:Array.prototype.map.call(args,s).join(' ').slice(0,4000),ts:Date.now()},'*')}catch(e){}}
+function send(level,args){try{P.postMessage({bernPreview:'console',level:level,text:Array.prototype.map.call(args,s).join(' ').slice(0,4000),ts:Date.now()},'*')}catch(e){}}
 ['log','info','warn','error','debug'].forEach(function(l){var o=console[l];console[l]=function(){send(l,arguments);return o&&o.apply(console,arguments)}});
 window.addEventListener('error',function(e){send('error',[e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':'')])});
 window.addEventListener('unhandledrejection',function(e){send('error',['Unhandled promise rejection: '+s(e.reason)])});
@@ -263,7 +263,7 @@ export async function handlePreviewFile(req: IncomingMessage, res: ServerRespons
   const token = slash === -1 ? rest : rest.slice(0, slash);
   const session = sessions.get(token);
   if (!session || session.expiresAt <= Date.now()) {
-    sendText(res, 404, 'This preview has expired. Reopen it from Ergo.');
+    sendText(res, 404, 'This preview has expired. Reopen it from Bern.');
     return true;
   }
   session.expiresAt = Date.now() + SESSION_TTL_MS;
@@ -345,14 +345,14 @@ function probePort(host: string, port: number, timeoutMs = 300): Promise<boolean
 interface PageProbe {
   ok: boolean;
   title?: string;
-  isErgoBridge?: boolean;
+  isBernBridge?: boolean;
 }
 
-/** GETs / with a short timeout: is it a web server, what's its <title>, is it another Ergo bridge? */
+/** GETs / with a short timeout: is it a web server, what's its <title>, is it another Bern bridge? */
 function probePage(host: string, port: number): Promise<PageProbe> {
   return new Promise((resolve) => {
     const req = http.get({ host, port, path: '/', timeout: 1200, headers: { Accept: 'text/html' } }, (r) => {
-      const isErgoBridge = Boolean(r.headers['x-ergo-bridge']);
+      const isBernBridge = Boolean(r.headers['x-bern-bridge']);
       let body = '';
       r.setEncoding('utf-8');
       r.on('data', (chunk: string) => {
@@ -362,8 +362,8 @@ function probePage(host: string, port: number): Promise<PageProbe> {
       const finish = () => {
         const m = /<title[^>]*>([^<]{0,200})<\/title>/i.exec(body);
         const title = m ? m[1].trim() : undefined;
-        // Bridges older than the X-Ergo-Bridge header still show their status page.
-        resolve({ ok: true, title, isErgoBridge: isErgoBridge || title === 'Ergo Bridge' });
+        // Bridges older than the X-Bern-Bridge header still show their status page.
+        resolve({ ok: true, title, isBernBridge: isBernBridge || title === 'Bern Bridge' });
       };
       r.on('end', finish);
       r.on('close', finish);
@@ -391,7 +391,7 @@ export async function listDevServers(ownPort: number | undefined): Promise<DevSe
       const host = (await probePort('127.0.0.1', port)) ? '127.0.0.1' : (await probePort('::1', port)) ? '::1' : null;
       if (!host) return null;
       const page = await probePage(host, port);
-      if (!page.ok || page.isErgoBridge) return null;
+      if (!page.ok || page.isBernBridge) return null;
       return { port, url: `http://localhost:${port}/`, title: page.title } as DevServer;
     }),
   );

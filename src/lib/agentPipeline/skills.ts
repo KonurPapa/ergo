@@ -1,6 +1,6 @@
 /**
  * Loads the pipeline skill documents (the byte-stable role prompts): the user's own edited copy on disk when there is
- * one, else Ergo's built-in version (storageManager.loadSkillDoc).
+ * one, else Bern's built-in version (storageManager.loadSkillDoc).
  */
 import { storageManager, BUILTIN_SKILL_DOCS } from '../storageManager';
 import { stripSkillFrontmatter } from '../llmClient';

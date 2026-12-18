@@ -211,7 +211,7 @@ function isReadOnlyWorkspaceToolName(name: string): boolean {
 export { isReadOnlyWorkspaceToolName };
 
 /**
- * Built-in Ergo Workspace MCP Tools specifications
+ * Built-in Bern Workspace MCP Tools specifications
  */
 export const WORKSPACE_MCP_TOOLS: MCPTool[] = [
   // ── 1. Tasks & Subtasks CRUD ────────────────────────
@@ -821,7 +821,7 @@ export const WORKSPACE_MCP_TOOLS: MCPTool[] = [
   {
     id: 'tool-workspace-switch-project',
     name: 'workspace_switch_project',
-    description: 'Switch the active Ergo project by project ID or name.',
+    description: 'Switch the active Bern project by project ID or name.',
     autoApprove: true,
     inputSchema: {
       type: 'object',
@@ -848,16 +848,16 @@ export const WORKSPACE_MCP_TOOLS: MCPTool[] = [
 ];
 
 /**
- * Built-in Ergo Workspace MCP Server
+ * Built-in Bern Workspace MCP Server
  */
 export const WORKSPACE_MCP_SERVER: MCPServer = {
-  id: 'mcp-ergo-workspace',
-  name: 'Ergo Workspace Actions',
+  id: 'mcp-bern-workspace',
+  name: 'Bern Workspace Actions',
   description: 'Built-in MCP server for direct workspace manipulation: Tasks, Swim Lanes, Skills, Rules, Executions, Scheduler, View, and Memory.',
   serverType: 'bundled_harness',
   category: 'productivity',
   transport: 'Local Stdio',
-  endpoint: 'stdio://ergo-internal-workspace',
+  endpoint: 'stdio://bern-internal-workspace',
   status: 'connected',
   iconName: 'Folder',
   tools: WORKSPACE_MCP_TOOLS,
@@ -865,7 +865,7 @@ export const WORKSPACE_MCP_SERVER: MCPServer = {
 };
 
 /**
- * Execute an Ergo Workspace action directly against the live project bridge.
+ * Execute an Bern Workspace action directly against the live project bridge.
  */
 export async function executeWorkspaceToolAction(
   actionName: string,

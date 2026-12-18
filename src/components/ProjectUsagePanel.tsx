@@ -104,7 +104,7 @@ export const ProjectUsagePanel: React.FC<ProjectUsagePanelProps> = ({
 
   const handleDownloadCsv = () => {
     let csv = '';
-    let filename = `${folderSlug || 'ergo-project'}-usage.csv`;
+    let filename = `${folderSlug || 'bern-project'}-usage.csv`;
     if (scope === 'all' && allProjects && allProjects.length > 0) {
       const blocks = allProjects.map((proj) =>
         buildTasksCsv({
@@ -117,7 +117,7 @@ export const ProjectUsagePanel: React.FC<ProjectUsagePanelProps> = ({
       );
       const [first, ...rest] = blocks;
       csv = [first, ...rest.map((b) => b.split('\n').slice(1).join('\n')).filter(Boolean)].join('\n');
-      filename = 'ergo-all-projects-usage.csv';
+      filename = 'bern-all-projects-usage.csv';
     } else {
       csv = buildTasksCsv({
         projectName,

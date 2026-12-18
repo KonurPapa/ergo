@@ -1,8 +1,8 @@
 /**
- * Ergo's local device bridge: the /api/* routes and the PTY WebSocket that let the Ergo web app reach this computer
- * (files under ~/.ergo, CLI agents, terminals, local models, memory). Written as Vite plugins: `npm run dev` loads
+ * Bern's local device bridge: the /api/* routes and the PTY WebSocket that let the Bern web app reach this computer
+ * (files under ~/.bern, CLI agents, terminals, local models, memory). Written as Vite plugins: `npm run dev` loads
  * them through vite.config.ts, and bridge/standalone.ts runs the same plugins on a plain Node server for the
- * Ergo Bridge desktop app.
+ * Bern Bridge desktop app.
  */
 import type { Plugin } from 'vite';
 import fs from 'node:fs/promises';
@@ -131,11 +131,11 @@ import { PRICE_SNAPSHOT } from '../src/lib/modelCatalog/priceSnapshot.ts';
 import { priceUsage, resolveAliasModelId } from '../src/lib/modelCatalog/pricing.ts';
 
 /**
- * Hosted Ergo web app origin(s) allowed to use this machine's local bridge out of the box.
+ * Hosted Bern web app origin(s) allowed to use this machine's local bridge out of the box.
  * Change this when the app moves to a new domain (exact https:// origins only — no paths,
- * trailing slashes or wildcards). Users can allow extra origins via ERGO_ALLOWED_ORIGINS.
+ * trailing slashes or wildcards). Users can allow extra origins via BERN_ALLOWED_ORIGINS.
  */
-export const HOSTED_APP_ORIGINS = ['https://ergo.appwrite.network'];
+export const HOSTED_APP_ORIGINS = ['https://bern.appwrite.network'];
 
 /**
  * Claude Code's native installer: no Node.js, no admin rights, and it updates itself. It puts `claude` in
@@ -153,10 +153,10 @@ const CLAUDE_INSTALL_COMMAND = process.platform === 'win32'
   if (!entries.includes(userBin)) process.env.PATH = [...entries, userBin].filter(Boolean).join(path.delimiter);
 }
 
-let activeStoragePath = '~/.ergo';
+let activeStoragePath = '~/.bern';
 
 // ─── Built-in skills on disk ────────────────────────────────────────────────
-// Ergo's built-in skills ship with the web app; the bridge keeps a copy of each under <storage>/config/skills so users
+// Bern's built-in skills ship with the web app; the bridge keeps a copy of each under <storage>/config/skills so users
 // can read and edit them. `.defaults.json` there records the hash of the default the bridge last wrote, so a copy the
 // user changed is told apart from one they never touched (which is refreshed when a newer default ships).
 
@@ -224,7 +224,7 @@ async function syncSkillCopy(storageDir: string, skillName: string): Promise<{ c
     }
     return { content: bundled, filePath, edited: false };
   } catch (err) {
-    console.warn(`[Ergo Storage] Could not sync skill ${skillName}:`, err);
+    console.warn(`[Bern Storage] Could not sync skill ${skillName}:`, err);
     return { content: current ?? bundled, filePath, edited: false };
   }
 }
@@ -237,12 +237,12 @@ function resolveStoragePath(inputPath: string = activeStoragePath): string {
         try {
           fsSync.mkdirSync(homeTarget, { recursive: true });
         } catch {
-          return path.resolve(process.cwd(), '.ergo');
+          return path.resolve(process.cwd(), '.bern');
         }
       }
       return homeTarget;
     } catch {
-      return path.resolve(process.cwd(), '.ergo');
+      return path.resolve(process.cwd(), '.bern');
     }
   }
   return path.isAbsolute(inputPath) ? inputPath : path.resolve(process.cwd(), inputPath);
@@ -257,11 +257,11 @@ async function ensureStorageInitialized(storageDir: string) {
     try {
       await fs.mkdir(storageDir, { recursive: true });
     } catch (mkdirErr) {
-      const fallbackDir = path.resolve(process.cwd(), '.ergo');
+      const fallbackDir = path.resolve(process.cwd(), '.bern');
       if (storageDir !== fallbackDir) {
-        console.warn(`[Ergo Storage] Storage directory ${storageDir} could not be initialized, falling back to ${fallbackDir}`);
+        console.warn(`[Bern Storage] Storage directory ${storageDir} could not be initialized, falling back to ${fallbackDir}`);
         storageDir = fallbackDir;
-        activeStoragePath = '.ergo';
+        activeStoragePath = '.bern';
         await fs.mkdir(storageDir, { recursive: true });
       } else {
         throw mkdirErr;
@@ -330,7 +330,7 @@ async function ensureStorageInitialized(storageDir: string) {
       await fs.writeFile(runningJobsFile, JSON.stringify(initialJobs, null, 2), 'utf-8');
     }
   } catch (err) {
-    console.warn('[Ergo Storage] Failed to initialize storage dir:', err);
+    console.warn('[Bern Storage] Failed to initialize storage dir:', err);
   }
 }
 
@@ -368,7 +368,7 @@ type ProjectFolder = {
 };
 
 /**
- * A project's own Allowed Folders (`projects/<id>/project.json`). A project that has some uses only those (plus Ergo's
+ * A project's own Allowed Folders (`projects/<id>/project.json`). A project that has some uses only those (plus Bern's
  * storage) instead of the folders allowed for every project, and its agents start in the first one.
  */
 async function loadProjectFolders(storageDir: string, projectId: unknown): Promise<ProjectFolder[]> {
@@ -420,7 +420,7 @@ async function loadAllowedRoots(storageDir: string, projectId?: unknown): Promis
 
 const isInsideRoots = (fullPath: string, roots: string[]) => roots.some((root) => fullPath === root || fullPath.startsWith(root + path.sep));
 
-/** The folder a project's agents work in: its first own Allowed Folder, else its folder in Ergo's storage. */
+/** The folder a project's agents work in: its first own Allowed Folder, else its folder in Bern's storage. */
 async function projectWorkingRoot(storageDir: string, projectId: unknown): Promise<string | null> {
   const own = await loadProjectFolders(storageDir, projectId);
   if (own.length > 0) return resolveRootPath(own[0].path);
@@ -440,7 +440,7 @@ async function fileLinkBases(storageDir: string, projectId: unknown, root?: stri
   if (root && root.trim()) add(path.isAbsolute(root.trim()) || root.trim().startsWith('~') ? root : path.join(storageDir, root));
   add(await projectWorkingRoot(storageDir, projectId));
   for (const r of allowed.slice(1)) add(r);
-  add(allowed[0]); // Ergo's storage last: `projects/…` and `.ergo/…` paths
+  add(allowed[0]); // Bern's storage last: `projects/…` and `.bern/…` paths
   return { bases, allowed };
 }
 
@@ -498,7 +498,7 @@ async function locateRunBase(
   if (typeof runId !== 'string' || !/^[A-Za-z0-9._-]{1,80}$/.test(runId)) return null;
   const { bases, allowed } = await fileLinkBases(storageDir, projectId, typeof root === 'string' ? root : undefined);
   for (const b of bases) {
-    const runDir = path.join(b, '.ergo', 'runs', runId);
+    const runDir = path.join(b, '.bern', 'runs', runId);
     const base = await readRunGitBase(runDir);
     if (!base) continue;
     const cwd = path.resolve(base.cwd || b);
@@ -526,7 +526,7 @@ async function resolveInsideAllowedRoots(rawPath: string, storageDir: string, pr
   if (!isAllowed) {
     return {
       ok: false,
-      error: `Access denied: "${rawPath}" resolves to "${fullPath}", which is outside the approved folder boundaries. The AI may only read/write inside ~/.ergo or folders explicitly permitted under Connections -> Allowed Folders (currently: ${allowedRoots.join(', ')}). Choose a path inside one of those roots.`
+      error: `Access denied: "${rawPath}" resolves to "${fullPath}", which is outside the approved folder boundaries. The AI may only read/write inside ~/.bern or folders explicitly permitted under Connections -> Allowed Folders (currently: ${allowedRoots.join(', ')}). Choose a path inside one of those roots.`
     };
   }
   return { ok: true, fullPath };
@@ -663,7 +663,7 @@ class GithubMcpClient {
           jsonrpc: '2.0',
           id: initId,
           method: 'initialize',
-          params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'ergo', version: '1.0.0' } }
+          params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'bern', version: '1.0.0' } }
         }) + '\n');
       } catch (writeErr) {
         clearTimeout(timer);
@@ -769,10 +769,10 @@ function syncClaudeConfig(apiKey?: string, projectCwd?: string) {
 
     if (modified) {
       fsSync.writeFileSync(claudeJsonPath, JSON.stringify(claudeConfig, null, 2), 'utf-8');
-      console.log('[Ergo] Synced Claude configuration for API key and workspace trust in ~/.claude.json');
+      console.log('[Bern] Synced Claude configuration for API key and workspace trust in ~/.claude.json');
     }
   } catch (err) {
-    console.warn('[Ergo] Failed to sync ~/.claude.json:', err);
+    console.warn('[Bern] Failed to sync ~/.claude.json:', err);
   }
 }
 
@@ -1029,7 +1029,7 @@ async function runCliProcess(options: {
       );
       const system = (options.systemPrompt || '').trim() || 'You are a helpful assistant. Answer the request directly.';
       if (system.length > 60_000) {
-        completionSystemFile = path.join(os.tmpdir(), `ergo-system-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
+        completionSystemFile = path.join(os.tmpdir(), `bern-system-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
         await fs.writeFile(completionSystemFile, system, 'utf-8');
         args.push('--system-prompt-file', completionSystemFile);
       } else {
@@ -1037,8 +1037,8 @@ async function runCliProcess(options: {
       }
     }
     if (!userSetPermissions && !completionMode) {
-      // Print mode can't answer prompts. Ergo's own tool layer gates <tool_call> actions, so "ask" denies the
-      // CLI's built-in tools (dontAsk) to route every edit and command through Ergo's approval flow.
+      // Print mode can't answer prompts. Bern's own tool layer gates <tool_call> actions, so "ask" denies the
+      // CLI's built-in tools (dontAsk) to route every edit and command through Bern's approval flow.
       if (level === 'plan') args.push('--permission-mode', 'plan');
       else if (level === 'ask') args.push('--permission-mode', 'dontAsk');
       else if (level === 'acceptEdits') args.push('--permission-mode', 'acceptEdits');
@@ -1090,7 +1090,7 @@ async function runCliProcess(options: {
       args.unshift('exec');
     }
     if (!args.includes('--skip-git-repo-check')) {
-      // Ergo workspaces are often not git repos; without this codex exec refuses to start.
+      // Bern workspaces are often not git repos; without this codex exec refuses to start.
       args.push('--skip-git-repo-check');
     }
     if (!userSetPermissions) {
@@ -1108,7 +1108,7 @@ async function runCliProcess(options: {
     if (!args.includes('--json')) {
       args.push('--json');
       outputMode = 'codex-jsonl';
-      codexLastMessageFile = path.join(os.tmpdir(), `ergo-codex-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
+      codexLastMessageFile = path.join(os.tmpdir(), `bern-codex-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
       args.push('--output-last-message', codexLastMessageFile);
     }
     if (combinedPrompt.length < 8000) {
@@ -1118,7 +1118,7 @@ async function runCliProcess(options: {
   } else if (cliBase.includes('agy')) {
     if (!userSetPermissions) {
       // Print mode can't answer approval prompts; plan keeps it read-only, every other level auto-approves
-      // (Ergo's tool layer still gates the <tool_call> actions it executes).
+      // (Bern's tool layer still gates the <tool_call> actions it executes).
       if (level === 'plan') args.push('--mode', 'plan');
       else args.push('--dangerously-skip-permissions');
     }
@@ -1352,7 +1352,7 @@ function sendJson(res: ServerResponse, statusCode: number, data: any) {
 //      nothing on the LAN can reach the bridge.
 //   2. The Host header must be a loopback name — blocks DNS-rebinding attacks.
 //   3. A browser caller must be same-origin or an exact entry in
-//      ERGO_ALLOWED_ORIGINS (the hosted Ergo app). No wildcards. Callers without
+//      BERN_ALLOWED_ORIGINS (the hosted Bern app). No wildcards. Callers without
 //      an Origin header are rejected when Fetch Metadata marks them cross-site
 //      (e.g. <img src>, <form>, or link navigations from another site).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1368,8 +1368,8 @@ function isLoopbackAddress(address: string | undefined): boolean {
   return a === '::1' || /^127(\.\d{1,3}){3}$/.test(a);
 }
 
-/** ERGO_* entries from the .env files Vite reads in the working directory, later files winning as in Vite. */
-function readErgoEnvFiles(mode: string): Record<string, string> {
+/** BERN_* entries from the .env files Vite reads in the working directory, later files winning as in Vite. */
+function readBernEnvFiles(mode: string): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const file of ['.env', '.env.local', `.env.${mode}`, `.env.${mode}.local`]) {
     let text: string;
@@ -1379,33 +1379,33 @@ function readErgoEnvFiles(mode: string): Record<string, string> {
       continue;
     }
     for (const line of text.split(/\r?\n/)) {
-      const match = line.match(/^\s*(?:export\s+)?(ERGO_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+      const match = line.match(/^\s*(?:export\s+)?(BERN_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
       if (match) vars[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
     }
   }
   return vars;
 }
 
-/** HOSTED_APP_ORIGINS plus any extra exact origins from ERGO_ALLOWED_ORIGINS. */
+/** HOSTED_APP_ORIGINS plus any extra exact origins from BERN_ALLOWED_ORIGINS. */
 function loadAllowedBridgeOrigins(): Set<string> {
-  const env = readErgoEnvFiles(process.env.NODE_ENV === 'production' ? 'production' : 'development');
-  const extra = (process.env.ERGO_ALLOWED_ORIGINS || env.ERGO_ALLOWED_ORIGINS || '').split(',');
+  const env = readBernEnvFiles(process.env.NODE_ENV === 'production' ? 'production' : 'development');
+  const extra = (process.env.BERN_ALLOWED_ORIGINS || env.BERN_ALLOWED_ORIGINS || '').split(',');
   const origins = new Set<string>();
   for (const entry of [...HOSTED_APP_ORIGINS, ...extra].map((s) => s.trim()).filter(Boolean)) {
     try {
       const parsed = new URL(entry);
       // Plain-HTTP origins can be tampered with in transit, which would hand a network attacker a shell.
       if (parsed.protocol !== 'https:' && !isLoopbackHostname(parsed.hostname)) {
-        console.warn(`[Ergo Bridge] Ignoring ERGO_ALLOWED_ORIGINS entry "${entry}": only https:// origins are allowed.`);
+        console.warn(`[Bern Bridge] Ignoring BERN_ALLOWED_ORIGINS entry "${entry}": only https:// origins are allowed.`);
         continue;
       }
       if (parsed.hostname.includes('*')) {
-        console.warn(`[Ergo Bridge] Ignoring ERGO_ALLOWED_ORIGINS entry "${entry}": wildcards are not allowed.`);
+        console.warn(`[Bern Bridge] Ignoring BERN_ALLOWED_ORIGINS entry "${entry}": wildcards are not allowed.`);
         continue;
       }
       origins.add(parsed.origin);
     } catch {
-      console.warn(`[Ergo Bridge] Ignoring invalid ERGO_ALLOWED_ORIGINS entry "${entry}".`);
+      console.warn(`[Bern Bridge] Ignoring invalid BERN_ALLOWED_ORIGINS entry "${entry}".`);
     }
   }
   return origins;
@@ -1418,7 +1418,7 @@ let bridgeSessionToken = '';
 
 /** Initializes (or overrides in tests) the per-session Bridge Bearer token. */
 export function initBridgeSessionToken(override?: string): string {
-  const explicit = (override || process.env.ERGO_BRIDGE_TOKEN || '').trim();
+  const explicit = (override || process.env.BERN_BRIDGE_TOKEN || '').trim();
   bridgeSessionToken = explicit || randomBytes(32).toString('base64url');
   return bridgeSessionToken;
 }
@@ -1499,8 +1499,8 @@ function checkBridgeAccess(req: IncomingMessage): BridgeAccess {
     if (origin !== 'null' && !rejectedOriginsLogged.has(origin)) {
       rejectedOriginsLogged.add(origin);
       console.warn(
-        `[Ergo Bridge] Blocked request from origin ${origin}. If this is your hosted Ergo app, ` +
-        `add it to HOSTED_APP_ORIGINS in bridge/plugins.ts (or ERGO_ALLOWED_ORIGINS in .env.local) and restart.`
+        `[Bern Bridge] Blocked request from origin ${origin}. If this is your hosted Bern app, ` +
+        `add it to HOSTED_APP_ORIGINS in bridge/plugins.ts (or BERN_ALLOWED_ORIGINS in .env.local) and restart.`
       );
     }
     return { ok: false, reason: `origin ${origin} is not allowed` };
@@ -1526,7 +1526,7 @@ function guardBridgeRequest(req: IncomingMessage, res: ServerResponse): boolean 
   res.setHeader('Vary', 'Origin');
   const access = checkBridgeAccess(req);
   if (!access.ok) {
-    sendJson(res, 403, { error: `Ergo bridge refused this request: ${access.reason}.` });
+    sendJson(res, 403, { error: `Bern bridge refused this request: ${access.reason}.` });
     return false;
   }
   if (access.corsOrigin) {
@@ -1546,7 +1546,7 @@ function guardBridgeRequest(req: IncomingMessage, res: ServerResponse): boolean 
   const pathname = (req.url || '').split('?')[0];
   if (!isTokenExemptRoute(req, pathname) && !validateBridgeToken(req)) {
     sendJson(res, 401, {
-      error: 'Bridge authentication required. Provide Authorization: Bearer <token> (from ~/.ergo/config/.bridge-token).',
+      error: 'Bridge authentication required. Provide Authorization: Bearer <token> (from ~/.bern/config/.bridge-token).',
       code: 'BRIDGE_TOKEN_REQUIRED',
     });
     return false;
@@ -1606,8 +1606,8 @@ function setupProjectWatcher(storageDir: string) {
       if (!filename) return;
       const normalizedFilename = filename.replace(/\\/g, '/');
       if (!normalizedFilename.endsWith('.md')) return;
-      // Agent run files (<project>/.ergo/runs/…) are read by the PTY bridge, not synced as notes.
-      if (`/${normalizedFilename}`.includes('/.ergo/')) return;
+      // Agent run files (<project>/.bern/runs/…) are read by the PTY bridge, not synced as notes.
+      if (`/${normalizedFilename}`.includes('/.bern/')) return;
 
       if (watchDebounceTimer) {
         clearTimeout(watchDebounceTimer);
@@ -1618,7 +1618,7 @@ function setupProjectWatcher(storageDir: string) {
           const fullPath = path.join(projectsDir, normalizedFilename);
           const relativeToStorage = path.join('projects', normalizedFilename).replace(/\\/g, '/');
 
-          // Check if this file was recently written via Ergo's internal write API (within 1.5s)
+          // Check if this file was recently written via Bern's internal write API (within 1.5s)
           const lastWrite = recentWrites.get(relativeToStorage) || recentWrites.get(fullPath);
           if (lastWrite && Date.now() - lastWrite < 1500) {
             return;
@@ -1643,12 +1643,12 @@ function setupProjectWatcher(storageDir: string) {
             updatedAt: stat.mtime.toISOString(),
           });
         } catch (err) {
-          console.warn('[Ergo Watcher] Error reading changed file:', err);
+          console.warn('[Bern Watcher] Error reading changed file:', err);
         }
       }, 150);
     });
   } catch (err) {
-    console.warn('[Ergo Watcher] Could not initialize file watcher:', err);
+    console.warn('[Bern Watcher] Could not initialize file watcher:', err);
   }
 }
 
@@ -1732,10 +1732,10 @@ async function resolveFileRef(root: string, ref: string) {
   if (inside) return out;
   out.outside = true;
   if (st.isDirectory()) return { ...out, note: 'a folder; read what you need from it' };
-  if (SECRET_FILE_RE.test(target)) return { ...out, note: 'looks like a credentials file, so Ergo did not copy it into this prompt' };
+  if (SECRET_FILE_RE.test(target)) return { ...out, note: 'looks like a credentials file, so Bern did not copy it into this prompt' };
   if (st.size > REF_INLINE_MAX_BYTES) return { ...out, note: `${Math.round(st.size / 1024)} KB, too large to include; read it yourself if you can` };
   const buf = await fs.readFile(target).catch(() => null);
-  if (!buf) return { ...out, note: 'Ergo could not read it' };
+  if (!buf) return { ...out, note: 'Bern could not read it' };
   if (buf.subarray(0, 8_000).includes(0)) return { ...out, note: 'a binary file' };
   return { ...out, content: buf.toString('utf-8') };
 }
@@ -1753,7 +1753,7 @@ async function pickFilesWithOsDialog(defaultPath: string): Promise<string[]> {
   const lines = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (process.platform === 'darwin') {
     const script = [
-      'set d to system attribute "ERGO_PICK_DIR"',
+      'set d to system attribute "BERN_PICK_DIR"',
       'try',
       'set fs to choose file with prompt "Reference files in this task" default location (POSIX file d) with multiple selections allowed',
       'on error number -128',
@@ -1765,15 +1765,15 @@ async function pickFilesWithOsDialog(defaultPath: string): Promise<string[]> {
       'end repeat',
       'return out',
     ];
-    const r = await runDialog('osascript', script.flatMap((l) => ['-e', l]), { ERGO_PICK_DIR: defaultPath });
+    const r = await runDialog('osascript', script.flatMap((l) => ['-e', l]), { BERN_PICK_DIR: defaultPath });
     return lines(r.stdout);
   }
   if (process.platform === 'win32') {
     const ps =
       'Add-Type -AssemblyName System.Windows.Forms; $o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; ' +
       '$d = New-Object System.Windows.Forms.OpenFileDialog; $d.Multiselect = $true; $d.Title = "Reference files in this task"; ' +
-      '$d.InitialDirectory = $env:ERGO_PICK_DIR; if ($d.ShowDialog($o) -eq "OK") { $d.FileNames -join "`n" }';
-    const r = await runDialog('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { ERGO_PICK_DIR: defaultPath });
+      '$d.InitialDirectory = $env:BERN_PICK_DIR; if ($d.ShowDialog($o) -eq "OK") { $d.FileNames -join "`n" }';
+    const r = await runDialog('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { BERN_PICK_DIR: defaultPath });
     return lines(r.stdout);
   }
   const start = defaultPath.endsWith('/') ? defaultPath : `${defaultPath}/`;
@@ -1793,7 +1793,7 @@ function isBridgeAirGapEnabled(storageDir: string): boolean {
   const abs = path.resolve(storageDir);
   const cached = airGapByDir.get(abs);
   if (cached !== undefined) {
-    process.env.ERGO_AIR_GAP_MODE = cached ? 'true' : 'false';
+    process.env.BERN_AIR_GAP_MODE = cached ? 'true' : 'false';
     return cached;
   }
   try {
@@ -1801,7 +1801,7 @@ function isBridgeAirGapEnabled(storageDir: string): boolean {
     const parsed = JSON.parse(raw);
     const val = Boolean(parsed?.airGapMode);
     airGapByDir.set(abs, val);
-    process.env.ERGO_AIR_GAP_MODE = val ? 'true' : 'false';
+    process.env.BERN_AIR_GAP_MODE = val ? 'true' : 'false';
     return val;
   } catch {
     return false;
@@ -1811,7 +1811,7 @@ function isBridgeAirGapEnabled(storageDir: string): boolean {
 async function setBridgeAirGapEnabled(storageDir: string, enabled: boolean): Promise<void> {
   const abs = path.resolve(storageDir);
   airGapByDir.set(abs, enabled);
-  process.env.ERGO_AIR_GAP_MODE = enabled ? 'true' : 'false';
+  process.env.BERN_AIR_GAP_MODE = enabled ? 'true' : 'false';
   const configDir = path.join(abs, 'config');
   const filePath = path.join(configDir, 'settings.json');
   await fs.mkdir(configDir, { recursive: true });
@@ -1939,10 +1939,10 @@ function getSchedulerService(storageDir: string): SchedulerService {
   return svc;
 }
 
-export function ergoFileSystemPlugin(): Plugin {
+export function bernFileSystemPlugin(): Plugin {
   const attachMiddleware = (server: { middlewares: { use: Function }; httpServer?: any }) => {
     const storageDir = getActiveStorageDir();
-    // Initialize default ~/.ergo directory on startup
+    // Initialize default ~/.bern directory on startup
     ensureStorageInitialized(storageDir);
     setupProjectWatcher(storageDir);
     getSchedulerService(storageDir);
@@ -1952,8 +1952,8 @@ export function ergoFileSystemPlugin(): Plugin {
     });
 
     server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: Function) => {
-      // Lets the Preview tab's dev-server scan skip Ergo bridges (bridge/preview.ts).
-      res.setHeader('X-Ergo-Bridge', '1');
+      // Lets the Preview tab's dev-server scan skip Bern bridges (bridge/preview.ts).
+      res.setHeader('X-Bern-Bridge', '1');
       const url = req.url?.split('?')[0];
       if (!url?.startsWith('/api/')) return next();
       if (!guardBridgeRequest(req, res)) return;
@@ -2033,11 +2033,11 @@ export function ergoFileSystemPlugin(): Plugin {
         return sendJson(res, 200, {
           success: true,
           requiresAuth: true,
-          defaultPath: '~/.ergo',
+          defaultPath: '~/.bern',
           activePath: activeStoragePath,
           resolvedPath: storageDir,
           homeDir: os.homedir(),
-          // The Ergo checkout `npm run dev` runs from, so the hosted app can show how to start the bridge again.
+          // The Bern checkout `npm run dev` runs from, so the hosted app can show how to start the bridge again.
           appDir: process.cwd(),
           // Protocol, version and update state: the web app asks an older bridge to update (bridgeProtocol.ts).
           bridge: bridgeInfo()
@@ -2045,14 +2045,14 @@ export function ergoFileSystemPlugin(): Plugin {
       }
 
       if (url === '/api/bridge/update' && req.method === 'POST') {
-        // Ergo Bridge (desktop) checks and downloads now, then installs once no agent session is running.
+        // Bern Bridge (desktop) checks and downloads now, then installs once no agent session is running.
         return sendJson(res, 200, { success: true, started: requestBridgeUpdate(), bridge: bridgeInfo() });
       }
 
       if (url === '/api/storage/config' && req.method === 'POST') {
         try {
           const body = await parseJsonBody(req);
-          const newPath = body.path || '~/.ergo';
+          const newPath = body.path || '~/.bern';
           activeStoragePath = newPath;
           const resolved = resolveStoragePath(newPath);
           await ensureStorageInitialized(resolved);
@@ -2060,7 +2060,7 @@ export function ergoFileSystemPlugin(): Plugin {
 
           return sendJson(res, 200, {
             success: true,
-            defaultPath: '~/.ergo',
+            defaultPath: '~/.bern',
             activePath: activeStoragePath,
             resolvedPath: resolved,
             homeDir: os.homedir()
@@ -2098,7 +2098,7 @@ export function ergoFileSystemPlugin(): Plugin {
             files: writtenFiles
           });
         } catch (err: any) {
-          console.error('[Ergo FS API] Write error:', err);
+          console.error('[Bern FS API] Write error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2134,7 +2134,7 @@ export function ergoFileSystemPlugin(): Plugin {
             savedAt: new Date().toISOString(),
           });
         } catch (err: any) {
-          console.error('[Ergo FS API] Binary write error:', err);
+          console.error('[Bern FS API] Binary write error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2161,7 +2161,7 @@ export function ergoFileSystemPlugin(): Plugin {
 
           return sendJson(res, 200, { success: true, files: results });
         } catch (err: any) {
-          console.error('[Ergo FS API] Read error:', err);
+          console.error('[Bern FS API] Read error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2248,7 +2248,7 @@ export function ergoFileSystemPlugin(): Plugin {
               recentWrites.set(fullPath, now);
             } catch (unlinkErr: any) {
               if (unlinkErr.code !== 'ENOENT') {
-                console.warn('[Ergo FS API] Unlink warning for', fullPath, unlinkErr.message);
+                console.warn('[Bern FS API] Unlink warning for', fullPath, unlinkErr.message);
               }
             }
           }
@@ -2259,7 +2259,7 @@ export function ergoFileSystemPlugin(): Plugin {
             files: deletedFiles
           });
         } catch (err: any) {
-          console.error('[Ergo FS API] Delete error:', err);
+          console.error('[Bern FS API] Delete error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2305,7 +2305,7 @@ export function ergoFileSystemPlugin(): Plugin {
             newPath
           });
         } catch (err: any) {
-          console.error('[Ergo FS API] Rename error:', err);
+          console.error('[Bern FS API] Rename error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2344,7 +2344,7 @@ export function ergoFileSystemPlugin(): Plugin {
             createdAt: new Date().toISOString()
           });
         } catch (err: any) {
-          console.error('[Ergo FS API] Create project error:', err);
+          console.error('[Bern FS API] Create project error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2503,7 +2503,7 @@ export function ergoFileSystemPlugin(): Plugin {
             return sendJson(res, 200, { success: true, data: null });
           }
         } catch (err: any) {
-          console.error('[Ergo FS API] Config read error:', err);
+          console.error('[Bern FS API] Config read error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2537,13 +2537,13 @@ export function ergoFileSystemPlugin(): Plugin {
             savedAt: new Date().toISOString()
           });
         } catch (err: any) {
-          console.error('[Ergo FS API] Config write error:', err);
+          console.error('[Bern FS API] Config write error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
 
       // ─────────────────────────────────────────────────────────────
-      // Skill Document Endpoints (.ergo/config/skills/)
+      // Skill Document Endpoints (.bern/config/skills/)
       // ─────────────────────────────────────────────────────────────
 
       if (url === '/api/skills/read' && req.method === 'POST') {
@@ -2555,7 +2555,7 @@ export function ergoFileSystemPlugin(): Plugin {
           const { content, filePath, edited } = await syncSkillCopy(storageDir, skillName);
           return sendJson(res, 200, { success: true, skillName, content, filePath: content ? filePath : null, edited });
         } catch (err: any) {
-          console.error('[Ergo FS API] Skills read error:', err);
+          console.error('[Bern FS API] Skills read error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2574,7 +2574,7 @@ export function ergoFileSystemPlugin(): Plugin {
           await fs.writeFile(target, content, 'utf-8');
           return sendJson(res, 200, { success: true, skillName, savedAt: new Date().toISOString() });
         } catch (err: any) {
-          console.error('[Ergo FS API] Skill write error:', err);
+          console.error('[Bern FS API] Skill write error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2693,7 +2693,7 @@ export function ergoFileSystemPlugin(): Plugin {
 
           return sendJson(res, 200, { success: true, projects: projectList });
         } catch (err: any) {
-          console.error('[Ergo FS API] List projects error:', err);
+          console.error('[Bern FS API] List projects error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -2749,14 +2749,14 @@ export function ergoFileSystemPlugin(): Plugin {
           return sendJson(res, 200, {
             success: true,
             projectOnly: true,
-            roots: [{ id: 'root-default', path: storageDir, name: 'Home Ergo Root (~/.ergo)', isDefault: true }, ...own],
+            roots: [{ id: 'root-default', path: storageDir, name: 'Home Bern Root (~/.bern)', isDefault: true }, ...own],
           });
         }
         try {
           const configDir = path.resolve(storageDir, 'config');
           const rootsFile = path.join(configDir, 'roots.json');
           let roots = [
-            { id: 'root-default', path: storageDir, name: 'Home Ergo Root (~/.ergo)', isDefault: true }
+            { id: 'root-default', path: storageDir, name: 'Home Bern Root (~/.bern)', isDefault: true }
           ];
           try {
             const content = await fs.readFile(rootsFile, 'utf-8');
@@ -2983,7 +2983,7 @@ export function ergoFileSystemPlugin(): Plugin {
           const { bases, allowed } = await fileLinkBases(storageDir, body.projectId, typeof body.root === 'string' ? body.root : undefined);
           const targetCwd = bases.find((b) => isInsideRoots(path.resolve(b), allowed));
           if (!targetCwd) return sendJson(res, 404, { success: false, error: 'No approved folder found for this run.' });
-          // ensureRunDir also writes <cwd>/.ergo/.gitignore so in-app runs don't leave `.ergo/` untracked in the repo.
+          // ensureRunDir also writes <cwd>/.bern/.gitignore so in-app runs don't leave `.bern/` untracked in the repo.
           const runDir = ensureRunDir(targetCwd, runId);
           await recordRunGitBase(targetCwd, runDir).catch(() => { });
           const base = await readRunGitBase(runDir);
@@ -3254,7 +3254,7 @@ export function ergoFileSystemPlugin(): Plugin {
           const userRes = await fetch('https://api.github.com/user', {
             headers: {
               'Authorization': `Bearer ${cleanToken}`,
-              'User-Agent': 'Ergo-MCP/1.0',
+              'User-Agent': 'Bern-MCP/1.0',
               'Accept': 'application/vnd.github.v3+json'
             },
             signal: AbortSignal.timeout(10_000)
@@ -3299,7 +3299,7 @@ export function ergoFileSystemPlugin(): Plugin {
           const userRes = await fetch('https://api.github.com/user', {
             headers: {
               'Authorization': `Bearer ${cleanToken}`,
-              'User-Agent': 'Ergo-MCP/1.0',
+              'User-Agent': 'Bern-MCP/1.0',
               'Accept': 'application/vnd.github.v3+json'
             },
             signal: AbortSignal.timeout(10_000)
@@ -3440,7 +3440,7 @@ export function ergoFileSystemPlugin(): Plugin {
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
-              'User-Agent': 'Ergo-MCP-OAuth/1.0'
+              'User-Agent': 'Bern-MCP-OAuth/1.0'
             },
             body: JSON.stringify({
               client_id: clientId,
@@ -3489,7 +3489,7 @@ export function ergoFileSystemPlugin(): Plugin {
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
-              'User-Agent': 'Ergo-MCP-OAuth/1.0'
+              'User-Agent': 'Bern-MCP-OAuth/1.0'
             },
             body: JSON.stringify({
               client_id: clientId,
@@ -3529,7 +3529,7 @@ export function ergoFileSystemPlugin(): Plugin {
             const userRes = await fetch('https://api.github.com/user', {
               headers: {
                 'Authorization': `Bearer ${cleanToken}`,
-                'User-Agent': 'Ergo-MCP/1.0',
+                'User-Agent': 'Bern-MCP/1.0',
                 'Accept': 'application/vnd.github.v3+json'
               },
               signal: AbortSignal.timeout(10_000)
@@ -3617,7 +3617,7 @@ export function ergoFileSystemPlugin(): Plugin {
         res.statusCode = session?.status === 'connected' ? 200 : 400;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         if (!session) {
-          res.end('<html><body><h2>OAuth session not found or expired</h2><p>Return to Ergo and try again.</p></body></html>');
+          res.end('<html><body><h2>OAuth session not found or expired</h2><p>Return to Bern and try again.</p></body></html>');
           return;
         }
         if (session.status === 'connected' && session.token) {
@@ -3636,7 +3636,7 @@ export function ergoFileSystemPlugin(): Plugin {
             return currentSecrets;
           });
           res.end(
-            `<html><body style="font-family:sans-serif;padding:32px;background:#111;color:#eee;"><h2>Connected ${session.serverId}</h2><p>Credentials saved to your encrypted Ergo vault. You can close this window.</p><script>setTimeout(function(){window.close()},1200)</script></body></html>`
+            `<html><body style="font-family:sans-serif;padding:32px;background:#111;color:#eee;"><h2>Connected ${session.serverId}</h2><p>Credentials saved to your encrypted Bern vault. You can close this window.</p><script>setTimeout(function(){window.close()},1200)</script></body></html>`
           );
           return;
         }
@@ -4087,7 +4087,7 @@ export function ergoFileSystemPlugin(): Plugin {
             if (!token) return sendJson(res, 400, { error: 'GitHub token required' });
             const cleanToken = token.replace(/^Bearer\s+/i, '').replace(/^token\s+/i, '');
             const userRes = await fetch('https://api.github.com/user', {
-              headers: { 'Authorization': `Bearer ${cleanToken}`, 'User-Agent': 'Ergo-MCP/1.0' },
+              headers: { 'Authorization': `Bearer ${cleanToken}`, 'User-Agent': 'Bern-MCP/1.0' },
               signal: AbortSignal.timeout(10_000)
             });
             if (!userRes.ok) {
@@ -4204,7 +4204,7 @@ export function ergoFileSystemPlugin(): Plugin {
           }
 
           if (isBridgeAirGapEnabled(storageDir)) {
-            const LOCAL_SAFE_SERVERS = new Set(['mcp-filesystem', 'mcp-git', 'mcp-ergo-workspace', 'builtin', 'ergo-workspace']);
+            const LOCAL_SAFE_SERVERS = new Set(['mcp-filesystem', 'mcp-git', 'mcp-bern-workspace', 'builtin', 'bern-workspace']);
             if (serverId === 'mcp-fetch' || toolName === 'fetch_url' || toolName === 'fetch_markdown') {
               const targetUrl = typeof args?.url === 'string' ? args.url : '';
               if (!isLocalEndpointUrl(targetUrl)) {
@@ -4495,7 +4495,7 @@ export function ergoFileSystemPlugin(): Plugin {
 
             try {
               const fetchRes = await fetch(targetUrl, {
-                headers: { 'User-Agent': 'Ergo-Agent-MCP/1.0' }
+                headers: { 'User-Agent': 'Bern-Agent-MCP/1.0' }
               });
               const rawText = await fetchRes.text();
 
@@ -4702,7 +4702,7 @@ export function ergoFileSystemPlugin(): Plugin {
             error: `No execution handler is configured for tool "${toolName}" on server "${serverId}". Configure an external MCP endpoint URL or connect a supported provider.`,
           });
         } catch (err: any) {
-          console.error('[Ergo MCP API] Tool call error:', err);
+          console.error('[Bern MCP API] Tool call error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -4915,7 +4915,7 @@ export function ergoFileSystemPlugin(): Plugin {
             command: cli
           });
         } catch (err: any) {
-          console.error('[Ergo CLI API] Execute error:', err);
+          console.error('[Bern CLI API] Execute error:', err);
           return sendJson(res, 500, { error: err.message });
         }
       }
@@ -5032,7 +5032,7 @@ export function ergoFileSystemPlugin(): Plugin {
             const settingsFile = path.join(agyCliDir, 'settings.json');
             const ideDir = path.join(geminiConfigDir, 'antigravity-ide');
             const mcpTokens = path.join(ideDir, 'mcp_oauth_tokens.json');
-            const disconnectedFlag = path.join(geminiConfigDir, '.ergo_disconnected_agy');
+            const disconnectedFlag = path.join(geminiConfigDir, '.bern_disconnected_agy');
 
             // If user explicitly reset/disconnected, do not report authenticated until reconnected
             if (fsSync.existsSync(disconnectedFlag)) {
@@ -5176,7 +5176,7 @@ export function ergoFileSystemPlugin(): Plugin {
           }
           let resolvedCmd = (cli === 'antigravity' || cli === 'gemini') ? 'agy' : cli;
           if (cli === 'antigravity' || cli === 'agy' || cli === 'gemini') {
-            const flag = path.join(os.homedir(), '.gemini', '.ergo_disconnected_agy');
+            const flag = path.join(os.homedir(), '.gemini', '.bern_disconnected_agy');
             if (fsSync.existsSync(flag)) {
               await fs.unlink(flag).catch(() => { });
             }
@@ -5329,7 +5329,7 @@ export function ergoFileSystemPlugin(): Plugin {
             }
             // Mark provider as disconnected so onboarding reset persists
             try {
-              await fs.writeFile(path.join(geminiDir, '.ergo_disconnected_agy'), Date.now().toString());
+              await fs.writeFile(path.join(geminiDir, '.bern_disconnected_agy'), Date.now().toString());
             } catch { }
             // Execute agy logout if available
             await runShellCommand('agy auth logout || agy logout', storageDir, 5000).catch(() => { });
@@ -5463,14 +5463,14 @@ export function ergoFileSystemPlugin(): Plugin {
   };
 
   return {
-    name: 'ergo-filesystem-api',
+    name: 'bern-filesystem-api',
     transformIndexHtml(html) {
       return {
         html,
         tags: [
           {
             tag: 'script',
-            children: `window.__ERGO_BRIDGE_TOKEN__=${JSON.stringify(getBridgeSessionToken())};`,
+            children: `window.__BERN_BRIDGE_TOKEN__=${JSON.stringify(getBridgeSessionToken())};`,
             injectTo: 'head-prepend',
           },
         ],
@@ -5500,7 +5500,7 @@ export function ergoFileSystemPlugin(): Plugin {
 // ─────────────────────────────────────────────────────────────────────────────
 // PTY session token usage
 // Interactive CLI agents don't print machine-readable usage, so read what each CLI logs locally:
-//   Claude Code → ~/.claude/projects/<cwd-slug>/<session-id>.jsonl (Ergo launches it with --session-id)
+//   Claude Code → ~/.claude/projects/<cwd-slug>/<session-id>.jsonl (Bern launches it with --session-id)
 //   Codex       → ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl (matched by cwd + start time)
 //   Gemini CLI  → ~/.gemini/tmp/<sha256(cwd)>/chats/session-*.json
 // Anything else (e.g. Antigravity, whose logs are protobuf) falls back to a transcript-length estimate.
@@ -5695,7 +5695,7 @@ function sessionLogOwner(meta: PtyUsageMeta): string {
 
 const normalizeForMatch = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** The task prompt the CLI was launched with (Ergo appends it as the last argument), whitespace-collapsed. */
+/** The task prompt the CLI was launched with (Bern appends it as the last argument), whitespace-collapsed. */
 function launchPromptOf(meta: PtyUsageMeta): string {
   const last = meta.args[meta.args.length - 1];
   if (typeof last !== 'string' || last.startsWith('-')) return '';
@@ -6006,7 +6006,7 @@ async function resolvePtySessionUsage(meta: PtyUsageMeta): Promise<{ usage: Brid
       if (usage) return { usage: withArgModelCost(usage, meta), source: 'gemini-session-log' };
     }
   } catch (err) {
-    console.warn('[Ergo PTY] Usage lookup failed, falling back to estimate:', err);
+    console.warn('[Bern PTY] Usage lookup failed, falling back to estimate:', err);
   }
   return { usage: withArgModelCost(estimatePtyUsage(meta), meta), source: 'estimate' };
 }
@@ -6111,7 +6111,7 @@ async function readAgentFinalMessage(meta: PtyUsageMeta, transcript?: ScreenTran
       if (text) return { text, source: 'gemini-session-log' };
     }
   } catch (err) {
-    console.warn('[Ergo PTY] Reading the agent session log failed, falling back to the transcript:', err);
+    console.warn('[Bern PTY] Reading the agent session log failed, falling back to the transcript:', err);
   }
   const fromTranscript = transcript ? lastAssistantBlock(transcript.lines()) : null;
   if (fromTranscript) return { text: fromTranscript, source: 'transcript' };
@@ -6259,7 +6259,7 @@ async function readActivityFold(meta: PtyUsageMeta): Promise<{ fold: ActivityFol
       if (fold) return { fold, source: 'gemini-session-log' };
     }
   } catch (err) {
-    console.warn('[Ergo PTY] Reading agent activity from its session log failed:', err);
+    console.warn('[Bern PTY] Reading agent activity from its session log failed:', err);
   }
   return null;
 }
@@ -6305,7 +6305,7 @@ function transcriptFromBuffer(buffer: string[]): string[] {
 interface PtySessionState {
   id: string;
   taskId: string | number;
-  /** Ergo project the agent works for (from the spawn request); scopes its memory. */
+  /** Bern project the agent works for (from the spawn request); scopes its memory. */
   projectId?: string;
   cmd: string;
   args: string[];
@@ -6326,9 +6326,9 @@ interface PtySessionState {
   label?: string;
   pieceId?: string;
   runId?: string;
-  /** `<cwd>/.ergo/runs/<runId>` */
+  /** `<cwd>/.bern/runs/<runId>` */
   runDir?: string;
-  /** Ergo's workspace tools are on this agent's ergo-memory MCP server (PtySpawnOptions.workspaceTools). */
+  /** Bern's workspace tools are on this agent's bern-memory MCP server (PtySpawnOptions.workspaceTools). */
   workspaceTools?: boolean;
   /** Level the session runs under now (changed by /api/pty/policy). */
   permissionLevel?: BridgePermission;
@@ -6461,7 +6461,7 @@ function startTerminalHistory(session: PtySessionState) {
     fsSync.writeFileSync(`${base}.json`, JSON.stringify(terminalHistoryMeta(session), null, 2));
     session.history = { file: `${base}.log`, metaFile: `${base}.json`, pending: [], chars: 0, timer: null, closed: false };
   } catch (err) {
-    console.warn(`[Ergo PTY] Could not save the terminal of [${session.id}]:`, err);
+    console.warn(`[Bern PTY] Could not save the terminal of [${session.id}]:`, err);
   }
 }
 
@@ -6697,12 +6697,12 @@ function resolvePtyCwd(raw: unknown): string {
   return cwd;
 }
 
-/** Creates `<cwd>/.ergo/runs/<runId>` and `<cwd>/.ergo/.gitignore` (`*`) so run files never reach git. */
+/** Creates `<cwd>/.bern/runs/<runId>` and `<cwd>/.bern/.gitignore` (`*`) so run files never reach git. */
 function ensureRunDir(cwd: string, runId: string): string {
-  const ergoDir = path.join(cwd, '.ergo');
-  const runDir = path.join(ergoDir, 'runs', runId);
+  const bernDir = path.join(cwd, '.bern');
+  const runDir = path.join(bernDir, 'runs', runId);
   fsSync.mkdirSync(runDir, { recursive: true });
-  const gitignore = path.join(ergoDir, '.gitignore');
+  const gitignore = path.join(bernDir, '.gitignore');
   if (!fsSync.existsSync(gitignore)) {
     try {
       fsSync.writeFileSync(gitignore, '*\n', 'utf-8');
@@ -6784,18 +6784,18 @@ function pollSignals(session: PtySessionState, final: boolean): Promise<void> {
         session.signalMtimes.set(name, mtime);
         const record: AgentSignalRecord = {
           signal,
-          file: `.ergo/runs/${session.runId}/${name}`,
+          file: `.bern/runs/${session.runId}/${name}`,
           mtime,
           content,
           ...(verdict ? { verdict } : {}),
         };
         session.signals.set(name, record);
         if (session.endedMeta) session.endedMeta.signals = Array.from(session.signals.values());
-        console.log(`[Ergo PTY] Signal ${signal} from [${session.id}] (${name})`);
+        console.log(`[Bern PTY] Signal ${signal} from [${session.id}] (${name})`);
         await ingestRunSignal(session, name, signal, full);
         broadcastAgentEvent(session, { type: 'signal', ...record });
       } catch (err) {
-        console.warn(`[Ergo PTY] Reading signal file ${name} for [${session.id}] failed:`, err);
+        console.warn(`[Bern PTY] Reading signal file ${name} for [${session.id}] failed:`, err);
       }
     }
     // Agent notes (<runDir>/notes/) and CLI artifacts (Claude Code todo lists) go to the AI-only memory namespace.
@@ -6853,7 +6853,7 @@ function evaluateSessionScreen(session: PtySessionState) {
     observeTranscript(session);
     parsed = parseCliScreenPrompt(session.screen.visibleRows(), { echoedText: session.echoedText });
   } catch (err) {
-    console.warn(`[Ergo PTY] Prompt detection failed for [${session.id}]:`, err);
+    console.warn(`[Bern PTY] Prompt detection failed for [${session.id}]:`, err);
     return;
   }
   const signature = parsed?.signature ?? null;
@@ -6969,7 +6969,7 @@ function tryAutoApprove(session: PtySessionState, prompt: CliDetectedPrompt): bo
     return true;
   }
   if (rec && rec.attempts >= AUTO_APPROVE_MAX_ATTEMPTS) {
-    console.warn(`[Ergo PTY] Auto-approve did not clear the prompt on [${session.id}] after ${rec.attempts} attempts; asking the user.`);
+    console.warn(`[Bern PTY] Auto-approve did not clear the prompt on [${session.id}] after ${rec.attempts} attempts; asking the user.`);
     return false;
   }
   try {
@@ -6980,7 +6980,7 @@ function tryAutoApprove(session: PtySessionState, prompt: CliDetectedPrompt): bo
   session.autoApproved.set(prompt.signature, { at: now, attempts: (rec?.attempts ?? 0) + 1 });
   scheduleRecheck(AUTO_APPROVE_DEDUPE_MS + 50);
   const summary = promptSummary(prompt);
-  console.log(`[Ergo PTY] Auto-approved on [${session.id}]: ${summary}`);
+  console.log(`[Bern PTY] Auto-approved on [${session.id}]: ${summary}`);
   sendToSubscribers(session, { type: 'auto-approved', summary });
   broadcastAgentEvent(session, { type: 'auto-approved', summary });
   return true;
@@ -7217,7 +7217,7 @@ function switchGeminiMode(session: PtySessionState, target: BridgePermission): P
 }
 
 function policyFallback(session: PtySessionState, target: BridgePermission, detail?: string): { applied: PolicyApplied; detail?: string } {
-  if (target === 'bypass') return { applied: 'auto-approve-only', detail: detail ? `${detail} Ergo approves its prompts instead.` : 'Ergo approves its prompts automatically.' };
+  if (target === 'bypass') return { applied: 'auto-approve-only', detail: detail ? `${detail} Bern approves its prompts instead.` : 'Bern approves its prompts automatically.' };
   return { applied: 'restart-required', detail: detail || `${path.basename(session.cmd)} can't change this permission level while running.` };
 }
 
@@ -7243,7 +7243,7 @@ function runModeSwitch(session: PtySessionState, target: BridgePermission): Prom
         }, 1500);
       }
       return target === 'bypass'
-        ? { applied: 'auto-approve-only', detail: 'Ergo approves the open prompt now and switches the mode once it is answered.' }
+        ? { applied: 'auto-approve-only', detail: 'Bern approves the open prompt now and switches the mode once it is answered.' }
         : { applied: 'live', detail: 'Switches as soon as the open prompt is answered.' };
     }
     return policyFallback(session, target, result.detail);
@@ -7265,7 +7265,7 @@ async function applySessionPolicy(session: PtySessionState, level: BridgePermiss
     if (kind === 'claude' || kind === 'gemini') {
       result = await runModeSwitch(session, level);
     } else if (level === 'bypass') {
-      result = { applied: 'auto-approve-only', detail: 'Ergo approves its prompts automatically.' };
+      result = { applied: 'auto-approve-only', detail: 'Bern approves its prompts automatically.' };
     } else if (level !== (session.launchPermissionLevel ?? previous)) {
       result = { applied: 'restart-required', detail: `${path.basename(session.cmd)} can't change this permission level while running.` };
     } else {
@@ -7295,7 +7295,7 @@ interface PtySpawnOptions {
   runId?: string;
   runDir?: string;
   permissionLevel?: BridgePermission;
-  /** The run invoked a skill that uses Ergo's workspace tools: its ergo-memory MCP server lists them (relayed to the app). */
+  /** The run invoked a skill that uses Bern's workspace tools: its bern-memory MCP server lists them (relayed to the app). */
   workspaceTools?: boolean;
   /** The WebSocket that asked for the launch (legacy WS spawn). */
   subscriber?: any;
@@ -7347,7 +7347,7 @@ function killPtySession(session: PtySessionState, reason: string) {
   if (!wasActive) stopSessionTimers(session);
   // The exit handler stops the signal watcher after its final poll; this is the backstop if the exit never comes.
   else setTimeout(() => stopSessionTimers(session), 10_000);
-  console.log(`[Ergo PTY] Session [${session.id}] killed (${reason}).`);
+  console.log(`[Bern PTY] Session [${session.id}] killed (${reason}).`);
 }
 
 function resizeSession(session: PtySessionState, cols: unknown, rows: unknown) {
@@ -7367,7 +7367,7 @@ function resizeSession(session: PtySessionState, cols: unknown, rows: unknown) {
 
 /**
  * The user's Claude Code user settings (~/.claude/settings.json) without `enabledPlugins` (and without `model` when
- * Ergo passes --model), written to a private temp file for `--settings`, used with `--setting-sources project,local`.
+ * Bern passes --model), written to a private temp file for `--settings`, used with `--setting-sources project,local`.
  * Permissions, API-key helper, effort and hooks carry over unchanged. Null when it can't be written (the agent then
  * starts with the full settings, as before).
  */
@@ -7380,12 +7380,12 @@ function writeAgentClaudeSettings(opts: { apiKeyHelperOff: boolean; keepModel: b
     const { enabledPlugins: _plugins, ...rest } = user;
     if (!opts.keepModel) delete rest.model;
     if (opts.apiKeyHelperOff) rest.apiKeyHelper = '';
-    const file = path.join(os.tmpdir(), `ergo-agent-claude-settings-${process.getuid?.() ?? 'u'}.json`);
+    const file = path.join(os.tmpdir(), `bern-agent-claude-settings-${process.getuid?.() ?? 'u'}.json`);
     fsSync.writeFileSync(file, JSON.stringify(rest), { mode: 0o600 });
     fsSync.chmodSync(file, 0o600);
     return file;
   } catch (err) {
-    console.warn('[Ergo PTY] Could not write agent Claude settings; using the full settings:', err);
+    console.warn('[Bern PTY] Could not write agent Claude settings; using the full settings:', err);
     return null;
   }
 }
@@ -7405,14 +7405,14 @@ function spawnPtySession(pty: any, opts: PtySpawnOptions): PtySessionState {
   }
 
   if (cmd.includes('agy') || cmd === 'antigravity') {
-    const flag = path.join(os.homedir(), '.gemini', '.ergo_disconnected_agy');
+    const flag = path.join(os.homedir(), '.gemini', '.bern_disconnected_agy');
     if (fsSync.existsSync(flag)) {
       try { fsSync.unlinkSync(flag); } catch { }
     }
   }
 
   const cwd = opts.cwd;
-  // Task agents get Ergo's memory MCP server: launch flags before the prompt (claude, codex) or a config file
+  // Task agents get Bern's memory MCP server: launch flags before the prompt (claude, codex) or a config file
   // entry (gemini, agy). Fails soft.
   if (opts.role) {
     getMemoryStore().warm(); // the agent's first signal / memory call should not wait for the model
@@ -7423,7 +7423,7 @@ function spawnPtySession(pty: any, opts: PtySpawnOptions): PtySessionState {
     const anthropicKey = customEnv.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY;
     syncClaudeConfig(anthropicKey, cwd);
     // Task agents run with the user's Claude Code settings minus their plugins: plugin skill and agent listings are
-    // ~9k tokens in every agent's first prompt (28.6k → 19.6k measured) and Ergo's agents follow Ergo's own skills.
+    // ~9k tokens in every agent's first prompt (28.6k → 19.6k measured) and Bern's agents follow Bern's own skills.
     const agentSettings = opts.role && !args.includes('--settings') && !args.includes('--setting-sources')
       ? writeAgentClaudeSettings({ apiKeyHelperOff: Boolean(anthropicKey), keepModel: !args.includes('--model') })
       : null;
@@ -7443,7 +7443,7 @@ function spawnPtySession(pty: any, opts: PtySpawnOptions): PtySessionState {
     previous.superseded = true;
     closeTerminalHistory(previous);
     if (previous.isActive) {
-      console.log(`[Ergo PTY] Replacing session [${sessionKey}] (pid ${previous.ptyProcess?.pid})`);
+      console.log(`[Bern PTY] Replacing session [${sessionKey}] (pid ${previous.ptyProcess?.pid})`);
       killPtySession(previous, 'replaced by a new launch');
     } else {
       rememberEndedPtySession(sessionKey, previous);
@@ -7457,7 +7457,7 @@ function spawnPtySession(pty: any, opts: PtySpawnOptions): PtySessionState {
   ptyKeyWatchers.delete(sessionKey);
   if (opts.subscriber) followers.delete(opts.subscriber);
 
-  console.log(`[Ergo PTY] Spawning session [${sessionKey}]: ${cmd} ${args.join(' ')} in ${cwd}`);
+  console.log(`[Bern PTY] Spawning session [${sessionKey}]: ${cmd} ${args.join(' ')} in ${cwd}`);
   const proc = pty.spawn(cmd, args, {
     name: 'xterm-256color',
     cols,
@@ -7536,13 +7536,13 @@ function spawnPtySession(pty: any, opts: PtySpawnOptions): PtySessionState {
     try {
       session.screen.write(data);
     } catch (err) {
-      console.warn(`[Ergo PTY] Screen model error for [${sessionKey}]:`, err);
+      console.warn(`[Bern PTY] Screen model error for [${sessionKey}]:`, err);
     }
     schedulePromptEval(session);
   });
 
   proc.onExit(({ exitCode }: { exitCode: number }) => {
-    console.log(`[Ergo PTY] Session [${sessionKey}] exited with code ${exitCode}`);
+    console.log(`[Bern PTY] Session [${sessionKey}] exited with code ${exitCode}`);
     session.isActive = false;
     session.endedAt = session.endedAt || new Date().toISOString();
     session.exitCode = exitCode;
@@ -7611,9 +7611,9 @@ function sessionInfo(s: PtySessionState) {
   };
 }
 
-export function ergoPtyPlugin(): Plugin {
+export function bernPtyPlugin(): Plugin {
   return {
-    name: 'ergo-pty',
+    name: 'bern-pty',
     configureServer(server) {
       // REST API: App launches and steers agent sessions; views only attach over the WebSocket.
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
@@ -7733,7 +7733,7 @@ export function ergoPtyPlugin(): Plugin {
               }
             }
           } catch (err) {
-            console.warn('[Ergo PTY] CLI session id lookup failed:', err);
+            console.warn('[Bern PTY] CLI session id lookup failed:', err);
           }
           return sendJson(res, 200, { success: true, cliSessionId, cli: base });
         }
@@ -7830,7 +7830,7 @@ export function ergoPtyPlugin(): Plugin {
             broadcastAgentEvent(session, { type: 'spawned', label: session.label || role, ...(pieceId ? { pieceId } : {}) });
             return sendJson(res, 200, { success: true, sessionId, cwd, ...(runDir ? { runDir } : {}) });
           } catch (err: any) {
-            console.error(`[Ergo PTY] Spawn error for [${sessionId}]:`, err);
+            console.error(`[Bern PTY] Spawn error for [${sessionId}]:`, err);
             return sendJson(res, 500, { success: false, error: err?.message || String(err) });
           }
         }
@@ -7859,7 +7859,7 @@ export function ergoPtyPlugin(): Plugin {
           if (!session || !session.isActive || typeof body?.data !== 'string') {
             return sendJson(res, 200, { success: false, error: session ? 'The session has ended.' : 'No PTY session with that id.' });
           }
-          // Ergo's own hand-off messages end with Enter, which would answer an approval menu that opened before the
+          // Bern's own hand-off messages end with Enter, which would answer an approval menu that opened before the
           // client heard about it (or one being auto-answered). Refuse them while anything prompt-like is on screen.
           if (body?.handoff === true && promptOnScreen(session)) {
             return sendJson(res, 200, { success: false, promptOpen: true });
@@ -7917,7 +7917,7 @@ export function ergoPtyPlugin(): Plugin {
           } else {
             targets = Array.from(activePtySessions.values());
           }
-          // Only task agents (launched with a role) follow Ergo's permission level; login/onboarding terminals never do.
+          // Only task agents (launched with a role) follow Bern's permission level; login/onboarding terminals never do.
           // `projectKey` limits the change to one project's agents (their ids start with `<projectKey>~`).
           const projectKey = typeof body.projectKey === 'string' && body.projectKey ? `${body.projectKey}~` : null;
           targets = targets.filter((s) => s.isActive && s.role && (!projectKey || s.id.startsWith(projectKey)));
@@ -7935,7 +7935,7 @@ export function ergoPtyPlugin(): Plugin {
         // bridge down with it. Terminals report the failure instead.
         let ptyLoadError = '';
         const pty = await loadNodePty().catch((err) => {
-          console.error('[Ergo PTY] Could not load node-pty, so embedded terminals are unavailable:', err);
+          console.error('[Bern PTY] Could not load node-pty, so embedded terminals are unavailable:', err);
           ptyLoadError = String(err?.message || err);
           return null;
         });
@@ -7949,13 +7949,13 @@ export function ergoPtyPlugin(): Plugin {
             // an arbitrary web page from spawning a shell here.
             const access = checkBridgeAccess(req);
             if (!access.ok) {
-              console.warn(`[Ergo PTY] Refused WebSocket upgrade: ${access.reason}`);
+              console.warn(`[Bern PTY] Refused WebSocket upgrade: ${access.reason}`);
               socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
               socket.destroy();
               return;
             }
             if (!validateBridgeToken(req)) {
-              console.warn('[Ergo PTY] Refused WebSocket upgrade: missing or invalid Bridge token');
+              console.warn('[Bern PTY] Refused WebSocket upgrade: missing or invalid Bridge token');
               socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
               socket.destroy();
               return;
@@ -8112,7 +8112,7 @@ export function ergoPtyPlugin(): Plugin {
               }
               if (existingSession && !msg.forceRestart && existingSession.isActive && existingSession.ptyProcess) {
                 // Re-attach to the live, running background process!
-                console.log(`[Ergo PTY] Reattached to running persistent session [${sessionKey}] (pid ${existingSession.ptyProcess.pid})`);
+                console.log(`[Bern PTY] Reattached to running persistent session [${sessionKey}] (pid ${existingSession.ptyProcess.pid})`);
                 existingSession.subscribers.add(ws);
                 existingSession.resizers.add(ws);
                 resizeSession(existingSession, msg.cols, msg.rows);
@@ -8122,7 +8122,7 @@ export function ergoPtyPlugin(): Plugin {
                 return;
               }
               if (existingSession && msg.forceRestart) {
-                console.log(`[Ergo PTY] Force-restarting persistent session [${sessionKey}] (pid ${existingSession.ptyProcess?.pid})`);
+                console.log(`[Bern PTY] Force-restarting persistent session [${sessionKey}] (pid ${existingSession.ptyProcess?.pid})`);
               }
 
               try {
@@ -8144,7 +8144,7 @@ export function ergoPtyPlugin(): Plugin {
                 });
                 send({ type: 'ready', taskId: session.taskId, sessionId: sessionKey });
               } catch (err: any) {
-                console.error(`[Ergo PTY] Spawn error for [${sessionKey}]:`, err);
+                console.error(`[Bern PTY] Spawn error for [${sessionKey}]:`, err);
                 send({ type: 'error', message: err?.message || String(err) });
               }
 
@@ -8177,40 +8177,40 @@ export function ergoPtyPlugin(): Plugin {
             if (currentSessionKey) {
               const session = activePtySessions.get(currentSessionKey);
               if (session?.subscribers.has(ws)) {
-                console.log(`[Ergo PTY] WebSocket closed for session [${currentSessionKey}] — PTY process pid ${session.ptyProcess?.pid} keeps running in background`);
+                console.log(`[Bern PTY] WebSocket closed for session [${currentSessionKey}] — PTY process pid ${session.ptyProcess?.pid} keeps running in background`);
               }
             }
             detach();
           });
 
           ws.on('error', (err: Error) => {
-            console.error('[Ergo PTY] WebSocket error:', err);
+            console.error('[Bern PTY] WebSocket error:', err);
             detach();
           });
         });
 
-        console.log('[Ergo PTY] WebSocket PTY server ready at ws://localhost/api/pty');
+        console.log('[Bern PTY] WebSocket PTY server ready at ws://localhost/api/pty');
       });
     },
   };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Ergo memory (vector store on disk) — src/lib/memory/memoryStore.ts
+// Bern memory (vector store on disk) — src/lib/memory/memoryStore.ts
 // REST (App):  POST /api/memory/search | add | upsert-doc | update | remove | import | embed
 //                   /api/memory/workspace-sync (live index of the human workspace, namespace `workspace`)
 //                   /api/memory/related (stage-1 related tasks: centered multi-vector search over that index, plus the
 //                   project's learned rules for the task)
 //                   /api/memory/insights/list | apply (learned rules, namespace `insights`)
 //              GET  /api/memory/chunks | count | has | status
-// MCP (agents): POST /api/mcp/ergo-memory — stateless streamable-HTTP JSON-RPC with memory_search / memory_get /
+// MCP (agents): POST /api/mcp/bern-memory — stateless streamable-HTTP JSON-RPC with memory_search / memory_get /
 //              memory_save. CLI agents call it from localhost without an Origin header (allowed by the bridge guard).
 // Ingestion:   run signal files, <runDir>/notes/** and Claude Code todo lists → the AI-only `agent-notes` namespace.
 // Registration: task-agent launches get the MCP server (claude/codex flags; gemini/agy config files).
 // ─────────────────────────────────────────────────────────────────────────────
 
-const MEMORY_MCP_PATH = '/api/mcp/ergo-memory';
-const MEMORY_MCP_NAME = 'ergo-memory';
+const MEMORY_MCP_PATH = '/api/mcp/bern-memory';
+const MEMORY_MCP_NAME = 'bern-memory';
 const MEMORY_TOOL_NAMES = ['code_search', 'memory_search', 'memory_get', 'memory_save'] as const;
 const MEMORY_DOC_MAX_CHARS = 200_000;
 const MEMORY_GET_MAX_CHARS = 6_000;
@@ -8272,12 +8272,12 @@ const memoryIo: MemoryStoreIo = {
 };
 
 /**
- * The store under `<storage root>/memory`, or `<storage root>/.ergo/memory` when the user pointed the storage root
- * at a visible folder (the default root is already `~/.ergo`). Re-created when the storage root changes.
+ * The store under `<storage root>/memory`, or `<storage root>/.bern/memory` when the user pointed the storage root
+ * at a visible folder (the default root is already `~/.bern`). Re-created when the storage root changes.
  */
 function getMemoryStore(): MemoryStore {
   const root = getActiveStorageDir();
-  const base = path.basename(root) === '.ergo' ? root : path.join(root, '.ergo');
+  const base = path.basename(root) === '.bern' ? root : path.join(root, '.bern');
   const dir = path.join(base, 'memory');
   if (!memoryStoreInstance || memoryStoreInstance.dir !== dir) {
     memoryStoreInstance?.flushSync();
@@ -8299,10 +8299,10 @@ function getMemoryStore(): MemoryStore {
  */
 function registerBridgeExitHook(name: string, hook: () => void) {
   const g = globalThis as any;
-  const hooksKey = Symbol.for('ergo.bridge.exitHooks');
+  const hooksKey = Symbol.for('bern.bridge.exitHooks');
   const hooks: Map<string, () => void> = g[hooksKey] || (g[hooksKey] = new Map());
   hooks.set(name, hook);
-  const installed = Symbol.for('ergo.bridge.exitHooksInstalled');
+  const installed = Symbol.for('bern.bridge.exitHooksInstalled');
   if (g[installed]) return;
   g[installed] = true;
   const runAll = () => {
@@ -8332,17 +8332,17 @@ function installMemoryExitFlush() {
 }
 
 // ── Code index (src/lib/codeIndex/codeIndex.ts) ──
-// Every Allowed Folder (except Ergo's own storage folder) is indexed in the background as soon as it is added, then
-// kept current by a file watcher. Agents search it with the code_search tool (ergo-memory MCP server for CLI agents,
+// Every Allowed Folder (except Bern's own storage folder) is indexed in the background as soon as it is added, then
+// kept current by a file watcher. Agents search it with the code_search tool (bern-memory MCP server for CLI agents,
 // /api/mcp/tools/call for API agents). REST: GET /api/code-index/status · POST /api/code-index/refresh {path}.
 
 let codeIndexManager: CodeIndexManager | null = null;
 let codeIndexDir = '';
 
-/** The manager under `<storage root>/.ergo/code-index` (vectors only; it shares the memory model's queue). */
+/** The manager under `<storage root>/.bern/code-index` (vectors only; it shares the memory model's queue). */
 function getCodeIndexManager(): CodeIndexManager {
   const root = getActiveStorageDir();
-  const base = path.basename(root) === '.ergo' ? root : path.join(root, '.ergo');
+  const base = path.basename(root) === '.bern' ? root : path.join(root, '.bern');
   const dir = path.join(base, 'code-index');
   if (!codeIndexManager || codeIndexDir !== dir) {
     codeIndexManager?.disposeAll();
@@ -8351,13 +8351,13 @@ function getCodeIndexManager(): CodeIndexManager {
     codeIndexManager = new CodeIndexManager(
       dir,
       (texts, priority) => embedWithMemoryModel(texts, priority, modelsDir),
-      (msg, err) => (err ? console.warn(`[Ergo Code Index] ${msg}:`, err) : console.log(`[Ergo Code Index] ${msg}`))
+      (msg, err) => (err ? console.warn(`[Bern Code Index] ${msg}:`, err) : console.log(`[Bern Code Index] ${msg}`))
     );
   }
   return codeIndexManager;
 }
 
-/** Indexes exactly the current Allowed Folders, minus Ergo's storage folder and whole-disk / home roots. */
+/** Indexes exactly the current Allowed Folders, minus Bern's storage folder and whole-disk / home roots. */
 async function syncCodeIndexRoots(): Promise<void> {
   try {
     const storage = path.resolve(getActiveStorageDir());
@@ -8392,7 +8392,7 @@ async function syncCodeIndexRoots(): Promise<void> {
     }
     getCodeIndexManager().sync([...configs.values()]);
   } catch (err) {
-    console.warn('[Ergo Code Index] Could not sync the indexed folders:', err);
+    console.warn('[Bern Code Index] Could not sync the indexed folders:', err);
   }
 }
 
@@ -8602,10 +8602,10 @@ function mergeMcpServerEntry(
   data.mcpServers[name] = { ...(existingObj || {}), ...entry };
   const indent = text !== null && text.trim() ? detectJsonIndent(text) : opts.defaultIndent;
   const out = JSON.stringify(data, null, indent) + (text === null || !text.trim() || text.endsWith('\n') ? '\n' : '');
-  // Ergo's own backup of the file as it was before Ergo first touched it: never overwrite the user's `.backup`, and
-  // keep the pre-Ergo original rather than replacing it on every re-registration.
-  if (opts.backup && text !== null && !fsSync.existsSync(`${file}.ergo-backup`)) {
-    fsSync.writeFileSync(`${file}.ergo-backup`, text, 'utf-8');
+  // Bern's own backup of the file as it was before Bern first touched it: never overwrite the user's `.backup`, and
+  // keep the pre-Bern original rather than replacing it on every re-registration.
+  if (opts.backup && text !== null && !fsSync.existsSync(`${file}.bern-backup`)) {
+    fsSync.writeFileSync(`${file}.bern-backup`, text, 'utf-8');
   }
   fsSync.mkdirSync(path.dirname(target), { recursive: true });
   const tmp = atomicTmpPath(target);
@@ -8622,7 +8622,7 @@ function mergeMcpServerEntry(
   return 'written';
 }
 
-/** Per cwd: is `.gemini/settings.json` tracked by git (then Ergo leaves it alone), and was it excluded already. */
+/** Per cwd: is `.gemini/settings.json` tracked by git (then Bern leaves it alone), and was it excluded already. */
 const geminiGitState = new Map<string, { tracked: boolean; excluded: boolean }>();
 
 function geminiSettingsGitState(cwd: string): { tracked: boolean; excluded: boolean; gitDir?: string; prefix?: string } {
@@ -8653,7 +8653,7 @@ function geminiSettingsGitState(cwd: string): { tracked: boolean; excluded: bool
 function registerGeminiProjectMcp(cwd: string, url: string) {
   const git = geminiSettingsGitState(cwd);
   if (git.tracked) {
-    console.warn(`[Ergo Memory] ${cwd}/.gemini/settings.json is tracked by git; not adding the memory server to it.`);
+    console.warn(`[Bern Memory] ${cwd}/.gemini/settings.json is tracked by git; not adding the memory server to it.`);
     return;
   }
   const settingsFile = path.join(cwd, '.gemini', 'settings.json');
@@ -8661,7 +8661,7 @@ function registerGeminiProjectMcp(cwd: string, url: string) {
     backup: false,
     defaultIndent: 2,
   });
-  if (result === 'written') console.log(`[Ergo Memory] Registered the memory MCP server in ${settingsFile}`);
+  if (result === 'written') console.log(`[Bern Memory] Registered the memory MCP server in ${settingsFile}`);
   if (!git.excluded && git.gitDir) {
     const pattern = `/${git.prefix || ''}.gemini/settings.json`;
     const excludeFile = path.join(git.gitDir, 'info', 'exclude');
@@ -8672,7 +8672,7 @@ function registerGeminiProjectMcp(cwd: string, url: string) {
     if (!current.split('\n').some((l) => l.trim() === pattern)) {
       fsSync.mkdirSync(path.dirname(excludeFile), { recursive: true });
       fsSync.appendFileSync(excludeFile, `${current && !current.endsWith('\n') ? '\n' : ''}${pattern}\n`, 'utf-8');
-      console.log(`[Ergo Memory] Added ${pattern} to ${excludeFile}`);
+      console.log(`[Bern Memory] Added ${pattern} to ${excludeFile}`);
     }
     geminiGitState.set(cwd, { tracked: false, excluded: true });
   }
@@ -8681,11 +8681,11 @@ function registerGeminiProjectMcp(cwd: string, url: string) {
 function registerAgyMcp(url: string) {
   const file = path.join(os.homedir(), '.gemini', 'antigravity', 'mcp_config.json');
   const result = mergeMcpServerEntry(file, MEMORY_MCP_NAME, { serverUrl: url }, ['serverUrl'], { backup: true, defaultIndent: '\t' });
-  if (result === 'written') console.log(`[Ergo Memory] Registered the memory MCP server in ${file}`);
+  if (result === 'written') console.log(`[Bern Memory] Registered the memory MCP server in ${file}`);
 }
 
 /**
- * Gives a task-agent launch Ergo's memory MCP server. claude / codex: flags inserted before the positional prompt
+ * Gives a task-agent launch Bern's memory MCP server. claude / codex: flags inserted before the positional prompt
  * (the last arg); gemini: `<cwd>/.gemini/settings.json`; agy: `~/.gemini/antigravity/mcp_config.json`. Fails soft.
  */
 function registerMemoryMcp(o: { cmd: string; args: string[]; cwd: string; projectId?: string; taskId: string | number; runId?: string; sessionId: string; workspaceTools?: boolean }) {
@@ -8705,14 +8705,14 @@ function registerMemoryMcp(o: { cmd: string; args: string[]; cwd: string; projec
         `--allowedTools=${[...MEMORY_TOOL_NAMES, ...(o.workspaceTools ? WORKSPACE_AUTO_APPROVED_TOOLS : [])].map((t) => `mcp__${MEMORY_MCP_NAME}__${t}`).join(',')}`
       );
     } else if (base === 'codex') {
-      if (o.args.some((a) => a.includes('mcp_servers.ergo_memory'))) return;
+      if (o.args.some((a) => a.includes('mcp_servers.bern_memory'))) return;
       o.args.splice(
         at,
         0,
         '-c',
-        `mcp_servers.ergo_memory.url=${tomlString(runUrl())}`,
+        `mcp_servers.bern_memory.url=${tomlString(runUrl())}`,
         '-c',
-        'mcp_servers.ergo_memory.default_tools_approval_mode="approve"'
+        'mcp_servers.bern_memory.default_tools_approval_mode="approve"'
       );
     } else if (base === 'gemini' || base.startsWith('gemini-')) {
       registerGeminiProjectMcp(o.cwd, memoryMcpUrl({ project: o.projectId }));
@@ -8720,7 +8720,7 @@ function registerMemoryMcp(o: { cmd: string; args: string[]; cwd: string; projec
       registerAgyMcp(memoryMcpUrl({}));
     }
   } catch (err) {
-    console.warn(`[Ergo Memory] Could not register the memory MCP server for ${o.cmd}:`, err);
+    console.warn(`[Bern Memory] Could not register the memory MCP server for ${o.cmd}:`, err);
   }
 }
 
@@ -8785,7 +8785,7 @@ async function ingestRunSignal(session: PtySessionState, name: string, signal: A
     })
     .then(
       () => { },
-      (err) => console.warn(`[Ergo Memory] Ingesting ${name} of run ${session.runId} failed:`, err)
+      (err) => console.warn(`[Bern Memory] Ingesting ${name} of run ${session.runId} failed:`, err)
     );
   let timer: ReturnType<typeof setTimeout> | null = null;
   await Promise.race([work, new Promise<void>((resolve) => (timer = setTimeout(resolve, MEMORY_INGEST_WAIT_MS)))]);
@@ -8839,7 +8839,7 @@ async function pollRunNotes(session: PtySessionState, final: boolean) {
         text: capMemoryText(text),
         metadata: { ...meta, kind: 'note', title: (heading || rel).slice(0, 160), source: 'agent' },
       })
-      .catch((err) => console.warn(`[Ergo Memory] Ingesting note ${rel} of run ${runId} failed:`, err));
+      .catch((err) => console.warn(`[Bern Memory] Ingesting note ${rel} of run ${runId} failed:`, err));
   }
 }
 
@@ -8885,7 +8885,7 @@ async function pollClaudeTodos(session: PtySessionState, final: boolean) {
       text: capMemoryText(text),
       metadata: { ...sessionMemoryMeta(session), kind: 'artifact', title: 'Claude Code todo list', source: 'cli-artifact' },
     })
-    .catch((err) => console.warn(`[Ergo Memory] Ingesting the todo list of [${session.id}] failed:`, err));
+    .catch((err) => console.warn(`[Bern Memory] Ingesting the todo list of [${session.id}] failed:`, err));
 }
 
 /** Called from the signal watcher (every poll, and once more when the agent exits). */
@@ -8894,13 +8894,13 @@ async function pollMemoryArtifacts(session: PtySessionState, final: boolean) {
   try {
     await pollRunNotes(session, final);
   } catch (err) {
-    console.warn(`[Ergo Memory] Polling notes of run ${session.runId} failed:`, err);
+    console.warn(`[Bern Memory] Polling notes of run ${session.runId} failed:`, err);
   }
   if (cliKindOf(session.cmd) === 'claude') {
     try {
       await pollClaudeTodos(session, final);
     } catch (err) {
-      console.warn(`[Ergo Memory] Polling the todo list of [${session.id}] failed:`, err);
+      console.warn(`[Bern Memory] Polling the todo list of [${session.id}] failed:`, err);
     }
   }
 }
@@ -8951,7 +8951,7 @@ const MEMORY_MCP_TOOLS = [
   {
     name: 'code_search',
     description:
-      'Find code in this project: semantic + keyword search over Ergo\'s index of the folder. Describe what you need in plain words ' +
+      'Find code in this project: semantic + keyword search over Bern\'s index of the folder. Describe what you need in plain words ' +
       'and/or name identifiers. Returns the best-matching code with line numbers and surrounding lines, the enclosing function, and each ' +
       'file\'s outline. Use it FIRST every time you need to locate code; fall back to grep / find / ls only if it cannot find what you need.',
     inputSchema: {
@@ -8968,7 +8968,7 @@ const MEMORY_MCP_TOOLS = [
   },
   {
     name: 'memory_search',
-    description: 'Search Ergo memory (run reports, plans, notes, past tasks, learnings). Compact hits; use memory_get for full text.',
+    description: 'Search Bern memory (run reports, plans, notes, past tasks, learnings). Compact hits; use memory_get for full text.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -8990,7 +8990,7 @@ const MEMORY_MCP_TOOLS = [
   },
   {
     name: 'memory_save',
-    description: 'Save a finding, decision or plan to Ergo memory. Same title updates it.',
+    description: 'Save a finding, decision or plan to Bern memory. Same title updates it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -9005,10 +9005,10 @@ const MEMORY_MCP_TOOLS = [
   },
 ];
 
-// ── Ergo workspace tools for CLI agents (relayed to the web app) ──
+// ── Bern workspace tools for CLI agents (relayed to the web app) ──
 //
 // A run whose task invokes a skill that calls workspace_* tools spawns its agents with workspaceTools: their
-// ergo-memory server then lists those tools too. The board they act on lives in the web app, so a call goes out on the
+// bern-memory server then lists those tools too. The board they act on lives in the web app, so a call goes out on the
 // agent event stream as a `workspace-call` event; the app that owns the run claims it (one app, even with several tabs
 // open), runs it against the open project, and posts the result back.
 
@@ -9018,7 +9018,7 @@ const WORKSPACE_TOOL_NAMES = new Set(WORKSPACE_MCP_TOOLS.map((t) => t.name));
 const WORKSPACE_AUTO_APPROVED_TOOLS = WORKSPACE_MCP_TOOLS.filter((t) => t.autoApprove !== false).map((t) => t.name);
 const WORKSPACE_MCP_TOOL_DEFS = WORKSPACE_MCP_TOOLS.map((t) => ({
   name: t.name,
-  description: `[Ergo workspace] ${t.description}`,
+  description: `[Bern workspace] ${t.description}`,
   inputSchema: t.inputSchema || { type: 'object', properties: {} },
   annotations: {
     readOnlyHint: isReadOnlyWorkspaceToolName(t.name),
@@ -9045,7 +9045,7 @@ function relayWorkspaceCall(session: PtySessionState, tool: string, args: unknow
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       pendingWorkspaceCalls.delete(callId);
-      resolve({ text: 'Ergo did not answer: the Ergo app that started this run is not open. Leave this step undone and say so in your completion record.', isError: true });
+      resolve({ text: 'Bern did not answer: the Bern app that started this run is not open. Leave this step undone and say so in your completion record.', isError: true });
     }, WORKSPACE_CALL_TIMEOUT_MS);
     timer.unref?.();
     pendingWorkspaceCalls.set(callId, { sessionId: session.id, claimed: false, resolve, timer });
@@ -9070,7 +9070,7 @@ function settleWorkspaceCall(callId: string, result: { success?: unknown; data?:
     const data = result.data === undefined ? { success: true } : result.data;
     call.resolve({ text: typeof data === 'string' ? data : JSON.stringify(data, null, 2).slice(0, 20_000) });
   } else {
-    call.resolve({ text: `Ergo workspace error: ${typeof result.error === 'string' && result.error ? result.error : 'the action failed.'}`, isError: true });
+    call.resolve({ text: `Bern workspace error: ${typeof result.error === 'string' && result.error ? result.error : 'the action failed.'}`, isError: true });
   }
   return true;
 }
@@ -9085,7 +9085,7 @@ async function callMemoryTool(name: string, args: any, base: MemoryCallContext):
 
   if (WORKSPACE_TOOL_NAMES.has(name)) {
     const session = workspaceToolsFor(base.sessionId);
-    if (!session) return { text: 'Ergo workspace tools are not enabled for this agent.', isError: true };
+    if (!session) return { text: 'Bern workspace tools are not enabled for this agent.', isError: true };
     return relayWorkspaceCall(session, name, args);
   }
 
@@ -9147,7 +9147,7 @@ async function callMemoryTool(name: string, args: any, base: MemoryCallContext):
     const text = typeof args.text === 'string' ? args.text.trim() : '';
     if (!title || !text) return { text: 'title and text are required.', isError: true };
     const ctx = await memoryCallContext(base, args.run_id);
-    if (!ctx.runId) return { text: 'No run context: pass run_id (your Ergo run id) to memory_save.', isError: true };
+    if (!ctx.runId) return { text: 'No run context: pass run_id (your Bern run id) to memory_save.', isError: true };
     const kind: AgentNoteKind = args.kind === 'plan' || args.kind === 'artifact' ? args.kind : 'note';
     const docId = `note:${ctx.runId}:${slugify(title)}`;
     await store.upsertDocument({
@@ -9164,7 +9164,7 @@ async function callMemoryTool(name: string, args: any, base: MemoryCallContext):
         source: 'agent',
       },
     });
-    return { text: `Saved to Ergo memory as ${docId}.` };
+    return { text: `Saved to Bern memory as ${docId}.` };
   }
 
   return { text: `Unknown tool ${name}.`, isError: true };
@@ -9196,8 +9196,8 @@ async function handleMemoryMcpMessage(msg: any, ctx: MemoryCallContext): Promise
         const out = await callMemoryTool(toolName, params.arguments, ctx);
         return reply({ content: [{ type: 'text', text: out.text }], ...(out.isError ? { isError: true } : {}) });
       } catch (err: any) {
-        console.warn(`[Ergo Memory] MCP ${toolName} failed:`, err);
-        return reply({ content: [{ type: 'text', text: `Ergo memory error: ${err?.message || err}` }], isError: true });
+        console.warn(`[Bern Memory] MCP ${toolName} failed:`, err);
+        return reply({ content: [{ type: 'text', text: `Bern memory error: ${err?.message || err}` }], isError: true });
       }
     }
     default:
@@ -9205,9 +9205,9 @@ async function handleMemoryMcpMessage(msg: any, ctx: MemoryCallContext): Promise
   }
 }
 
-export function ergoMemoryPlugin(): Plugin {
+export function bernMemoryPlugin(): Plugin {
   return {
-    name: 'ergo-memory',
+    name: 'bern-memory',
     configureServer(server) {
       installMemoryExitFlush();
       server.httpServer?.once('listening', () => {
@@ -9421,7 +9421,7 @@ export function ergoMemoryPlugin(): Plugin {
             const [result, insights] = await Promise.all([
               store.relatedTasks(related),
               store.insightsForTask(related.projectId, ruleQuery).catch((err) => {
-                console.warn('[Ergo Memory] Learned rules for the related-tasks call failed:', err);
+                console.warn('[Bern Memory] Learned rules for the related-tasks call failed:', err);
                 return [];
               }),
             ]);
@@ -9449,7 +9449,7 @@ export function ergoMemoryPlugin(): Plugin {
           }
           return next();
         } catch (err: any) {
-          console.warn(`[Ergo Memory] ${req.method} ${url} failed:`, err);
+          console.warn(`[Bern Memory] ${req.method} ${url} failed:`, err);
           return sendJson(res, 500, { success: false, error: err?.message || String(err) });
         }
       });
@@ -9459,7 +9459,7 @@ export function ergoMemoryPlugin(): Plugin {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Local decision model — llama.cpp `llama-server` running Qwen 2.5 Coder 0.5B Instruct (GGUF Q4_K_M).
-// Installed per user under <storage root>/.ergo/local-model (no system install, no sudo). The server is a child
+// Installed per user under <storage root>/.bern/local-model (no system install, no sudo). The server is a child
 // process bound to 127.0.0.1 with a random per-start API key. It makes the CLI-run shape decision (single
 // deliverable? verifier?) and serves autocomplete; the client falls back to the provider's tiny cloud model when
 // it is missing, so nothing here may make a task fail.
@@ -9555,7 +9555,7 @@ function tierAssetFor(tier: 1 | 2 | 3): { asset: LocalModelAsset; url: string; i
   return {
     id: spec.modelId,
     name: spec.modelName,
-    url: process.env.ERGO_LOCAL_MODEL_MODEL_URL || spec.url,
+    url: process.env.BERN_LOCAL_MODEL_MODEL_URL || spec.url,
     asset: { file: spec.file, bytes: spec.sizeBytes, sha256: spec.sha256 },
   };
 }
@@ -9679,18 +9679,18 @@ function selectRuntimeForSpecs(specs: SystemHardwareSpecs | null): { asset: Loca
 }
 
 /**
- * Download URLs. ERGO_LOCAL_MODEL_RUNTIME_URL (a base the asset name is appended to) and ERGO_LOCAL_MODEL_MODEL_URL
+ * Download URLs. BERN_LOCAL_MODEL_RUNTIME_URL (a base the asset name is appended to) and BERN_LOCAL_MODEL_MODEL_URL
  * override them for mirrors and tests; the pinned sizes and SHA-256 sums are enforced either way.
  */
 function localModelRuntimeUrl(asset: LocalModelAsset): string {
-  const base = process.env.ERGO_LOCAL_MODEL_RUNTIME_URL || `https://github.com/ggml-org/llama.cpp/releases/download/${LOCAL_MODEL_RUNTIME_VERSION}/`;
+  const base = process.env.BERN_LOCAL_MODEL_RUNTIME_URL || `https://github.com/ggml-org/llama.cpp/releases/download/${LOCAL_MODEL_RUNTIME_VERSION}/`;
   return base.endsWith('/') ? base + asset.file : `${base}/${asset.file}`;
 }
 
-/** `<storage root>/local-model` when the root is a `.ergo` folder, else `<storage root>/.ergo/local-model` (as the memory store). */
+/** `<storage root>/local-model` when the root is a `.bern` folder, else `<storage root>/.bern/local-model` (as the memory store). */
 function localModelInstallDir(): string {
   const root = getActiveStorageDir();
-  const base = path.basename(root) === '.ergo' ? root : path.join(root, '.ergo');
+  const base = path.basename(root) === '.bern' ? root : path.join(root, '.bern');
   return path.join(base, 'local-model');
 }
 
@@ -9847,7 +9847,7 @@ async function downloadVerified(
   };
   armStall();
   try {
-    const res = await fetch(url, { signal: combined.signal, redirect: 'follow', headers: { 'User-Agent': 'Ergo-local-model' } });
+    const res = await fetch(url, { signal: combined.signal, redirect: 'follow', headers: { 'User-Agent': 'Bern-local-model' } });
     if (!res.ok || !res.body) throw new Error(`downloading ${expected.file} failed: HTTP ${res.status} from ${new URL(url).host}`);
     const announced = Number(res.headers.get('content-length') || 0);
     if (announced && announced !== expected.bytes) {
@@ -10198,13 +10198,13 @@ class LocalModelManager {
       if (this.job === job) {
         this.job = null;
         this.lastError = signal.aborted ? null : `Installing the local model failed: ${errorText(err)}`;
-        if (this.lastError) console.warn(`[Ergo Local Model] ${this.lastError}`);
+        if (this.lastError) console.warn(`[Bern Local Model] ${this.lastError}`);
       }
       return;
     }
     if (this.job !== job) return;
     this.job = null;
-    console.log(`[Ergo Local Model] Installed Tier ${tier} (${modelInfo.id}, llama.cpp ${LOCAL_MODEL_RUNTIME_VERSION}, ${backend}) in ${p.dir}.`);
+    console.log(`[Bern Local Model] Installed Tier ${tier} (${modelInfo.id}, llama.cpp ${LOCAL_MODEL_RUNTIME_VERSION}, ${backend}) in ${p.dir}.`);
     this.inUse(() => this.ensureStarted()).catch(() => { });
   }
 
@@ -10243,7 +10243,7 @@ class LocalModelManager {
         await this.startServer(install.serverPath, install.modelPath, install.backend, gen);
         this.serverState = 'ready';
         this.lastError = null;
-        console.log(`[Ergo Local Model] llama-server ready on 127.0.0.1:${this.port} (${install.backend}, Tier ${install.tier}).`);
+        console.log(`[Bern Local Model] llama-server ready on 127.0.0.1:${this.port} (${install.backend}, Tier ${install.tier}).`);
       } catch (err) {
         if (gen === this.generation) {
           this.serverState = 'stopped';
@@ -10280,11 +10280,11 @@ class LocalModelManager {
     const detail = `${reason}${hints.length ? ` (${hints.join(' | ')})` : ''}`;
     if (this.crashTimes.length >= LOCAL_MODEL_MAX_CRASHES) {
       this.gaveUp = true;
-      this.lastError = `The local model server failed ${this.crashTimes.length} times in 2 minutes, so Ergo stopped restarting it. Last: ${detail}.`;
+      this.lastError = `The local model server failed ${this.crashTimes.length} times in 2 minutes, so Bern stopped restarting it. Last: ${detail}.`;
     } else {
       this.lastError = `The local model server ${detail}.`;
     }
-    console.warn(`[Ergo Local Model] ${this.lastError}`);
+    console.warn(`[Bern Local Model] ${this.lastError}`);
   }
 
   private async startServer(serverPath: string, modelPath: string, backend: GpuBackend, gen: number): Promise<void> {
@@ -10292,7 +10292,7 @@ class LocalModelManager {
       await this.launchServerAttempt(serverPath, modelPath, backend !== 'cpu', gen);
     } catch (err) {
       if (backend === 'cpu' || gen !== this.generation || this.disposed) throw err;
-      console.warn(`[Ergo Local Model] ${backend} start failed (${errorText(err)}); retrying with CPU fallback (-ngl 0).`);
+      console.warn(`[Bern Local Model] ${backend} start failed (${errorText(err)}); retrying with CPU fallback (-ngl 0).`);
       await this.launchServerAttempt(serverPath, modelPath, false, gen);
     }
   }
@@ -10447,7 +10447,7 @@ class LocalModelManager {
       if (info?.server === serverPath && command.includes(serverPath)) {
         try {
           process.kill(pid, 'SIGKILL');
-          console.log(`[Ergo Local Model] Stopped an orphaned llama-server (pid ${pid}).`);
+          console.log(`[Bern Local Model] Stopped an orphaned llama-server (pid ${pid}).`);
           for (let i = 0; i < 20 && isPidAlive(pid); i++) await delay(100); // let it release its port
         } catch { }
       }
@@ -10528,7 +10528,7 @@ class LocalModelManager {
         this.idleTimer = setTimeout(() => {
           this.idleTimer = null;
           if (this.inFlight > 0 || this.serverState === 'stopped') return;
-          console.log('[Ergo Local Model] Stopping the idle model server; the next request starts it again.');
+          console.log('[Bern Local Model] Stopping the idle model server; the next request starts it again.');
           void this.stopServer();
         }, LOCAL_MODEL_IDLE_STOP_MS);
         this.idleTimer.unref();
@@ -10653,7 +10653,7 @@ class LocalModelManager {
 /** One manager per process: a config reload disposes the previous one (its server and any install in progress). */
 function replaceLocalModelManager(): LocalModelManager {
   const g = globalThis as any;
-  const key = Symbol.for('ergo.localModel.manager');
+  const key = Symbol.for('bern.localModel.manager');
   const previous = g[key];
   if (previous && typeof previous.dispose === 'function') void previous.dispose();
   const manager = new LocalModelManager();
@@ -10663,9 +10663,9 @@ function replaceLocalModelManager(): LocalModelManager {
 
 const cleanLine = (value: unknown, max: number): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
-export function ergoLocalModelPlugin(): Plugin {
+export function bernLocalModelPlugin(): Plugin {
   return {
-    name: 'ergo-local-model',
+    name: 'bern-local-model',
     configureServer(server) {
       const manager = replaceLocalModelManager();
       registerBridgeExitHook('localModel', () => manager.killSync());
@@ -10796,7 +10796,7 @@ export function ergoLocalModelPlugin(): Plugin {
             return sendJson(res, 200, { success: false, error: errorText(err) });
           }
         } catch (err) {
-          console.warn(`[Ergo Local Model] ${req.method} ${url} failed:`, err);
+          console.warn(`[Bern Local Model] ${req.method} ${url} failed:`, err);
           return sendJson(res, 500, { success: false, error: errorText(err) });
         }
       });
@@ -10807,7 +10807,7 @@ export function ergoLocalModelPlugin(): Plugin {
 // ─────────────────────────────────────────────────────────────────────────────
 // Model catalog — POST /api/models/catalog (Auto model selection; docs/wip/AUTO_MODEL_SPEC.md)
 // Prices come from LiteLLM's public price list, benchmarks from Artificial Analysis when the caller sends its key.
-// Both are cached under <storage>/.ergo/model-catalog/ and served stale-while-revalidate.
+// Both are cached under <storage>/.bern/model-catalog/ and served stale-while-revalidate.
 //
 // sources.prices / sources.benchmarks:
 //   'litellm' / 'artificial-analysis'             data younger than the freshness window (just fetched, or a fresh cache)
@@ -10832,14 +10832,14 @@ const CATALOG_MAX_BODY_BYTES = 20 * 1024 * 1024;
 const CATALOG_MIN_PRICE_MODELS = 20;
 const CATALOG_CACHE_VERSION = 1;
 
-/** ERGO_MODEL_PRICES_URL / ERGO_MODEL_BENCHMARKS_URL override the sources (mirrors and tests). Read per fetch. */
-const modelPricesUrl = () => process.env.ERGO_MODEL_PRICES_URL || MODEL_PRICES_URL_DEFAULT;
-const modelBenchmarksUrl = () => process.env.ERGO_MODEL_BENCHMARKS_URL || MODEL_BENCHMARKS_URL_DEFAULT;
+/** BERN_MODEL_PRICES_URL / BERN_MODEL_BENCHMARKS_URL override the sources (mirrors and tests). Read per fetch. */
+const modelPricesUrl = () => process.env.BERN_MODEL_PRICES_URL || MODEL_PRICES_URL_DEFAULT;
+const modelBenchmarksUrl = () => process.env.BERN_MODEL_BENCHMARKS_URL || MODEL_BENCHMARKS_URL_DEFAULT;
 
-/** `<storage root>/model-catalog` when the root is a `.ergo` folder, else `<storage root>/.ergo/model-catalog` (as the memory store). */
+/** `<storage root>/model-catalog` when the root is a `.bern` folder, else `<storage root>/.bern/model-catalog` (as the memory store). */
 function modelCatalogCacheDir(): string {
   const root = getActiveStorageDir();
-  const base = path.basename(root) === '.ergo' ? root : path.join(root, '.ergo');
+  const base = path.basename(root) === '.bern' ? root : path.join(root, '.bern');
   return path.join(base, 'model-catalog');
 }
 
@@ -10929,7 +10929,7 @@ async function writeCatalogCacheFile(file: string, data: unknown): Promise<void>
       throw err;
     }
   } catch (err) {
-    console.warn(`[Ergo Model Catalog] Could not write ${path.basename(file)}: ${errorText(err)}`);
+    console.warn(`[Bern Model Catalog] Could not write ${path.basename(file)}: ${errorText(err)}`);
   }
 }
 
@@ -11041,7 +11041,7 @@ class ModelCatalogService {
         return entry;
       } catch (err) {
         this.pricesFailedAt = Date.now();
-        console.warn(`[Ergo Model Catalog] Fetching LiteLLM prices failed: ${errorText(err)}`);
+        console.warn(`[Bern Model Catalog] Fetching LiteLLM prices failed: ${errorText(err)}`);
         throw err;
       } finally {
         this.pricesInFlight = null;
@@ -11075,7 +11075,7 @@ class ModelCatalogService {
             this.benchFailedAt = Date.now();
             this.benchLastError = message;
           }
-          console.warn(`[Ergo Model Catalog] Fetching Artificial Analysis benchmarks failed: ${message}`);
+          console.warn(`[Bern Model Catalog] Fetching Artificial Analysis benchmarks failed: ${message}`);
           throw new CatalogFetchError(err instanceof CatalogFetchError ? err.kind : 'network', message);
         } finally {
           this.benchInFlight.delete(fp);
@@ -11220,9 +11220,9 @@ async function buildModelCatalog(request: ModelCatalogRequest): Promise<ModelCat
   };
 }
 
-export function ergoModelCatalogPlugin(): Plugin {
+export function bernModelCatalogPlugin(): Plugin {
   return {
-    name: 'ergo-model-catalog',
+    name: 'bern-model-catalog',
     configureServer(server) {
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = req.url?.split('?')[0];
@@ -11247,7 +11247,7 @@ export function ergoModelCatalogPlugin(): Plugin {
           return sendJson(res, 200, { success: true, ...catalog } satisfies ModelCatalogResponse);
         } catch (err) {
           const message = scrubAaKey(errorText(err), key);
-          console.warn(`[Ergo Model Catalog] ${message}`);
+          console.warn(`[Bern Model Catalog] ${message}`);
           return sendJson(res, 500, { success: false, error: message } satisfies ModelCatalogResponse);
         }
       });

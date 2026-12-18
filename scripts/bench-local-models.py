@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Benchmark lightweight coding LLMs against Ergo's tertiary background tasks via llama-server.
+Benchmark lightweight coding LLMs against Bern's tertiary background tasks via llama-server.
 Tests:
   1. Run Shape (single deliverable + needs_qa) — from docs/wip/evals/data.py & qeval2.py
   2. Task Kind (6 classes) — from docs/wip/evals/data.py & qeval2.py
@@ -58,7 +58,7 @@ KIND_EX = [
 ]
 
 RATING_SYS = (
-    "You rate a task from a project to-do list so Ergo can pick AI models for it. "
+    "You rate a task from a project to-do list so Bern can pick AI models for it. "
     'Reply with JSON {"kind": "coding" | "writing" | "research" | "ops" | "data" | "other", "complexity": 1-5, "reasoning": 1-5}. '
     "complexity: 1=trivial single edit, 2=small routine, 3=moderate multi-part, 4=large subsystem, 5=major architecture. "
     "reasoning: 1=mechanical, 2=straightforward, 3=some debugging/design, 4=hard tradeoff/root-cause, 5=deep algorithmic/security."
@@ -72,10 +72,10 @@ RATING_CASES = [
     ("Design multi-tenant database schema with row-level security policies and migration scripts | Subtasks: Tables; RLS Policies; Migrations; Audit tests", "coding", 5, 5),
     ("Write a short release announcement blog post", "writing", 2, 2),
     ("Compare 5 vector databases for local-first desktop apps and recommend one | Subtasks: Benchmark latency; Summarize tradeoffs", "research", 3, 3),
-    ("Configure nightly cron backups of ~/.ergo with 14-day retention", "ops", 2, 2),
+    ("Configure nightly cron backups of ~/.bern with 14-day retention", "ops", 2, 2),
     ("Clean exported customer CSV: dedupe emails and normalize phone numbers", "data", 2, 2),
     ("Calculate retention cohorts from events table and export CSV | Subtasks: Query events; Compute cohorts", "data", 3, 3),
-    ("Post weekly progress update to #ergo-dev Slack channel", "other", 1, 1),
+    ("Post weekly progress update to #bern-dev Slack channel", "other", 1, 1),
 ]
 
 STEER_SYS = """You read one message a user sent to an AI coding agent while it worked on their task, and decide whether it says anything about how capable the AI model was.
@@ -112,7 +112,7 @@ SUMMARY_CASES = [
     ("Draft onboarding email sequence for new beta users | Subtasks: Welcome email; Day 3 tips", ["Welcome email", "Day 3 tips"], "writing", False),
     ("Clean exported customer CSV and dedupe emails", [], "data", False),
     ("Design database schema with row-level permissions and migrations | Subtasks: Tables; Policies; Migrations", ["Tables", "Policies", "Migrations"], "coding", True),
-    ("Configure nightly backup cron job for ~/.ergo", [], "ops", False),
+    ("Configure nightly backup cron job for ~/.bern", [], "ops", False),
 ]
 
 AC_CTX = (

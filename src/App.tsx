@@ -201,14 +201,14 @@ function App() {
 
   // Projects State - Purges old legacy dummy data and defaults to clean projects main folder structure
   const [projects, setProjects] = useState<ProjectData[]>(() => {
-    const saved = localStorage.getItem('ergo_projects');
+    const saved = localStorage.getItem('bern_projects');
     if (saved) {
       try {
         const parsed: ProjectData[] = parseSavedJson(saved);
         const cleaned = parsed.filter(
           (p) =>
             p.folderPath &&
-            p.id !== 'ergo-takeoff-demo' &&
+            p.id !== 'bern-takeoff-demo' &&
             p.id !== 'q3-marketing-campaign' &&
             p.id !== 'nextjs-saas-refactor'
         );
@@ -263,7 +263,7 @@ function App() {
 
   // User API Keys State (Loaded from config/secrets.json or fallback)
   const [userApiKeys, setUserApiKeys] = useState<UserApiKey[]>(() => {
-    const saved = localStorage.getItem('ergo_user_api_keys');
+    const saved = localStorage.getItem('bern_user_api_keys');
     if (saved) {
       try {
         const parsed = parseSavedJson(saved);
@@ -271,7 +271,7 @@ function App() {
       } catch { }
     }
     // Migration check: check for legacy credentialsMap
-    const legacyCreds = localStorage.getItem('ergo_ai_credentials');
+    const legacyCreds = localStorage.getItem('bern_ai_credentials');
     if (legacyCreds) {
       try {
         const parsedMap = parseSavedJson(legacyCreds);
@@ -318,14 +318,14 @@ function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Toasts from components without access to showToast (e.g. a file link whose file isn't there): `ergo:toast` events.
+  // Toasts from components without access to showToast (e.g. a file link whose file isn't there): `bern:toast` events.
   useEffect(() => {
     const onToast = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail && typeof detail.title === 'string') showToast(detail);
     };
-    window.addEventListener('ergo:toast', onToast);
-    return () => window.removeEventListener('ergo:toast', onToast);
+    window.addEventListener('bern:toast', onToast);
+    return () => window.removeEventListener('bern:toast', onToast);
   }, [showToast]);
 
   // ─── CLI Agent Terminal State ───────────────────────────────────────────────────────
@@ -338,7 +338,7 @@ function App() {
 
   // Theme State (Default: 'dark', the design's primary theme)
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('ergo_theme');
+    const saved = localStorage.getItem('bern_theme');
     if (saved === 'dark' || saved === 'light') return saved;
     return 'dark';
   });
@@ -360,7 +360,7 @@ function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
-      localStorage.setItem('ergo_theme', theme);
+      localStorage.setItem('bern_theme', theme);
     } catch { }
   }, [theme]);
 
@@ -376,7 +376,7 @@ function App() {
   const [localModelMode, setLocalModelModeState] = useState<LocalModelMode>(() => {
     let mode: LocalModelMode = 'unset';
     try {
-      const saved = JSON.parse(localStorage.getItem('ergo_app_settings') || 'null');
+      const saved = JSON.parse(localStorage.getItem('bern_app_settings') || 'null');
       if (saved?.localModel?.mode === 'local' || saved?.localModel?.mode === 'cloud') mode = saved.localModel.mode;
     } catch { }
     setLocalModelMode(mode);
@@ -488,7 +488,7 @@ function App() {
       }
     }
     // Settings, keys and projects come from the user's machine: read them again whenever the bridge connects after
-    // a load that ran without it (the app then showed the browser's copy or Ergo's defaults).
+    // a load that ran without it (the app then showed the browser's copy or Bern's defaults).
     let loadedWithBridge = bridgeClient.getStatus().isConnected;
     let wasConnected = loadedWithBridge;
     const unsubscribeBridge = bridgeClient.subscribe((status) => {
@@ -659,10 +659,10 @@ function App() {
   // Persist keys to localStorage ONLY when Bridge is offline; when connected, keys live in the encrypted Bridge vault.
   useEffect(() => {
     if (bridgeClient.getStatus().isConnected) {
-      localStorage.removeItem('ergo_user_api_keys');
+      localStorage.removeItem('bern_user_api_keys');
       return;
     }
-    localStorage.setItem('ergo_user_api_keys', JSON.stringify(userApiKeys));
+    localStorage.setItem('bern_user_api_keys', JSON.stringify(userApiKeys));
   }, [userApiKeys]);
 
   // Load the user's MCP servers and preferences whenever the bridge (re)connects; save changes once they are loaded
@@ -804,7 +804,7 @@ function App() {
     }
   }, []);
 
-  // Onboarding completion handler: persists active account & settings locally into ~/.ergo
+  // Onboarding completion handler: persists active account & settings locally into ~/.bern
   const handleCompleteOnboarding = async (newKey?: UserApiKey) => {
     setIsOnboardingOpen(false);
     setHasCompletedOnboarding(true);
@@ -820,7 +820,7 @@ function App() {
       showToast({
         type: 'success',
         title: 'Account connected',
-        message: `Successfully connected ${newKey.name}. Welcome to Ergo!`,
+        message: `Successfully connected ${newKey.name}. Welcome to Bern!`,
         duration: 4500
       });
     }
@@ -838,7 +838,7 @@ function App() {
         lastOpenedAt: new Date().toISOString()
       });
     } catch (err) {
-      console.warn('[App] Failed to persist onboarding completion to .ergo:', err);
+      console.warn('[App] Failed to persist onboarding completion to .bern:', err);
     }
   };
 
@@ -945,7 +945,7 @@ function App() {
 
   // Popout AI Workspace Panel State (default: open)
   const [isAiPanelOpen, setIsAiPanelOpen] = useState<boolean>(() => {
-    const saved = localStorage.getItem('ergo_ai_panel_open');
+    const saved = localStorage.getItem('bern_ai_panel_open');
     return saved !== null ? saved === 'true' : true;
   });
 
@@ -953,7 +953,7 @@ function App() {
     setIsAiPanelOpen((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('ergo_ai_panel_open', String(next));
+        localStorage.setItem('bern_ai_panel_open', String(next));
       } catch { }
       return next;
     });
@@ -1000,7 +1000,7 @@ function App() {
       if (res.success) {
         showToast({
           type: 'success',
-          title: 'Ergo Desktop Helper connected',
+          title: 'Bern Desktop Helper connected',
           message: `Connected to local environment at ${bridgeClient.getBridgeUrl()}`,
           duration: 3500
         });
@@ -1013,7 +1013,7 @@ function App() {
         showToast({
           type: 'error',
           title: 'Connection failed',
-          message: `${res.error || 'Could not reach Ergo Desktop Helper on this computer.'} Open Settings to download Ergo Desktop Helper.`,
+          message: `${res.error || 'Could not reach Bern Desktop Helper on this computer.'} Open Settings to download Bern Desktop Helper.`,
           actionLabel: 'Open Settings',
           onAction: () => setSettingsPage('bridge'),
           duration: 10000
@@ -1026,7 +1026,7 @@ function App() {
 
   // Detail pane width (design: 480px default, resizable 380–720px), remembered across sessions.
   const [detailWidth, setDetailWidth] = useState<number>(() => {
-    const saved = Number(localStorage.getItem('ergo_detail_width'));
+    const saved = Number(localStorage.getItem('bern_detail_width'));
     return Number.isFinite(saved) && saved >= 380 && saved <= 720 ? saved : 480;
   });
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -1056,7 +1056,7 @@ function App() {
   useEffect(() => {
     if (isDragging) return;
     try {
-      localStorage.setItem('ergo_detail_width', String(detailWidth));
+      localStorage.setItem('bern_detail_width', String(detailWidth));
     } catch { }
   }, [detailWidth, isDragging]);
 
@@ -1118,8 +1118,8 @@ function App() {
         return lane;
       });
 
-      // Task anchors: every task line carries a hidden <!-- ergo:id --> its id is built from (taskAnchors.ts). Lines
-      // without one (a file from before anchors, or one edited outside Ergo) get one now, and anything that pointed at
+      // Task anchors: every task line carries a hidden <!-- bern:id --> its id is built from (taskAnchors.ts). Lines
+      // without one (a file from before anchors, or one edited outside Bern) get one now, and anything that pointed at
       // the task's old positional id — its brief, its place in the queue, its run steps, its schedule — moves to the
       // new id before anything reads it.
       const anchorIdMap = new Map<string, string>();
@@ -1209,7 +1209,7 @@ function App() {
 
       let activeBriefs: AgentContextItem[] = runningJobsDoc && Array.isArray(runningJobsDoc.tasks) ? runningJobsDoc.tasks : [];
 
-      // A brief whose task id matches no task (its line was re-anchored, or edited outside Ergo) goes back to the task
+      // A brief whose task id matches no task (its line was re-anchored, or edited outside Bern) goes back to the task
       // with the same title, when exactly one has it.
       {
         const ids = new Set(allActiveTasks.map((t) => String(t.id)));
@@ -1227,7 +1227,7 @@ function App() {
         if (relinked > 0 && isMounted) {
           runningJobsDoc = { ...runningJobsDoc, tasks: activeBriefs };
           if (runningJobsPath) writeFilesToDisk([{ filePath: runningJobsPath, content: serializeRunningJobsDoc(runningJobsDoc) }]);
-          console.info(`[Ergo] Relinked ${relinked} brief${relinked === 1 ? '' : 's'} to their tasks by title.`);
+          console.info(`[Bern] Relinked ${relinked} brief${relinked === 1 ? '' : 's'} to their tasks by title.`);
         }
       }
 
@@ -1265,7 +1265,7 @@ function App() {
         ]);
         await cliRunsRef.current.restoreAgentSessions(projectTaskIds);
       } catch (ptyErr) {
-        console.warn('[Ergo] Failed to restore agent sessions on load:', ptyErr);
+        console.warn('[Bern] Failed to restore agent sessions on load:', ptyErr);
       }
       if (!isMounted) return;
       // Tasks left queued (the page reloaded mid-line) carry on, after the run they were waiting on if it's still going.
@@ -1431,7 +1431,7 @@ function App() {
 
   // Save projects to localStorage on change
   useEffect(() => {
-    localStorage.setItem('ergo_projects', JSON.stringify(projects));
+    localStorage.setItem('bern_projects', JSON.stringify(projects));
   }, [projects]);
 
   // Helper to persist updated tasks & briefs back into active project's raw markdown and disk
@@ -1716,7 +1716,7 @@ function App() {
       }
       opts.onRouting?.(routing);
     } catch (err) {
-      console.warn('[Ergo CLI Task] Model routing failed; launching with CLI defaults:', err);
+      console.warn('[Bern CLI Task] Model routing failed; launching with CLI defaults:', err);
     }
 
     return {
@@ -1825,7 +1825,7 @@ function App() {
             `${c.kind === 'added' ? 'New' : c.kind === 'deleted' ? 'Dropped' : 'Updated'}: ${c.insight.text}`;
           showToast({
             type: 'info',
-            title: shown.length === 1 ? 'Ergo learned a project rule' : `Ergo changed ${shown.length} project rules`,
+            title: shown.length === 1 ? 'Bern learned a project rule' : `Bern changed ${shown.length} project rules`,
             message: shown.map(line).join('\n'),
             duration: 15000,
             actions: [
@@ -1880,7 +1880,7 @@ function App() {
     swimLanes: workspaceSwimLanes || EMPTY_SWIM_LANES,
   });
 
-  // AI Assistant Undo Snapshot State (Supports Ctrl+Z & Ask Ergo Undo)
+  // AI Assistant Undo Snapshot State (Supports Ctrl+Z & Ask Bern Undo)
   const [aiUndoSnapshot, setAiUndoSnapshot] = useState<{
     tasks: TaskItem[];
     briefs: AgentContextItem[];
@@ -1910,7 +1910,7 @@ function App() {
     showToast({
       type: 'info',
       title: 'Changes undone',
-      message: 'Reverted previous Ask Ergo changes to your workspace.'
+      message: 'Reverted previous Ask Bern changes to your workspace.'
     });
   }, [aiUndoSnapshot, showToast]);
 
@@ -2581,7 +2581,7 @@ function App() {
               briefDirection.length = 0;
             }
             if (related.success) selectedRelatedTaskIds = strictRelatedFallback(relatedPool);
-            console.warn('[Ergo CLI Task] Overview generation error, continuing with fallback:', err);
+            console.warn('[Bern CLI Task] Overview generation error, continuing with fallback:', err);
           }
         }
         if (launchController.signal.aborted) return;
@@ -2664,7 +2664,7 @@ function App() {
                 detail: [describeRouting(routing), describeRerunEscalation(findBriefFor(task) || currentBrief)].filter(Boolean).join('\n'),
                 status: 'success',
               };
-              console.log(`[Ergo CLI Task] Model routing:\n${routingStep.detail}`);
+              console.log(`[Bern CLI Task] Model routing:\n${routingStep.detail}`);
             },
           }),
           runShapePromise,
@@ -2690,7 +2690,7 @@ function App() {
         const verifierEnabled = userVerifierSetting && taskNeedsVerifier;
         const maxWorkers = runShape.single ? 1 : Math.max(1, Math.min(8, Math.floor(pipelineOptions.maxConcurrentAgents || 1)));
         const runPlanNote = describeRunShape(runShape, { verifierEnabled, maxWorkers });
-        console.log(`[Ergo CLI Task] ${runPlanNote}`);
+        console.log(`[Bern CLI Task] ${runPlanNote}`);
 
         cliLaunched = await cliRuns.launchCliRun({
           task: latestTaskFor(task),
@@ -4384,7 +4384,7 @@ function App() {
     selectProject: (projectId: string) => void;
   }>({} as any);
 
-  // Register live Ergo Workspace Action Bridge for global AI MCP execution
+  // Register live Bern Workspace Action Bridge for global AI MCP execution
   useEffect(() => {
     const unregister = registerWorkspaceActionBridge({
       getState: () => {
@@ -4706,8 +4706,8 @@ function App() {
     if (activeProject?.folderPath) {
       const folderPath = activeProject.folderPath;
       const allMarkdowns = updatedLanes.map((l) => l.markdown);
-      clearTimeout((window as any).__ergoMediaCleanupTimer);
-      (window as any).__ergoMediaCleanupTimer = setTimeout(() => {
+      clearTimeout((window as any).__bernMediaCleanupTimer);
+      (window as any).__bernMediaCleanupTimer = setTimeout(() => {
         storageManager.cleanupOrphanedMedia(folderPath, allMarkdowns).catch(() => { });
       }, 1500);
     }
@@ -4950,7 +4950,7 @@ function App() {
           content: updatedMd
         })
       }).catch((err) => {
-        console.error('[Ergo] Failed to rename swim lane file on disk:', err);
+        console.error('[Bern] Failed to rename swim lane file on disk:', err);
       });
     }
 
@@ -5044,7 +5044,7 @@ function App() {
       }).then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
       }).catch((err) => {
-        console.error('[Ergo] Failed to move the removed list out of the project:', err);
+        console.error('[Bern] Failed to move the removed list out of the project:', err);
         showToast({
           type: 'warning',
           title: "The list's file wasn't moved",
@@ -5263,7 +5263,7 @@ function App() {
     return true;
   };
 
-  // ── Remove a project from Ergo ──
+  // ── Remove a project from Bern ──
   // A project is its folder under the storage root (projects/<id>), so it leaves the list by moving that folder to
   // removed-projects/<id>-<date>: nothing is deleted and moving it back restores it. Code folders are never touched.
   // The only project can't be removed (create another first); the open one can't while its tasks run.
@@ -5295,13 +5295,13 @@ function App() {
     }
     const folder = (target.folderPath || '').replace(/\\/g, '/').replace(/\/+$/, '');
     const onDisk = /^projects\/[^/]+$/.test(folder);
-    const root = (folderMetadata.storageDirectory || '~/.ergo').replace(/\/+$/, '');
+    const root = (folderMetadata.storageDirectory || '~/.bern').replace(/\/+$/, '');
     const next = others[0];
     const ok = await askConfirm({
-      title: `Remove "${target.name}" from Ergo?`,
+      title: `Remove "${target.name}" from Bern?`,
       text: onDisk
-        ? `It leaves the project list${isActive ? ` and Ergo opens "${next.name}"` : ''}. Nothing is deleted: its task lists, briefs and run history move to ${root}/removed-projects/, and your code folders aren't touched. To bring it back, move its folder into ${root}/projects/.`
-        : `It leaves the project list${isActive ? ` and Ergo opens "${next.name}"` : ''}. No files are deleted.`,
+        ? `It leaves the project list${isActive ? ` and Bern opens "${next.name}"` : ''}. Nothing is deleted: its task lists, briefs and run history move to ${root}/removed-projects/, and your code folders aren't touched. To bring it back, move its folder into ${root}/projects/.`
+        : `It leaves the project list${isActive ? ` and Bern opens "${next.name}"` : ''}. No files are deleted.`,
       confirmLabel: 'Remove project',
       danger: true,
     });
@@ -5572,7 +5572,7 @@ function App() {
   // Toggleable Vim navigation preset when no text field / editor is focused
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (getPref('ergo_vim_mode') !== 'true') return;
+      if (getPref('bern_vim_mode') !== 'true') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -5618,7 +5618,7 @@ function App() {
   const paletteItems = useMemo<PaletteItem[]>(() => {
     const openTask = (t: TaskItem) => {
       setSelectedTaskId(t.id);
-      window.dispatchEvent(new CustomEvent('ergo:focus-task', { detail: { taskId: t.id, laneId: t.swimLaneId } }));
+      window.dispatchEvent(new CustomEvent('bern:focus-task', { detail: { taskId: t.id, laneId: t.swimLaneId } }));
     };
     const cleanHeading = (h: string) => cleanAndUnescapeMarkdown(h.replace(/\{color=[^}]*\}/g, '')).replace(/[*_]+/g, '').replace(/:$/, '').trim();
     const liveTasks = tasks.filter((t) => !t.isArchived);
@@ -5673,7 +5673,7 @@ function App() {
         laneId,
         allTasks: matching,
         resolvedTasks: openInHeading.length > 0 ? openInHeading : matching,
-        run: () => window.dispatchEvent(new CustomEvent('ergo:focus-heading', { detail: { heading: h, laneId } })),
+        run: () => window.dispatchEvent(new CustomEvent('bern:focus-heading', { detail: { heading: h, laneId } })),
       });
     }
     const laneItems: PaletteItem[] =
@@ -5694,14 +5694,14 @@ function App() {
               if (firstTask) {
                 openTask(firstTask);
               } else {
-                window.dispatchEvent(new CustomEvent('ergo:focus-lane', { detail: { laneId: l.id } }));
+                window.dispatchEvent(new CustomEvent('bern:focus-lane', { detail: { laneId: l.id } }));
               }
             },
           };
         })
         : [];
     const commandItems: PaletteItem[] = [
-      { id: 'cmd:draft', kind: 'command', label: 'Run an AI command (Ask Ergo)', icon: Sparkles, keywords: 'draft prompt assistant skill tasks ask ergo', kbd: [SHIFT, MOD, 'D'], run: () => setPaletteMode('command') },
+      { id: 'cmd:draft', kind: 'command', label: 'Run an AI command (Ask Bern)', icon: Sparkles, keywords: 'draft prompt assistant skill tasks ask bern', kbd: [SHIFT, MOD, 'D'], run: () => setPaletteMode('command') },
       {
         id: 'cmd:detail',
         kind: 'command',
@@ -5989,7 +5989,7 @@ function App() {
         isOpen={isCreateProjectModalOpen}
         onClose={() => setIsCreateProjectModalOpen(false)}
         onCreateProject={handleConfirmCreateProject}
-        storageDirectory={folderMetadata.storageDirectory || '.ergo'}
+        storageDirectory={folderMetadata.storageDirectory || '.bern'}
         existingProjects={projects}
       />
 

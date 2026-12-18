@@ -11,7 +11,7 @@ function mkJob(overrides: Partial<BridgeScheduledJob> = {}): BridgeScheduledJob 
     status: 'completed',
     createdAt: '2026-12-04T08:00:00.000Z',
     alertOn: 'failure',
-    alertWebhookUrl: 'https://hooks.example.com/ergo',
+    alertWebhookUrl: 'https://hooks.example.com/bern',
     alertSlackChannel: '#ops-alerts',
     ...overrides,
   };
@@ -79,6 +79,6 @@ test('dispatchScheduleAlert respects alertOn, airGapEnabled, Slack, and webhook'
   assert.equal(calls.length, 2);
   assert.equal(calls[0].url, 'https://slack.com/api/chat.postMessage');
   assert.equal(calls[0].body.channel, '#ops-alerts');
-  assert.equal(calls[1].url, 'https://hooks.example.com/ergo');
+  assert.equal(calls[1].url, 'https://hooks.example.com/bern');
   assert.equal(calls[1].body.status, 'failed');
 });

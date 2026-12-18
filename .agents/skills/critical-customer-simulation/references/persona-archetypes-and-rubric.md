@@ -8,7 +8,7 @@ Ensure broad coverage across all four quadrants when generating 20 customers (sc
 1. **Principal Backend / Distributed Systems Engineer** — Neovim/tmux/CLI purist; scrutinizes AST search, git worktrees, PR workflow, keyboard speed.
 2. **Staff Frontend / Design Systems Engineer** — Scrutinizes live preview fidelity, dev-server console capture, responsive toggles, hunk-level diffs.
 3. **Staff SRE / DevOps / Platform Engineer** — Evaluates IaC/YAML/JSON indexing, command allow/deny policies, background cron reliability, sandboxing.
-4. **Embedded Firmware / Hardware Test Engineer** — Evaluates C/C++/Rust, `.ergoignore` on vendor SDKs, air-gapped offline mode, command timeouts.
+4. **Embedded Firmware / Hardware Test Engineer** — Evaluates C/C++/Rust, `.bernignore` on vendor SDKs, air-gapped offline mode, command timeouts.
 5. **Staff QA / SDET Automation Lead** — Evaluates deterministic verification, test artifact/screenshot viewing, Jira/Linear & CI integration.
 6. **AppSec / Security Auditor** — Audits secret storage, prompt-injection blast radius, local daemon origin checks, PII/secret redaction.
 

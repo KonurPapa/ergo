@@ -1,6 +1,6 @@
 [
   {
-    "run": "ergo-1",
+    "run": "bern-1",
     "size": 15,
     "covered": 14,
     "goldTotal": 14,
@@ -26,7 +26,7 @@
     }
   },
   {
-    "run": "ergo-2",
+    "run": "bern-2",
     "size": 15,
     "covered": 14,
     "goldTotal": 14,
@@ -52,7 +52,7 @@
     }
   },
   {
-    "run": "ergoprod-1",
+    "run": "bernprod-1",
     "size": 14,
     "covered": 14,
     "goldTotal": 14,
@@ -78,7 +78,7 @@
     }
   },
   {
-    "run": "ergoprod-2",
+    "run": "bernprod-2",
     "size": 15,
     "covered": 14,
     "goldTotal": 14,

@@ -51,7 +51,7 @@ test('extractNotebookText extracts markdown and code cells while stripping base6
   assert.ok(!text.includes('AAAAA'), 'huge base64 image data must be stripped');
 });
 
-test('matchesIndexConfig supports gamedev/configs presets, .ergoignore globs, and always blocks secret paths', () => {
+test('matchesIndexConfig supports gamedev/configs presets, .bernignore globs, and always blocks secret paths', () => {
   const ignoreMatchers = compileIgnorePatterns(['generated/**', '*.tmp.ts', 'build_cache/']);
 
   assert.equal(matchesIndexConfig('scripts/player.gd', { presets: ['gamedev'], ignoreMatchers }), true);
@@ -70,10 +70,10 @@ test('matchesIndexConfig supports gamedev/configs presets, .ergoignore globs, an
   assert.equal(matchesIndexConfig('certs/server.pem', { presets: ['configs'], customExtensions: ['.pem'] }), false);
 });
 
-test('CodeIndex end-to-end respects .ergoignore and indexes .ipynb and .gd files when enabled', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-codeindex-'));
+test('CodeIndex end-to-end respects .bernignore and indexes .ipynb and .gd files when enabled', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-codeindex-'));
   try {
-    await fs.writeFile(path.join(dir, '.ergoignore'), 'ignored_dir/**\n*.skip.ts\n', 'utf8');
+    await fs.writeFile(path.join(dir, '.bernignore'), 'ignored_dir/**\n*.skip.ts\n', 'utf8');
     await fs.mkdir(path.join(dir, 'ignored_dir'), { recursive: true });
     await fs.writeFile(path.join(dir, 'ignored_dir', 'secret_logic.ts'), 'export function hiddenFn() { return 1; }\n', 'utf8');
     await fs.writeFile(path.join(dir, 'player.gd'), 'extends CharacterBody2D\nfunc move_hero():\n\tvelocity.x = 120\n', 'utf8');
@@ -101,7 +101,7 @@ test('CodeIndex end-to-end respects .ergoignore and indexes .ipynb and .gd files
     assert.match(nbHit, /analysis\.ipynb/);
 
     const ignoredHit = await idx.search('hiddenFn');
-    assert.ok(!ignoredHit.includes('ignored_dir/secret_logic.ts'), '.ergoignore excluded file must not be returned');
+    assert.ok(!ignoredHit.includes('ignored_dir/secret_logic.ts'), '.bernignore excluded file must not be returned');
 
     idx.dispose(true);
   } finally {
@@ -114,7 +114,7 @@ test('createIgnoreMatcher supports ordered ! negation rules and detectAutoPreset
   assert.equal(matcher('vendor/other/lib.c'), true);
   assert.equal(matcher('vendor/my-hal/gpio.c'), false);
 
-  const godotDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-preset-godot-'));
+  const godotDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-preset-godot-'));
   try {
     await fs.writeFile(path.join(godotDir, 'project.godot'), '[application]\nconfig/name="Hero"\n', 'utf8');
     await fs.mkdir(path.join(godotDir, 'notebooks'), { recursive: true });

@@ -228,7 +228,7 @@ export const CliAgentNotesBridge: React.FC<CliAgentNotesBridgeProps> = ({
       try {
         ws.send(JSON.stringify({ type: 'attach', sessionId, cols: DEFAULT_COLS, rows: DEFAULT_ROWS, observe: true }));
       } catch (err) {
-        console.warn('[Ergo Notes Bridge] Attach send error:', err);
+        console.warn('[Bern Notes Bridge] Attach send error:', err);
       }
     });
 
@@ -433,13 +433,13 @@ export const CliAgentNotesBridge: React.FC<CliAgentNotesBridgeProps> = ({
           {autoApproveSkipped && (
             <div className="prompt-auto-note is-warning">
               <AlertTriangle size={12} />
-              <span>Full access is on, but Ergo didn't approve this one automatically — please answer it.</span>
+              <span>Full access is on, but Bern didn't approve this one automatically — please answer it.</span>
             </div>
           )}
           {isBypassDialog && (
             <div className="prompt-auto-note is-warning">
               <AlertTriangle size={12} />
-              <span>The CLI asks once to confirm Full access (bypass permissions) mode. Ergo never answers this for you.</span>
+              <span>The CLI asks once to confirm Full access (bypass permissions) mode. Bern never answers this for you.</span>
             </div>
           )}
 

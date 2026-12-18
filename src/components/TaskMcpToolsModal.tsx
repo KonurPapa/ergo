@@ -345,7 +345,7 @@ export const TaskMcpToolsModal: React.FC<TaskMcpToolsModalProps> = ({
                           <span className="eg-mono" style={{ color: 'var(--ink)' }}>{tool.name}</span>
                           {isSuggested && <span className="eg-subtle" style={{ fontSize: 'calc(12px * var(--type-scale))' }}>Suggested</span>}
                           {!tool.autoApprove && (
-                            <span className="eg-hstack eg-subtle" style={{ fontSize: 'calc(12px * var(--type-scale))', gap: 4 }} title="Ergo asks you before each use">
+                            <span className="eg-hstack eg-subtle" style={{ fontSize: 'calc(12px * var(--type-scale))', gap: 4 }} title="Bern asks you before each use">
                               <Icon icon={Shield} size="sm" />
                               Asks first
                             </span>

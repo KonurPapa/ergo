@@ -33,7 +33,7 @@ export function recordSteeringMessage(message: Omit<SteeringMessage, 'at'> & { a
     try {
       listener(full);
     } catch (err) {
-      console.warn('[Ergo steering] listener failed:', err);
+      console.warn('[Bern steering] listener failed:', err);
     }
   }
 }

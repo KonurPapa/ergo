@@ -45,7 +45,7 @@ function judge(project, store) {
   return Object.fromEntries(d.structured_output.labels.map((l) => [l.id, l]));
 }
 
-const runs = fs.readdirSync(RES).filter((f) => /^(ergo|ergoprod|mem0|mem0custom)-\d+\.json$/.test(f)).sort();
+const runs = fs.readdirSync(RES).filter((f) => /^(bern|bernprod|mem0|mem0custom)-\d+\.json$/.test(f)).sort();
 for (const f of runs) {
   const r = JSON.parse(fs.readFileSync(path.join(RES, f), 'utf8'));
   for (const project of Object.keys(GOLD)) {
@@ -123,7 +123,7 @@ for (const r of rows) {
 console.log('\nRETRIEVAL (7 upcoming tasks, K=8; recall of needed rules incl. always-rules; per-probe averages)');
 console.log('run           variant      recall  stale  noise  hits  chars');
 for (const r of rows) {
-  for (const [name, v] of [['main', r.retrieval], [r.run.startsWith("ergo") ? "plain-sim" : 'threshold0', r.retrievalAlt]]) {
+  for (const [name, v] of [['main', r.retrieval], [r.run.startsWith("bern") ? "plain-sim" : 'threshold0', r.retrievalAlt]]) {
     console.log(`${r.run.padEnd(13)} ${name.padEnd(11)}  ${fmt(v.recall).padStart(6)}  ${fmt(v.stale).padStart(5)}  ${fmt(v.noise).padStart(5)}  ${fmt(v.n, 1).padStart(4)}  ${fmt(v.chars, 0).padStart(5)}`);
   }
 }

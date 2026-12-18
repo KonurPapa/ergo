@@ -1,5 +1,5 @@
 {
-  "ergo-1.json:ledgerly": {
+  "bern-1.json:ledgerly": {
     "L1": {
       "id": "L1",
       "gold": [
@@ -89,7 +89,7 @@
       "noise": false
     }
   },
-  "ergo-1.json:inkwell": {
+  "bern-1.json:inkwell": {
     "L4": {
       "id": "L4",
       "gold": [
@@ -123,7 +123,7 @@
       "noise": false
     }
   },
-  "ergo-2.json:ledgerly": {
+  "bern-2.json:ledgerly": {
     "L1": {
       "id": "L1",
       "gold": [
@@ -213,7 +213,7 @@
       "noise": false
     }
   },
-  "ergo-2.json:inkwell": {
+  "bern-2.json:inkwell": {
     "L4": {
       "id": "L4",
       "gold": [
@@ -1292,7 +1292,7 @@
       "noise": false
     }
   },
-  "ergoprod-1.json:ledgerly": {
+  "bernprod-1.json:ledgerly": {
     "mvplk8kx3enz2j": {
       "id": "mvplk8kx3enz2j",
       "gold": [
@@ -1374,7 +1374,7 @@
       "noise": false
     }
   },
-  "ergoprod-1.json:inkwell": {
+  "bernprod-1.json:inkwell": {
     "insight:inkwell:mvplkm538bwvgz": {
       "id": "insight:inkwell:mvplkm538bwvgz",
       "gold": [
@@ -1408,7 +1408,7 @@
       "noise": false
     }
   },
-  "ergoprod-2.json:ledgerly": {
+  "bernprod-2.json:ledgerly": {
     "insight:ledgerly:mvplk7n901kjri": {
       "id": "insight:ledgerly:mvplk7n901kjri",
       "gold": [
@@ -1498,7 +1498,7 @@
       "noise": false
     }
   },
-  "ergoprod-2.json:inkwell": {
+  "bernprod-2.json:inkwell": {
     "insight:inkwell:mvplkl8ltbhqg0": {
       "id": "insight:inkwell:mvplkl8ltbhqg0",
       "gold": [

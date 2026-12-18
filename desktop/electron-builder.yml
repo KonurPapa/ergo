@@ -1,5 +1,5 @@
-appId: network.appwrite.ergo.bridge
-productName: Ergo Bridge
+appId: network.appwrite.bern.bridge
+productName: Bern Bridge
 copyright: Copyright © 2026 KonurPapa
 
 directories:
@@ -28,21 +28,21 @@ extraResources:
 npmRebuild: false
 
 protocols:
-  - name: Ergo Bridge
-    schemes: [ergo-bridge]
+  - name: Bern Bridge
+    schemes: [bern-bridge]
 
-# Fixed artifact names keep https://github.com/KonurPapa/ergo/releases/latest/download/<name> stable for the web app.
+# Fixed artifact names keep https://github.com/KonurPapa/bern/releases/latest/download/<name> stable for the web app.
 publish:
   provider: github
   owner: KonurPapa
-  repo: ergo
+  repo: bern
   releaseType: release
 
 win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: Ergo-Bridge-Setup.${ext}
+  artifactName: Bern-Bridge-Setup.${ext}
   files:
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/{linux,darwin}/**"
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
@@ -62,7 +62,7 @@ mac:
     - target: zip
       arch: [arm64]
   category: public.app-category.developer-tools
-  artifactName: Ergo-Bridge.${ext}
+  artifactName: Bern-Bridge.${ext}
   extendInfo:
     # Menu-bar app: no Dock icon.
     LSUIElement: true
@@ -75,7 +75,7 @@ linux:
     - target: AppImage
       arch: [x64]
   category: Development
-  artifactName: Ergo-Bridge.${ext}
+  artifactName: Bern-Bridge.${ext}
   files:
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**"
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**"

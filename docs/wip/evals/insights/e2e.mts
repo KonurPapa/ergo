@@ -1,24 +1,24 @@
 // End-to-end replay of the A/B scenario through the shipped code: insights.ts (trivial filter, prompt, parser,
 // rule block) + memoryStore.ts (apply, duplicate guard, read path). Only the model transport differs: Haiku via
-// `claude -p` instead of callAiEngine. Writes results/ergoprod-<rep>.json in the harness format (judge.mjs scores it).
+// `claude -p` instead of callAiEngine. Writes results/bernprod-<rep>.json in the harness format (judge.mjs scores it).
 //   node e2e.mts <rep>
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createMemoryStore } from '/home/konur/Documents/Ergo/src/lib/memory/memoryStore.ts';
+import { createMemoryStore } from '/home/konur/Documents/Bern/src/lib/memory/memoryStore.ts';
 import { EVENTS, PROBES } from './data.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const rep = process.argv[2] || '1';
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ergo-e2e-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bern-e2e-'));
 const io = {
   readText: async (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null),
   readBytes: async (f: string) => (fs.existsSync(f) ? new Uint8Array(fs.readFileSync(f)) : null),
   writeAtomic: async (f: string, d: string | Uint8Array) => fs.writeFileSync(f, d),
   writeAtomicSync: (f: string, d: string | Uint8Array) => fs.writeFileSync(f, d),
 };
-const store = createMemoryStore({ dir, chunksFile: path.join(dir, 'c.json'), vectorsFile: path.join(dir, 'v.f32'), modelsDir: path.join(os.homedir(), '.ergo', 'models'), io, log: () => {} });
+const store = createMemoryStore({ dir, chunksFile: path.join(dir, 'c.json'), vectorsFile: path.join(dir, 'v.f32'), modelsDir: path.join(os.homedir(), '.bern', 'models'), io, log: () => {} });
 
 // The embedding model loads first: the browser stubs insights.ts needs would make transformers.js think it's in a browser.
 await store.embed(['warm up']);
@@ -37,7 +37,7 @@ function llm(system: string, user: string): string {
   return String(d.result || '');
 }
 
-const result: any = { route: 'ergoprod', rep, writes: [], store: {}, probes: [] };
+const result: any = { route: 'bernprod', rep, writes: [], store: {}, probes: [] };
 for (const [i, ev] of EVENTS.entries()) {
   const t0 = Date.now();
   const fb = { projectId: ev.p, taskId: String(i), taskTitle: ev.task, summary: ev.summary, runId: `run${i}`, phase: 'post-run', message: ev.followup };
@@ -64,7 +64,7 @@ for (const pr of PROBES) {
 }
 result.usage = usage;
 result.ruleBlockChars = blocks;
-fs.writeFileSync(path.join(HERE, 'results', `ergoprod-${rep}.json`), JSON.stringify(result, null, 2));
+fs.writeFileSync(path.join(HERE, 'results', `bernprod-${rep}.json`), JSON.stringify(result, null, 2));
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(`[e2e] done: ${usage.calls} calls, $${usage.cost.toFixed(4)}, rule block ${Math.min(...blocks)}–${Math.max(...blocks)} chars`);
 process.exit(0);

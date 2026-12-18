@@ -3,7 +3,7 @@
 **Runtime:** `llama.cpp` `b13002` (`llama-server` CPU, `-c 4096 -t 4 --reasoning off --no-webui --no-slots`, `nice -n 10`)  
 **Benchmark Script:** `scripts/bench-local-models.py` using tasks from `docs/wip/evals/data.py`, prompts from `docs/wip/evals/qeval2.py`, FIM evals (`ac.py`), 12 Task Rating cases, 12 Steering Calibration cases, and 6 Summary JSON cases.
 
-> **Important Scope Boundary:** Ergo's managed local model is used **exclusively for tertiary background jobs** (inline autocomplete, run-shape planning, task-kind gating, and steering signal classification). Main task execution (Manager, Worker, Verifier, or Summary Brief writing) is **never** offloaded to Ergo's managed helper model — those always use the user's connected AI subscription, API key, or self-selected Ollama models.
+> **Important Scope Boundary:** Bern's managed local model is used **exclusively for tertiary background jobs** (inline autocomplete, run-shape planning, task-kind gating, and steering signal classification). Main task execution (Manager, Worker, Verifier, or Summary Brief writing) is **never** offloaded to Bern's managed helper model — those always use the user's connected AI subscription, API key, or self-selected Ollama models.
 
 ---
 

@@ -1011,7 +1011,7 @@ export const ArchivedTasksModal: React.FC<ArchivedTasksModalProps> = ({
                   <div style={{ marginTop: '0.75rem' }}>
                     <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-bright)' }}>Older notes</div>
                     <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                      Lessons earlier versions of Ergo picked out of finished runs. The AI can still find them, but they
+                      Lessons earlier versions of Bern picked out of finished runs. The AI can still find them, but they
                       aren't rules. Delete any that are wrong or no longer useful.
                     </p>
                   </div>
@@ -1413,7 +1413,7 @@ const EmbeddedArchive: React.FC<EmbeddedArchiveProps> = (p) => {
             <section className="eg-sgroup">
               <h3 className="eg-sgroup-title">Older notes</h3>
               <p className="eg-settings-groupdesc">
-                Lessons earlier versions of Ergo picked out of finished runs. The agent can still find them, but they aren't rules. Delete any that are wrong.
+                Lessons earlier versions of Bern picked out of finished runs. The agent can still find them, but they aren't rules. Delete any that are wrong.
               </p>
               <div className="eg-srows">{p.items.map(renderItem)}</div>
             </section>

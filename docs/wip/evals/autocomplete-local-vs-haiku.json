@@ -146,7 +146,7 @@
   "truth": "on the selected provider’s available models, each model’s strengths, and the task’s type & complexity",
   "taskText": "A ‘full-auto’ mode that selects the most appropriate model for the task, based ",
   "contextBefore": "  - it also doesn’t seem to be correctly pulling in knowledge from other tasks / freeform text in the project — make sure it’s able to read from human workspace\n  - task overview still isn’t populated on task startup\n  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs",
-  "nextLine": "  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
+  "nextLine": "  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
   "parentTaskTitle": "AI workspace execution",
   "local": {
    "text": "on the task type",
@@ -170,9 +170,9 @@
  {
   "id": 6,
   "isSubtask": true,
-  "prefixText": "Periodic “how did this task do?” surveys for the tasks Ergo suspects might be ",
+  "prefixText": "Periodic “how did this task do?” surveys for the tasks Bern suspects might be ",
   "truth": "able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
-  "taskText": "Periodic “how did this task do?” surveys for the tasks Ergo suspects might be ",
+  "taskText": "Periodic “how did this task do?” surveys for the tasks Bern suspects might be ",
   "contextBefore": "  - task overview still isn’t populated on task startup\n  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity",
   "nextLine": "  - We just need simple good/bad button answers",
   "parentTaskTitle": "AI workspace execution",
@@ -183,7 +183,7 @@
   "cloud": {
    "text": "incomplete or stalled",
    "kind": "rewrite",
-   "full": "Periodic \"how did this task do?\" surveys for the tasks Ergo suspects might be incomplete or stalled",
+   "full": "Periodic \"how did this task do?\" surveys for the tasks Bern suspects might be incomplete or stalled",
    "ms": 2130,
    "usage": {
     "inputTokens": 836,
@@ -201,8 +201,8 @@
   "prefixText": "We just need simple ",
   "truth": "good/bad button answers",
   "taskText": "We just need simple ",
-  "contextBefore": "  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
-  "nextLine": "  - This will be an easy but valuable metric directly from the user, to help Ergo better determine on the next run whether it should route up/down the model choice for similar tasks",
+  "contextBefore": "  - Running tasks still seem to have broken functionality/UI\n  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well",
+  "nextLine": "  - This will be an easy but valuable metric directly from the user, to help Bern better determine on the next run whether it should route up/down the model choice for similar tasks",
   "parentTaskTitle": "AI workspace execution",
   "local": {
    "text": "to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed",
@@ -227,13 +227,13 @@
   "id": 8,
   "isSubtask": true,
   "prefixText": "This will be an easy but valuable metric directly from the user, ",
-  "truth": "to help Ergo better determine on the next run whether it should route up/down the model choice for similar tasks",
+  "truth": "to help Bern better determine on the next run whether it should route up/down the model choice for similar tasks",
   "taskText": "This will be an easy but valuable metric directly from the user, ",
-  "contextBefore": "  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers",
-  "nextLine": "  - For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary",
+  "contextBefore": "  - command approval still seems to be too frequent, even on ‘full access’ mode — at the very least, switching approval mode mid-task need to take affect immediately if possible\n  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers",
+  "nextLine": "  - For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary",
   "parentTaskTitle": "AI workspace execution",
   "local": {
-   "text": "but for tasks where Ergo doesn’t have a good idea of how they perform, surveying the user is necessary",
+   "text": "but for tasks where Bern doesn’t have a good idea of how they perform, surveying the user is necessary",
    "ms": 1044
   },
   "cloud": {
@@ -254,20 +254,20 @@
  {
   "id": 9,
   "isSubtask": true,
-  "prefixText": "For tasks where Ergo already has a good idea ",
+  "prefixText": "For tasks where Bern already has a good idea ",
   "truth": "of how they perform, surveying the user isn’t necessary",
-  "taskText": "For tasks where Ergo already has a good idea ",
-  "contextBefore": "  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Ergo suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers\n  - This will be an easy but valuable metric directly from the user, to help Ergo better determine on the next run whether it should route up/down the model choice for similar tasks",
+  "taskText": "For tasks where Bern already has a good idea ",
+  "contextBefore": "  - when an action requires approval and the prompt pops up, it doesn’t display what that command is, so the user doesn’t know what they’re being asked to accept\n  - completion logs aren’t piped from the embedded terminal CLI into the completion logs\n  - A ‘full-auto’ mode that selects the most appropriate model for the task, based on the selected provider’s available models, each model’s strengths, and the task’s type & complexity\n  - Periodic “how did this task do?” surveys for the tasks Bern suspects might be able to use a cheaper model, or where it doesn’t have enough information about the sort of task to know whether it performed well\n  - We just need simple good/bad button answers\n  - This will be an easy but valuable metric directly from the user, to help Bern better determine on the next run whether it should route up/down the model choice for similar tasks",
   "nextLine": "  - finished tasks still have a bug where they start themselves back up again when the user opens their AI workspace card",
   "parentTaskTitle": "AI workspace execution",
   "local": {
-   "text": ", we need to make sure that Ergo can handle the situation where the user has already completed a task and then restart",
+   "text": ", we need to make sure that Bern can handle the situation where the user has already completed a task and then restart",
    "ms": 951
   },
   "cloud": {
    "text": "of the approach, skip the planning step and execute directly",
    "kind": "suffix",
-   "full": "For tasks where Ergo already has a good idea of the approach, skip the planning step and execute directly",
+   "full": "For tasks where Bern already has a good idea of the approach, skip the planning step and execute directly",
    "ms": 2215,
    "usage": {
     "inputTokens": 822,
@@ -285,7 +285,7 @@
   "prefixText": "also the header truncation ",
   "truth": "in the AI Workspace tag name",
   "taskText": "also the header truncation ",
-  "contextBefore": "  - For tasks where Ergo already has a good idea of how they perform, surveying the user isn’t necessary\n  - finished tasks still have a bug where they start themselves back up again when the user opens their AI workspace card\n  - this is especially weird and detrimental because the tasks don’t indicate they’re running, and thus have no way to stop them once they automatically restart\n- UI/UX\n  - Light mode needs to be enforced by default\n  - header coloring",
+  "contextBefore": "  - For tasks where Bern already has a good idea of how they perform, surveying the user isn’t necessary\n  - finished tasks still have a bug where they start themselves back up again when the user opens their AI workspace card\n  - this is especially weird and detrimental because the tasks don’t indicate they’re running, and thus have no way to stop them once they automatically restart\n- UI/UX\n  - Light mode needs to be enforced by default\n  - header coloring",
   "nextLine": "  - AI Workspace actions card has too much visual clutter — reduce the buttons and weird element wrapping",
   "parentTaskTitle": "UI/UX",
   "local": {
@@ -713,9 +713,9 @@
    "ms": 643
   },
   "cloud": {
-   "text": "the current working directory (/home/konur/.ergo) and summarize any instructions found",
+   "text": "the current working directory (/home/konur/.bern) and summarize any instructions found",
    "kind": "rewrite",
-   "full": "look for an `AGENTS.md` or `CLAUDE.md` file in the current working directory (/home/konur/.ergo) and summarize any instructions found",
+   "full": "look for an `AGENTS.md` or `CLAUDE.md` file in the current working directory (/home/konur/.bern) and summarize any instructions found",
    "ms": 2240,
    "usage": {
     "inputTokens": 814,
@@ -2166,7 +2166,7 @@
   "truth": "end, not if the user stops a task partway through",
   "taskText": "the AI should only check off tasks as completed if it successfully gets to the ",
   "contextBefore": "- there could be a way to create flowcharts within the app, directly assigned to particular tasks\n  - this should probably be in `mermaid` format, so it can be visually represented by the user but then sent straight to the AI\n- how do we handle MCP token expirations?\n- create a default `TODO.md` file that new projects clone when created\n- the last-used project needs to be the one that restores when the user returns to the page again / reloads\n- the AI profile and project need to be synced, so that if the user last used a different AI profile on a different project, switching projects automatically switches to the last AI profile as well",
-  "nextLine": "- make the Ergo app icon `❯` but with a purple gradient across it",
+  "nextLine": "- make the Bern app icon `❯` but with a purple gradient across it",
   "parentTaskTitle": null,
   "local": {
    "text": "completion status",
@@ -2180,7 +2180,7 @@
   "prefixText": "tasks with a code line in them don't ",
   "truth": "correctly check/uncheck from the boxes",
   "taskText": "tasks with a code line in them don't ",
-  "contextBefore": "- how do we handle MCP token expirations?\n- create a default `TODO.md` file that new projects clone when created\n- the last-used project needs to be the one that restores when the user returns to the page again / reloads\n- the AI profile and project need to be synced, so that if the user last used a different AI profile on a different project, switching projects automatically switches to the last AI profile as well\n- the AI should only check off tasks as completed if it successfully gets to the end, not if the user stops a task partway through\n- make the Ergo app icon `❯` but with a purple gradient across it",
+  "contextBefore": "- how do we handle MCP token expirations?\n- create a default `TODO.md` file that new projects clone when created\n- the last-used project needs to be the one that restores when the user returns to the page again / reloads\n- the AI profile and project need to be synced, so that if the user last used a different AI profile on a different project, switching projects automatically switches to the last AI profile as well\n- the AI should only check off tasks as completed if it successfully gets to the end, not if the user stops a task partway through\n- make the Bern app icon `❯` but with a purple gradient across it",
   "nextLine": "- nest the download button into the settings panel",
   "parentTaskTitle": null,
   "local": {
@@ -2195,7 +2195,7 @@
   "prefixText": "nest the download ",
   "truth": "button into the settings panel",
   "taskText": "nest the download ",
-  "contextBefore": "- create a default `TODO.md` file that new projects clone when created\n- the last-used project needs to be the one that restores when the user returns to the page again / reloads\n- the AI profile and project need to be synced, so that if the user last used a different AI profile on a different project, switching projects automatically switches to the last AI profile as well\n- the AI should only check off tasks as completed if it successfully gets to the end, not if the user stops a task partway through\n- make the Ergo app icon `❯` but with a purple gradient across it\n- tasks with a code line in them don't correctly check/uncheck from the boxes",
+  "contextBefore": "- create a default `TODO.md` file that new projects clone when created\n- the last-used project needs to be the one that restores when the user returns to the page again / reloads\n- the AI profile and project need to be synced, so that if the user last used a different AI profile on a different project, switching projects automatically switches to the last AI profile as well\n- the AI should only check off tasks as completed if it successfully gets to the end, not if the user stops a task partway through\n- make the Bern app icon `❯` but with a purple gradient across it\n- tasks with a code line in them don't correctly check/uncheck from the boxes",
   "nextLine": "- remove the AI workstation from being a panel and instead have it be a section directly against the background",
   "parentTaskTitle": null,
   "local": {
@@ -2210,7 +2210,7 @@
   "prefixText": "headers should automatically be assigned a random color ",
   "truth": "from a palette when the user makes a header",
   "taskText": "headers should automatically be assigned a random color ",
-  "contextBefore": "- the AI should only check off tasks as completed if it successfully gets to the end, not if the user stops a task partway through\n- make the Ergo app icon `❯` but with a purple gradient across it\n- tasks with a code line in them don't correctly check/uncheck from the boxes\n- nest the download button into the settings panel\n- remove the AI workstation from being a panel and instead have it be a section directly against the background\n- task headers / grouping",
+  "contextBefore": "- the AI should only check off tasks as completed if it successfully gets to the end, not if the user stops a task partway through\n- make the Bern app icon `❯` but with a purple gradient across it\n- tasks with a code line in them don't correctly check/uncheck from the boxes\n- nest the download button into the settings panel\n- remove the AI workstation from being a panel and instead have it be a section directly against the background\n- task headers / grouping",
   "nextLine": "  - this header should be able to be assigned a different color from right-click context menu",
   "parentTaskTitle": "task headers / grouping",
   "local": {
@@ -2225,7 +2225,7 @@
   "prefixText": "this header should be able to be ",
   "truth": "assigned a different color from right-click context menu",
   "taskText": "this header should be able to be ",
-  "contextBefore": "- make the Ergo app icon `❯` but with a purple gradient across it\n- tasks with a code line in them don't correctly check/uncheck from the boxes\n- nest the download button into the settings panel\n- remove the AI workstation from being a panel and instead have it be a section directly against the background\n- task headers / grouping\n  - headers should automatically be assigned a random color from a palette when the user makes a header",
+  "contextBefore": "- make the Bern app icon `❯` but with a purple gradient across it\n- tasks with a code line in them don't correctly check/uncheck from the boxes\n- nest the download button into the settings panel\n- remove the AI workstation from being a panel and instead have it be a section directly against the background\n- task headers / grouping\n  - headers should automatically be assigned a random color from a palette when the user makes a header",
   "nextLine": "  - figure out how to represent this in the markdown file so it translates back into the UI",
   "parentTaskTitle": "task headers / grouping",
   "local": {
@@ -2436,7 +2436,7 @@
   "truth": "prompt to perform actions in the human side",
   "taskText": "This needs to replace the AI Assistant, so it’s just a freeform text ",
   "contextBefore": "  - pastes directly into the markdown file so formatting can apply directly\n  - Delete (Ctrl+Delete)\n  - Select All (Ctrl+A)\n- instead of each stage being a dropdown card, it should be a series of tabs horizontally below the token usage card that open one by one as execution progresses through each stage\n- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app",
-  "nextLine": "  - Needs to have access to the internal Ergo MCP, so it can directly perform actions for the user",
+  "nextLine": "  - Needs to have access to the internal Bern MCP, so it can directly perform actions for the user",
   "parentTaskTitle": "Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app",
   "local": {
    "text": "chatbot",
@@ -2447,9 +2447,9 @@
  {
   "id": 111,
   "isSubtask": true,
-  "prefixText": "Needs to have access to the internal Ergo MCP, so ",
+  "prefixText": "Needs to have access to the internal Bern MCP, so ",
   "truth": "it can directly perform actions for the user",
-  "taskText": "Needs to have access to the internal Ergo MCP, so ",
+  "taskText": "Needs to have access to the internal Bern MCP, so ",
   "contextBefore": "  - Delete (Ctrl+Delete)\n  - Select All (Ctrl+A)\n- instead of each stage being a dropdown card, it should be a series of tabs horizontally below the token usage card that open one by one as execution progresses through each stage\n- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app\n  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side",
   "nextLine": "  - Needs to have an undo — if the user hates its changes, it can immediately revert them",
   "parentTaskTitle": "Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app",
@@ -2465,7 +2465,7 @@
   "prefixText": "Needs to have an undo — if the user ",
   "truth": "hates its changes, it can immediately revert them",
   "taskText": "Needs to have an undo — if the user ",
-  "contextBefore": "  - Select All (Ctrl+A)\n- instead of each stage being a dropdown card, it should be a series of tabs horizontally below the token usage card that open one by one as execution progresses through each stage\n- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app\n  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Ergo MCP, so it can directly perform actions for the user",
+  "contextBefore": "  - Select All (Ctrl+A)\n- instead of each stage being a dropdown card, it should be a series of tabs horizontally below the token usage card that open one by one as execution progresses through each stage\n- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app\n  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Bern MCP, so it can directly perform actions for the user",
   "nextLine": "  - Needs to use the vector DB & Laya to be able to search through all the current knowledge in the project for free, handing the actual AI that’s doing the work exactly the data it needs",
   "parentTaskTitle": "Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app",
   "local": {
@@ -2480,7 +2480,7 @@
   "prefixText": "Needs to use the vector DB & Laya to be able to search through all the current knowledge in ",
   "truth": "the project for free, handing the actual AI that’s doing the work exactly the data it needs",
   "taskText": "Needs to use the vector DB & Laya to be able to search through all the current knowledge in ",
-  "contextBefore": "- instead of each stage being a dropdown card, it should be a series of tabs horizontally below the token usage card that open one by one as execution progresses through each stage\n- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app\n  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Ergo MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them",
+  "contextBefore": "- instead of each stage being a dropdown card, it should be a series of tabs horizontally below the token usage card that open one by one as execution progresses through each stage\n- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app\n  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Bern MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them",
   "nextLine": "  - Determine which level of AI model this then requires. Can it be done with a smaller model?",
   "parentTaskTitle": "Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app",
   "local": {
@@ -2495,7 +2495,7 @@
   "prefixText": "Determine which level of AI model this then requires. ",
   "truth": "Can it be done with a smaller model?",
   "taskText": "Determine which level of AI model this then requires. ",
-  "contextBefore": "- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app\n  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Ergo MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them\n  - Needs to use the vector DB & Laya to be able to search through all the current knowledge in the project for free, handing the actual AI that’s doing the work exactly the data it needs",
+  "contextBefore": "- User should be able to link to local documents on their device and open them directly within the workspace.\n- Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app\n  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Bern MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them\n  - Needs to use the vector DB & Laya to be able to search through all the current knowledge in the project for free, handing the actual AI that’s doing the work exactly the data it needs",
   "nextLine": "  - microphone access to help bot",
   "parentTaskTitle": "Help bot that’s basically just a normal chatbot, but has access to the internal MCP and can read/write across the entire app",
   "local": {
@@ -2510,7 +2510,7 @@
   "prefixText": "Execution cards in the AI workspace need to ",
   "truth": "be archived if the user deletes the corresponding card from the human side",
   "taskText": "Execution cards in the AI workspace need to ",
-  "contextBefore": "  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Ergo MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them\n  - Needs to use the vector DB & Laya to be able to search through all the current knowledge in the project for free, handing the actual AI that’s doing the work exactly the data it needs\n  - Determine which level of AI model this then requires. Can it be done with a smaller model?\n  - microphone access to help bot",
+  "contextBefore": "  - This needs to replace the AI Assistant, so it’s just a freeform text prompt to perform actions in the human side\n  - Needs to have access to the internal Bern MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them\n  - Needs to use the vector DB & Laya to be able to search through all the current knowledge in the project for free, handing the actual AI that’s doing the work exactly the data it needs\n  - Determine which level of AI model this then requires. Can it be done with a smaller model?\n  - microphone access to help bot",
   "nextLine": "  - There also seems to be a related bug where deleting the ‘initial task’ card from the AI workspace deletes all tasks in the human side — this is a serious bug that needs to be worked out",
   "parentTaskTitle": null,
   "local": {
@@ -2525,7 +2525,7 @@
   "prefixText": "There also seems to be a related bug where deleting the ‘initial task’ card from the AI workspace deletes all tasks in the ",
   "truth": "human side — this is a serious bug that needs to be worked out",
   "taskText": "There also seems to be a related bug where deleting the ‘initial task’ card from the AI workspace deletes all tasks in the ",
-  "contextBefore": "  - Needs to have access to the internal Ergo MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them\n  - Needs to use the vector DB & Laya to be able to search through all the current knowledge in the project for free, handing the actual AI that’s doing the work exactly the data it needs\n  - Determine which level of AI model this then requires. Can it be done with a smaller model?\n  - microphone access to help bot\n- Execution cards in the AI workspace need to be archived if the user deletes the corresponding card from the human side",
+  "contextBefore": "  - Needs to have access to the internal Bern MCP, so it can directly perform actions for the user\n  - Needs to have an undo — if the user hates its changes, it can immediately revert them\n  - Needs to use the vector DB & Laya to be able to search through all the current knowledge in the project for free, handing the actual AI that’s doing the work exactly the data it needs\n  - Determine which level of AI model this then requires. Can it be done with a smaller model?\n  - microphone access to help bot\n- Execution cards in the AI workspace need to be archived if the user deletes the corresponding card from the human side",
   "nextLine": "- Clicking Tab inside a task should indent it as part of the previous task, and subindent any children it may have by another level",
   "parentTaskTitle": "Execution cards in the AI workspace need to be archived if the user deletes the corresponding card from the human side",
   "local": {

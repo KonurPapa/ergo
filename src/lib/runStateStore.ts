@@ -10,7 +10,7 @@ import { readFilesFromDisk, writeFilesToDisk } from './fileSystem';
 
 const RUNS_FILE = 'config/cli-runs.json';
 /** Where runs used to be kept (browser localStorage, one key per run): moved to RUNS_FILE once, then cleared. */
-const LEGACY_PREFIX = 'ergo_cli_run_';
+const LEGACY_PREFIX = 'bern_cli_run_';
 const WRITE_DELAY_MS = 400;
 /** Runs older than this are dropped (their completion logs stay on the task's brief). */
 export const RUN_STATE_TTL_MS = 14 * 24 * 60 * 60 * 1000;

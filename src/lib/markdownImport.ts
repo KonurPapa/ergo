@@ -1,5 +1,5 @@
 /**
- * Turns markdown files from elsewhere (Obsidian, GitHub, another todo app) into an Ergo project: the first file is the
+ * Turns markdown files from elsewhere (Obsidian, GitHub, another todo app) into an Bern project: the first file is the
  * project's TODO.md, every other file a swim lane of its own.
  */
 
@@ -14,7 +14,7 @@ const FRONT_MATTER_RE = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;
 // "- [ ] task", "* [x] task", "1. [X] task" (GitHub / Obsidian checklists)
 const CHECKBOX_RE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX])\]\s+(.*)$/;
 
-/** A file's tasks in Ergo's form: checklist items become tasks, done ones struck through. */
+/** A file's tasks in Bern's form: checklist items become tasks, done ones struck through. */
 export function convertImportedMarkdown(text: string): string {
   return text
     .replace(/^﻿/, '')

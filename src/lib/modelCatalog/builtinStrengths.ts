@@ -1,6 +1,6 @@
 /**
  * Built-in model strengths — used by Auto model selection when no Artificial Analysis key is set (or a model
- * wasn't matched there). Updated with Ergo releases; models released later are placed by provider and price
+ * wasn't matched there). Updated with Bern releases; models released later are placed by provider and price
  * (see autoRouter.ts).
  *
  * Scores are 0–100 on a shared scale where 100 is the strongest model in this table on that axis.

@@ -81,7 +81,7 @@ const CODE_SEARCH_RULE = `- FINDING CODE: call code_search FIRST every time you 
 
 /** Fixed rules appended to the manager skill — byte-stable, nothing run-specific. */
 const MANAGER_RULES = `EXECUTION RULES (harness-enforced)
-- The bible above is your single source of truth. Its Allowed Boundaries are the only writable locations; the Ergo application codebase is never a target.
+- The bible above is your single source of truth. Its Allowed Boundaries are the only writable locations; the Bern application codebase is never a target.
 - You may inspect the workspace with read-only tools (code_search, list_directory, read_file with offset/limit, search_files, get_file_info, git_status, git_diff) and, during verification, execute run_command. You never write files yourself; workers do.
 ${CODE_SEARCH_RULE}
 - Respond to decomposition and verification requests with ONLY the JSON object described in your skill — no prose, no fences.
@@ -96,11 +96,11 @@ const WORKER_RULES = `EXECUTION RULES (harness-enforced)
 - Tools requiring approval (write_file, edit_file, run_command, git_commit) may pause for the user; a rejection is final for that call.
 - Tool results are truncated when large; use read_file offset/limit and code_search to narrow.
 ${CODE_SEARCH_RULE}
-- CHECKLIST: the bible's Task Checklist is the user's list in Ergo. When your piece (one that may write) finishes an item of it — done and checked, not just started — check it off in the same round as your final checks: workspace_update_subtask with the task id and the item's subtaskIndex shown there, isDone true. Never uncheck items, check items your piece did not finish, or change other tasks.
+- CHECKLIST: the bible's Task Checklist is the user's list in Bern. When your piece (one that may write) finishes an item of it — done and checked, not just started — check it off in the same round as your final checks: workspace_update_subtask with the task id and the item's subtaskIndex shown there, isDone true. Never uncheck items, check items your piece did not finish, or change other tasks.
 - End with the condensed summary and the exact final line "STATUS: DONE" or "STATUS: FAILED — <reason>".`;
 
 /** Byte-stable prompt for Direct (Solo) Mode — clean, builder-focused, no decomposition JSON contracts. */
-export const MANAGER_DIRECT_STABLE = `You are the Direct Implementation Agent (Solo Execution) in Ergo's Agent Execution Pipeline.
+export const MANAGER_DIRECT_STABLE = `You are the Direct Implementation Agent (Solo Execution) in Bern's Agent Execution Pipeline.
 You are executing a straightforward, standalone deliverable task directly without spawning sub-agents.
 
 YOUR MISSION:
@@ -728,7 +728,7 @@ export async function runManager(
       usage: { ...result.usage }
     });
 
-    console.log('%c[Ergo Agent Pipeline] ── Step 3: Manager direct complete ──', 'color: #10b981; font-weight: bold;');
+    console.log('%c[Bern Agent Pipeline] ── Step 3: Manager direct complete ──', 'color: #10b981; font-weight: bold;');
     console.log(`Direct execution: ok=${directOk} | files=${createdFiles.size} | usage: ${formatUsage(usage)}`);
 
     return {
@@ -1197,7 +1197,7 @@ export async function runManager(
     addUsage(usage, computePieceUsageDelta(workerUsage, before));
   }
 
-  console.log('%c[Ergo Agent Pipeline] ── Step 3: Manager complete ──', 'color: #10b981; font-weight: bold;');
+  console.log('%c[Bern Agent Pipeline] ── Step 3: Manager complete ──', 'color: #10b981; font-weight: bold;');
   console.log(`Pieces: ${pieces.map((p) => `${p.id}=${p.status}`).join(', ')} | allPass=${allPass} | usage: ${formatUsage(usage)}`);
 
   return {

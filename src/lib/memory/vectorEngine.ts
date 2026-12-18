@@ -1,7 +1,7 @@
 /**
- * Vector Memory client — semantic project memory, stored and searched by the local Ergo bridge.
+ * Vector Memory client — semantic project memory, stored and searched by the local Bern bridge.
  *
- * The vector store lives on disk next to the bridge (`<storage root>/.ergo/memory/`, see memoryStore.ts) and
+ * The vector store lives on disk next to the bridge (`<storage root>/.bern/memory/`, see memoryStore.ts) and
  * embeddings are computed there (all-MiniLM-L6-v2, 384-dim). This module is a thin REST client with the
  * same API the in-browser engine had, so the page never loads the model or holds every vector in memory.
  *
@@ -408,9 +408,9 @@ export async function deleteChunk(id: string): Promise<boolean> {
 
 // ─── One-time migration from the old in-browser store (IndexedDB) ───────────
 
-const LEGACY_DB_NAME = 'ergo-vector-memory';
+const LEGACY_DB_NAME = 'bern-vector-memory';
 const LEGACY_STORE_NAME = 'chunks';
-export const MIGRATION_FLAG_KEY = 'ergo_memory_migrated_v1';
+export const MIGRATION_FLAG_KEY = 'bern_memory_migrated_v1';
 export const MIGRATION_BATCH_SIZE = 200;
 /** After a failed attempt (e.g. bridge offline), memory calls go ahead unmigrated and retry after this long. */
 const MIGRATION_RETRY_MS = 60_000;
@@ -581,7 +581,7 @@ function ensureMigrated(): Promise<void> {
     },
     deleteLegacyDb,
   }).then((outcome) => {
-    if (outcome === 'migrated') console.log('[VectorMemory] Moved browser vector memory to the Ergo bridge.');
+    if (outcome === 'migrated') console.log('[VectorMemory] Moved browser vector memory to the Bern bridge.');
     if (outcome === 'failed') {
       migrationPromise = null;
       migrationRetryAt = Date.now() + MIGRATION_RETRY_MS;

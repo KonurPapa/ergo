@@ -12,7 +12,7 @@ import { formatOverviewDocToMarkdown } from './summary';
 import { COMPLETION_RECORD_FORMAT, COMPLETION_RECORD_RULES } from '../humanFacingOutput';
 
 const LOGGER_SYSTEM =
-  `You are the Logger AI in Ergo's task execution pipeline. Write the completion log for a task that was just executed by a manager and its worker sub-agents.\n` +
+  `You are the Logger AI in Bern's task execution pipeline. Write the completion log for a task that was just executed by a manager and its worker sub-agents.\n` +
   `The completion log is a SHORT note a human scans in a few seconds to confirm the work is right — not a log of the execution. ` +
   `Be accurate — do NOT fabricate details that are not in the event log, verification or verifier sections. No code, no command output, no narrative of the process.\n\n` +
   `"completion" (markdown) uses exactly these headings, in this order:\n${COMPLETION_RECORD_FORMAT}\n` +
@@ -110,7 +110,7 @@ export async function runLogger(
     if (Array.isArray(parsed.createdFiles)) loggedCreatedFiles = parsed.createdFiles.filter((s: any) => typeof s === 'string' && s.trim().length > 0);
   } catch (e: any) {
     if (e?.name === 'AbortError') throw e;
-    console.warn('[Ergo Logger] falling back to deterministic record:', e?.message || e);
+    console.warn('[Bern Logger] falling back to deterministic record:', e?.message || e);
     buildAndVerificationContent = `**Build Record (${buildDate}):**\n\n${bible.renderEventLog({ last: 6 })}`;
     completionContent = `## Completion (${buildDate})\n\n${args.allCriteriaPass ? 'Manager verified every "Done when" criterion.' : 'Manager verification did not confirm every "Done when" criterion.'} ${verifierText.split('\n')[0]}.${workerPatternNote}`;
   }

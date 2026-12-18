@@ -33,7 +33,7 @@ export const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
       onClose();
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        setErrorMsg(err?.message || 'Ergo couldn’t open that folder.');
+        setErrorMsg(err?.message || 'Bern couldn’t open that folder.');
       }
     } finally {
       setIsLoading(false);
@@ -70,7 +70,7 @@ export const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
   return (
     <Dialog
       title="Local folder and secrets"
-      description="Nothing is stored in the cloud: Ergo keeps everything in a folder you own."
+      description="Nothing is stored in the cloud: Bern keeps everything in a folder you own."
       onClose={onClose}
       width={600}
       footer={
@@ -101,7 +101,7 @@ export const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
             isConnected
               ? `Connected to ${folderMetadata.name}`
               : needsPermission
-                ? `Ergo needs permission to open ${folderMetadata.name}`
+                ? `Bern needs permission to open ${folderMetadata.name}`
                 : `Using ${folderMetadata.name}`
           }
           text={folderMetadata.mode === 'file_system_api' ? 'Browser File System Access' : 'Local dev server workspace'}

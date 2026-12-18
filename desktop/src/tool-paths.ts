@@ -19,12 +19,12 @@ export function withUserToolPaths(current: string): string {
 function loginShellPath(): string[] {
   const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
   try {
-    const out = execFileSync(shell, ['-ilc', 'printf "__ERGO_PATH__%s__ERGO_PATH__" "$PATH"'], {
+    const out = execFileSync(shell, ['-ilc', 'printf "__BERN_PATH__%s__BERN_PATH__" "$PATH"'], {
       encoding: 'utf8',
       timeout: 5000,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    return out.match(/__ERGO_PATH__(.*)__ERGO_PATH__/)?.[1].split(':') ?? [];
+    return out.match(/__BERN_PATH__(.*)__BERN_PATH__/)?.[1].split(':') ?? [];
   } catch {
     return [];
   }

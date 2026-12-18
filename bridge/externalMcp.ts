@@ -1,6 +1,6 @@
 /**
  * External OAuth (PKCE 2.0 + Verified Token) and built-in REST/GraphQL MCP preset handlers
- * (Linear, Jira, Figma, Google Sheets, Slack, Notion) executed inside Ergo Bridge.
+ * (Linear, Jira, Figma, Google Sheets, Slack, Notion) executed inside Bern Bridge.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import fsSync from 'node:fs';
@@ -51,11 +51,11 @@ const PKCE_PROVIDERS: Record<string, PkceProviderSpec> = {
 };
 
 const PKCE_ENV_CLIENT_ID_MAP: Record<string, string[]> = {
-  'mcp-gcal': ['ERGO_OAUTH_CLIENT_ID_GOOGLE', 'GOOGLE_OAUTH_CLIENT_ID'],
-  'mcp-gsheets': ['ERGO_OAUTH_CLIENT_ID_GOOGLE', 'GOOGLE_OAUTH_CLIENT_ID'],
-  'mcp-linear': ['ERGO_OAUTH_CLIENT_ID_LINEAR', 'LINEAR_OAUTH_CLIENT_ID'],
-  'mcp-figma': ['ERGO_OAUTH_CLIENT_ID_FIGMA', 'FIGMA_OAUTH_CLIENT_ID'],
-  'mcp-jira': ['ERGO_OAUTH_CLIENT_ID_JIRA', 'JIRA_OAUTH_CLIENT_ID'],
+  'mcp-gcal': ['BERN_OAUTH_CLIENT_ID_GOOGLE', 'GOOGLE_OAUTH_CLIENT_ID'],
+  'mcp-gsheets': ['BERN_OAUTH_CLIENT_ID_GOOGLE', 'GOOGLE_OAUTH_CLIENT_ID'],
+  'mcp-linear': ['BERN_OAUTH_CLIENT_ID_LINEAR', 'LINEAR_OAUTH_CLIENT_ID'],
+  'mcp-figma': ['BERN_OAUTH_CLIENT_ID_FIGMA', 'FIGMA_OAUTH_CLIENT_ID'],
+  'mcp-jira': ['BERN_OAUTH_CLIENT_ID_JIRA', 'JIRA_OAUTH_CLIENT_ID'],
 };
 
 let cachedFileClientIds: Record<string, string> | null = null;
@@ -63,9 +63,9 @@ function loadBundledOAuthClientIds(): Record<string, string> {
   if (cachedFileClientIds) return cachedFileClientIds;
   const out: Record<string, string> = {};
   const candidates: string[] = [];
-  if (process.env.ERGO_OAUTH_CLIENTS_FILE) candidates.push(process.env.ERGO_OAUTH_CLIENTS_FILE);
-  if (process.env.ERGO_BRIDGE_RESOURCES) candidates.push(path.join(process.env.ERGO_BRIDGE_RESOURCES, 'oauth-clients.json'));
-  if (process.env.ERGO_BRIDGE_HOME) candidates.push(path.join(process.env.ERGO_BRIDGE_HOME, 'config', 'oauth-clients.json'));
+  if (process.env.BERN_OAUTH_CLIENTS_FILE) candidates.push(process.env.BERN_OAUTH_CLIENTS_FILE);
+  if (process.env.BERN_BRIDGE_RESOURCES) candidates.push(path.join(process.env.BERN_BRIDGE_RESOURCES, 'oauth-clients.json'));
+  if (process.env.BERN_BRIDGE_HOME) candidates.push(path.join(process.env.BERN_BRIDGE_HOME, 'config', 'oauth-clients.json'));
   for (const file of candidates) {
     try {
       if (!fsSync.existsSync(file)) continue;

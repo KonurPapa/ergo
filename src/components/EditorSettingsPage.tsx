@@ -1,5 +1,5 @@
 /**
- * Settings › Editor: which app opens files and diffs from Ergo (file paths in briefs, notes and agent output; a run's
+ * Settings › Editor: which app opens files and diffs from Bern (file paths in briefs, notes and agent output; a run's
  * changed files). Kept in the user's preferences and sent with each open request; the bridge runs the editor.
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react';

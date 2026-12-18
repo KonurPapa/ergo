@@ -3,7 +3,7 @@
  *
  * Every source file is split into 30-line sections. Each section gets a keyword index (BM25, always current: it is
  * rebuilt the moment a changed file is re-read) and a MiniLM embedding (the memory model, computed in the background
- * at the lowest queue priority). A search ranks sections by both and fuses the rankings. Measured on real Ergo tasks:
+ * at the lowest queue priority). A search ranks sections by both and fuses the rankings. Measured on real Bern tasks:
  * 86-87% of the files an agent ended up editing are in the top 10; file names alone reach 22-28%.
  *
  * Staying current: a recursive file watcher queues changed files; after a short quiet period each one is re-read and
@@ -61,7 +61,7 @@ const GAMEDEV_EXT = /\.(gd|tscn|tres|shader|gdshader|glsl|hlsl|wgsl|unity|prefab
 const NOTEBOOKS_EXT = /\.ipynb$/i;
 const RESEARCH_EXT = /\.(tex|bib|rmd|qmd|csv)$/i;
 export const DEFAULT_INDEX_PRESETS: IndexPreset[] = ['code', 'configs', 'docs'];
-export const SKIP_DIR = /(^|\/)(node_modules|\.git|dist|build|out|\.next|\.nuxt|\.output|coverage|vendor|target|__pycache__|\.venv|venv|env|\.ergo|\.cache|\.turbo|\.svelte-kit|\.parcel-cache|\.gradle|Pods|DerivedData|bower_components)(\/|$)/;
+export const SKIP_DIR = /(^|\/)(node_modules|\.git|dist|build|out|\.next|\.nuxt|\.output|coverage|vendor|target|__pycache__|\.venv|venv|env|\.bern|\.cache|\.turbo|\.svelte-kit|\.parcel-cache|\.gradle|Pods|DerivedData|bower_components)(\/|$)/;
 const SKIP_FILE = /(\.min\.(js|css)|\.map|\.bundle\.js|\.chunk\.js|-lock\.\w+|\.lock)$/i;
 
 export interface CodeIndexRootConfig {
@@ -183,7 +183,7 @@ function compilePatternRegex(rawLine: string): { negated: boolean; test: (rel: s
   }
 }
 
-/** Compiles positive gitignore-style glob patterns (`.ergoignore` or per-root excludePatterns) into matchers. */
+/** Compiles positive gitignore-style glob patterns (`.bernignore` or per-root excludePatterns) into matchers. */
 export function compileIgnorePatterns(patterns: string[]): Array<(rel: string) => boolean> {
   const matchers: Array<(rel: string) => boolean> = [];
   for (const rawLine of patterns) {
@@ -194,7 +194,7 @@ export function compileIgnorePatterns(patterns: string[]): Array<(rel: string) =
 }
 
 /**
- * Compiles ordered `.ergoignore` rules including `!` negation overrides (e.g. `vendor/**` + `!vendor/keep/**`).
+ * Compiles ordered `.bernignore` rules including `!` negation overrides (e.g. `vendor/**` + `!vendor/keep/**`).
  */
 export function createIgnoreMatcher(patterns: string[]): (rel: string) => boolean {
   const rules = patterns.map(compilePatternRegex).filter((r): r is NonNullable<typeof r> => r !== null);
@@ -237,9 +237,9 @@ export function detectAutoPresets(rootDir: string, explicitPresets?: IndexPreset
   return Array.from(out);
 }
 
-export function loadErgoIgnorePatterns(rootDir: string): string[] {
+export function loadBernIgnorePatterns(rootDir: string): string[] {
   try {
-    const raw = fsSync.readFileSync(path.join(rootDir, '.ergoignore'), 'utf8');
+    const raw = fsSync.readFileSync(path.join(rootDir, '.bernignore'), 'utf8');
     return raw.split(/\r?\n/);
   } catch {
     return [];
@@ -346,7 +346,7 @@ export class CodeIndex {
   }
 
   private refreshIgnoreMatchers(): void {
-    const filePatterns = loadErgoIgnorePatterns(this.root);
+    const filePatterns = loadBernIgnorePatterns(this.root);
     const rootPatterns = Array.isArray(this.excludePatterns) ? this.excludePatterns : [];
     this.ignoreMatcher = createIgnoreMatcher([...filePatterns, ...rootPatterns]);
     this.resolvedPresets = detectAutoPresets(this.root, this.indexPresets);
@@ -598,7 +598,7 @@ export class CodeIndex {
       this.watcher = fsSync.watch(this.root, { recursive: true, persistent: false }, (_event, filename) => {
         if (!filename) return;
         const rel = filename.toString().split(path.sep).join('/');
-        if (rel === '.git/HEAD' || rel.endsWith('/.gitignore') || rel === '.gitignore' || rel === '.ergoignore' || rel.endsWith('/.ergoignore')) {
+        if (rel === '.git/HEAD' || rel.endsWith('/.gitignore') || rel === '.gitignore' || rel === '.bernignore' || rel.endsWith('/.bernignore')) {
           this.refreshIgnoreMatchers();
           void this.rescan(); // branch switch / pull / ignore rules: compare everything
           return;

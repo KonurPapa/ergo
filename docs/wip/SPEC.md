@@ -1,7 +1,7 @@
-# Ergo task-run fix — implementation spec (shared contract)
+# Bern task-run fix — implementation spec (shared contract)
 
 Diagnosis files (READ the ones relevant to you; they contain verified file:line root causes and real PTY findings):
-`/tmp/claude-1000/-home-konur-Documents-Ergo/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad/diag-*.md`
+`/tmp/claude-1000/-home-konur-Documents-Bern/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad/diag-*.md`
 (overview, approvals, approval-prompt-text, completion-log, per-agent-terminals, architecture).
 Real Claude Code 2.1.296 PTY captures from the investigation are in the same scratchpad dir
 (`claude_raw.txt`, `claude_chunks.json`, plus codex/gemini chunk files) — use them as test fixtures.
@@ -17,7 +17,7 @@ Real Claude Code 2.1.296 PTY captures from the investigation are in the same scr
 - **App owns agent PTY lifecycle.** App launches every agent via `POST /api/pty/spawn` (see `src/lib/cliRunClient.ts`, already written). Terminal views (AgentTerminal in Steps, CliAgentNotesBridge in Notes) only ATTACH by `sessionId = SpawnedSession.ptySessionId`. The legacy WS `spawn` message stays supported (login/onboarding modals use it) but task runs don't use it.
 - **One PTY per agent.** Session ids: `${taskId}::manager`, `${taskId}::worker::${pieceId}`, `${taskId}::qa` (`agentSessionId()` in cliRunClient). All agents of one run share a `runId` (`${taskId}-${Date.now().toString(36)}`).
 - **The bridge (server) is the source of truth for prompts.** It keeps a VT screen per session (rendered screen, not the stripped byte log), detects prompts on the rendered rows, auto-approves when the session's permission level is `bypass`, applies live permission changes, and watches signal files. It reports everything on WS (to attached views) and on a global SSE stream `/api/pty/events` (to App).
-- **File-based signals, not stdout sentinels.** Agents write milestone files into `<cwd>/.ergo/runs/<runId>/` (the bridge creates the dir and a `.ergo/.gitignore` containing `*`). The bridge polls them. Formats:
+- **File-based signals, not stdout sentinels.** Agents write milestone files into `<cwd>/.bern/runs/<runId>/` (the bridge creates the dir and a `.bern/.gitignore` containing `*`). The bridge polls them. Formats:
   - manager → `delegate.json`: `{"workers":[{"id":"W1","title":"…","instructions":"…","files":["src/a.ts"]}]}` → signal `delegate`
   - manager → `completion.md`: markdown with sections `**Completed Work & Created Files:**`, `**Verification:**`, `**Human Review Required:**` → signal `complete` (may be rewritten after a verifier FAIL → a new signal each time mtime changes)
   - worker → `worker-<pieceId>.md`: what it did / files touched / anything left → signal `worker-done`
@@ -59,9 +59,9 @@ export function isBypassAcceptanceDialog(prompt: CliDetectedPrompt): boolean;   
 export function promptSummary(prompt: CliDetectedPrompt): string; // targetCommand || toolLabel+detail || question, one line, ≤200 chars
 ```
 
-## Bridge protocol (vite.config.ts, ergo-pty plugin) — BRIDGE implementer
+## Bridge protocol (vite.config.ts, bern-pty plugin) — BRIDGE implementer
 REST (all behind `guardBridgeRequest`):
-- `POST /api/pty/spawn` body = `SpawnAgentRequest` → `SpawnAgentResponse`. Kills an existing session with the same id first (remember as ended). Creates run dir + `.ergo/.gitignore` (`*`). Spawns PTY (keep existing claude `syncClaudeConfig` + `--settings` handling and the agy flag cleanup — factor the spawn code into one function shared with the WS spawn path). Broadcasts SSE `spawned`.
+- `POST /api/pty/spawn` body = `SpawnAgentRequest` → `SpawnAgentResponse`. Kills an existing session with the same id first (remember as ended). Creates run dir + `.bern/.gitignore` (`*`). Spawns PTY (keep existing claude `syncClaudeConfig` + `--settings` handling and the agy flag cleanup — factor the spawn code into one function shared with the WS spawn path). Broadcasts SSE `spawned`.
 - `POST /api/pty/input {sessionId, data}` → writes to PTY.
 - `POST /api/pty/kill` `{sessionId}` kills exactly that session; `{taskId}` (no sessionId) kills EVERY session whose `String(taskId)` matches (plus a legacy session keyed by the bare taskId). Ended sessions keep meta (incl. exitCode, role, label, runId, buffer) in `endedPtySessions`; raise that cap to ~100.
 - `POST /api/pty/policy {permissionLevel, sessionId? | taskId? | all?}` → `{success, results: PolicyResult[]}`; also SSE `policy` per session.
@@ -82,7 +82,7 @@ Per-session intelligence:
   - gemini: Ctrl+Y (`\x19`) toggles YOLO; verify via footer /YOLO/i. `live` / fallback as above.
   - others: `bypass` → `auto-approve-only`; other levels → `restart-required` when different from the launch level, else `unchanged`.
 - Signal watcher: per active session poll every 1.5 s (and once at exit/kill): manager → `delegate.json`, `completion.md`; worker → `worker-<pieceId>.md`; verifier → `qa.md`. Emit when mtime > last emitted mtime, mtime ≥ startedAt − 2 s, file non-empty, and mtime is ≥ 400 ms old (finished writing). `delegate.json` must parse as JSON (else wait for next poll). Content capped at 64 KB. Keep latest per file in `session.signals` for `/api/pty/sessions`.
-- The project file watcher (`broadcastFileChange`) must IGNORE any path containing `/.ergo/`.
+- The project file watcher (`broadcastFileChange`) must IGNORE any path containing `/.bern/`.
 - Exit: SSE `exit` + WS `exit` (existing).
 
 ## CLI launch flags & prompts (src/lib/cliAgents.ts) — CLIENT-LIB implementer
@@ -100,7 +100,7 @@ export function buildWorkersDoneMessage(results: Array<{ pieceId: string; title:
 export function buildVerifierFailMessage(verifierFileRel: string, attempt: number, maxRetries: number): string;                        // ONE line
 export function parseDelegatePlan(json: string, maxWorkers: number): CliWorkerPiece[];  // validates, sanitizes ids to /^[A-Za-z0-9_-]{1,12}$/, drops invalid, caps count at 8
 ```
-  Manager prompt: existing task content (buildTaskCliPrompt body) + run protocol: optional delegation (only for clearly separable pieces with DISJOINT file sets; ≤ maxWorkers; write delegate.json then stop and wait — Ergo will type a message when workers finish; never edit workers' files meanwhile), final step: write completion.md (format above) as the LAST action after verifying. If verifierEnabled, mention a verifier will check the work and may send findings to fix, after which it must rewrite completion.md. Keep `buildTaskCliPrompt` exported (wrapper) for compatibility.
+  Manager prompt: existing task content (buildTaskCliPrompt body) + run protocol: optional delegation (only for clearly separable pieces with DISJOINT file sets; ≤ maxWorkers; write delegate.json then stop and wait — Bern will type a message when workers finish; never edit workers' files meanwhile), final step: write completion.md (format above) as the LAST action after verifying. If verifierEnabled, mention a verifier will check the work and may send findings to fix, after which it must rewrite completion.md. Keep `buildTaskCliPrompt` exported (wrapper) for compatibility.
   Worker prompt: only its piece, only listed files, no delegation, write worker-<id>.md as last action.
   verifier prompt: verify, do NOT implement fixes; run tests/build/lint as appropriate; check acceptance criteria (Gherkin if present) and the completion record; write qa.md with VERDICT line first.
 
@@ -108,7 +108,7 @@ export function parseDelegatePlan(json: string, maxWorkers: number): CliWorkerPi
 - `executeTaskWithAi` options gain optional `getPermissionLevel?: () => PermissionLevel`; `ctx.getPermissionLevel()` used by toolExecutor on every call AND re-checked inside the permission lock before prompting (allow → run without prompt; plan/block → refuse). Headless CLI providers (`providerLoop.ts` → `/api/cli/execute`) send the live level each round.
 - `agentPipeline/index.ts` abort/error branches keep the Summary-generated overview instead of restoring the pre-run one.
 - toolExecutor: populate `diffPreview` for edit_file (−old/+new, ≤40 lines) and write_file (first ≤40 lines). Read-only command detection: allow `2>&1`, `>/dev/null`, and `&&`/`;` chains where every part is read-only.
-- ExecutionSettingsBar copy: changes apply immediately to running agents (for CLIs that can't switch live, Ergo says so).
+- ExecutionSettingsBar copy: changes apply immediately to running agents (for CLIs that can't switch live, Bern says so).
 
 ## App orchestration — APP implementer (`src/App.tsx` + new `src/hooks/useCliAgentRuns.ts`)
 - `agentPipelineOptionsRef` (kept in sync synchronously by a wrapper setter passed to BriefPane/SettingsModal). Read the ref (not the closure) when launching; pass `getPermissionLevel` to executeTaskWithAi. On permissionLevel change: `applyPermissionPolicy(level)` for all sessions; toast listing sessions with `restart-required`; for pipeline pending permission prompts: switching to bypass resolves them all as approved, switching to plan rejects them.

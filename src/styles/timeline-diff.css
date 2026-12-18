@@ -1,7 +1,7 @@
 /* ──────────────────────────────────────────────────────────────────────────
    Phase 1: Vertical Checkpoint Timeline (RunTimelineView), In-App Visual Diff
    Viewer (VisualDiffModal / InlineDiffView), and Dedicated Terminal View.
-   Built strictly on Ergo's /public/design/ergo-design/ tokens.
+   Built strictly on Bern's /public/design/bern-design/ tokens.
    ────────────────────────────────────────────────────────────────────────── */
 
 /* ── Runs tab: Timeline & Terminal wrappers ── */

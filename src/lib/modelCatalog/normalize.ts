@@ -4,7 +4,7 @@
  * stripping). Keep it free of browser- and Node-specific APIs, and of non-erasable TypeScript syntax.
  *
  * - `normalizeLiteLlmPrices` turns LiteLLM's public price list into `CatalogModel`s.
- * - `parseArtificialAnalysisRows` keeps the fields Ergo uses from Artificial Analysis' `/data/llms/models`.
+ * - `parseArtificialAnalysisRows` keeps the fields Bern uses from Artificial Analysis' `/data/llms/models`.
  * - `attachBenchmarks` matches those rows to catalog ids.
  */
 import type { BenchmarkScores, CatalogModel, CatalogProvider } from './types.ts';
@@ -14,7 +14,7 @@ export const CATALOG_NORMALIZER_VERSION = 2;
 
 // ─── Prices (LiteLLM) ───────────────────────────────────────────────────────
 
-/** LiteLLM `litellm_provider` → Ergo provider, and the key prefix LiteLLM puts on that provider's ids. */
+/** LiteLLM `litellm_provider` → Bern provider, and the key prefix LiteLLM puts on that provider's ids. */
 const LITELLM_PROVIDERS: Record<string, { provider: CatalogProvider; prefix: string }> = {
   anthropic: { provider: 'anthropic', prefix: '' },
   openai: { provider: 'openai', prefix: '' },
@@ -128,7 +128,7 @@ export function sanitizeCatalogModel(raw: unknown): CatalogModel | null {
 
 // ─── Benchmarks (Artificial Analysis) ───────────────────────────────────────
 
-/** One Artificial Analysis model row, reduced to what Ergo uses (this is what the bridge caches; never the key). */
+/** One Artificial Analysis model row, reduced to what Bern uses (this is what the bridge caches; never the key). */
 export interface AaBenchmarkRow {
   name: string;
   slug: string;

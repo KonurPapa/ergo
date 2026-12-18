@@ -32,7 +32,7 @@ export interface TaskItem {
   sourceFileName?: string; // e.g. "TODO.md", "BACKLOG.md"
   totalUsage?: TokenUsage; // Running or final token accounting for this task
   sourceLine?: number; // 0-based line of this task in the markdown it was parsed from
-  /** The line's hidden `<!-- ergo:… -->` anchor (taskAnchors.ts); the task id is built from it. */
+  /** The line's hidden `<!-- bern:… -->` anchor (taskAnchors.ts); the task id is built from it. */
   anchorId?: string;
   /** Optional inline metadata parsed non-destructively from task text (!urgent/!high/!low, @owner, due:YYYY-MM-DD, #tag). */
   priority?: 'urgent' | 'high' | 'low';
@@ -325,7 +325,7 @@ export interface AgentModelConfig {
 }
 
 /**
- * When agents compact their conversation: Ergo's API / Ollama loops, rotated Codex / Gemini CLI workers, and Claude
+ * When agents compact their conversation: Bern's API / Ollama loops, rotated Codex / Gemini CLI workers, and Claude
  * Code's own auto-compaction trigger. auto: at `tokens`, else the default (compaction.ts) · off: never.
  * 'manual' is the older "custom size" mode, read as auto with `tokens`.
  */
@@ -333,7 +333,7 @@ export interface ContextCompactionSetting {
   mode: 'auto' | 'manual' | 'off';
   /** Compact once the conversation reaches this many tokens (absent: the default). */
   tokens?: number;
-  /** The model's context window when Ergo can't look it up (custom / local models). Ollama also runs with it as num_ctx. */
+  /** The model's context window when Bern can't look it up (custom / local models). Ollama also runs with it as num_ctx. */
   windowTokens?: number;
 }
 
@@ -462,7 +462,7 @@ export interface ProjectData {
   swimLanes?: SwimLaneDoc[];
   /**
    * The project's own Allowed Folders (projects/<id>/project.json). When set, its agents may use only these (plus
-   * Ergo's storage) and start in the first one; otherwise they use the folders allowed for every project.
+   * Bern's storage) and start in the first one; otherwise they use the folders allowed for every project.
    */
   folders?: McpRootBoundary[];
 }
@@ -683,7 +683,7 @@ export interface ExecutionStep {
   baselineContext?: AssembledBaselineContext;
   /** Timeline cycle this step belongs to (AgentContextItem.thread): 0 or unset = the run, n = follow-up n. */
   cycle?: number;
-  /** Recorded checkpoint id for this step (under .ergo/runs/<runId>/checkpoints.json). */
+  /** Recorded checkpoint id for this step (under .bern/runs/<runId>/checkpoints.json). */
   checkpointId?: string;
   /** Recorded git tree hash at this checkpoint, when the workspace is a git repo. */
   checkpointTree?: string;
@@ -726,8 +726,8 @@ export type RootFolderStatus = 'connected' | 'needs_permission' | 'disconnected'
 export interface FolderMetadata {
   name: string;
   path?: string;
-  storageDirectory?: string; // e.g. "~/.ergo"
-  resolvedPath?: string; // e.g. "/home/user/.ergo"
+  storageDirectory?: string; // e.g. "~/.bern"
+  resolvedPath?: string; // e.g. "/home/user/.bern"
   status: RootFolderStatus;
   mode: 'file_system_api' | 'server_api' | 'local_fallback';
   lastSyncedAt?: string;
@@ -745,7 +745,7 @@ export interface AppSettings {
   autosaveDelaySec: number;
   autosaveEnabled: boolean;
   theme?: 'light' | 'dark';
-  storageDirectory?: string; // default: "~/.ergo"
+  storageDirectory?: string; // default: "~/.bern"
   lastOpenedAt?: string;
   hasCompletedOnboarding?: boolean;
   /** Agent execution pipeline tuning (concurrency, verifier retries, tool rounds). */
@@ -819,7 +819,7 @@ export interface CliAgentSetup {
   createdAt?: string;
 }
 
-/** User-configured CLI agent that Ergo will spawn in a PTY. */
+/** User-configured CLI agent that Bern will spawn in a PTY. */
 export interface CliAgentConfig {
   id?: string;
   name?: string;
@@ -898,7 +898,7 @@ export interface SpawnedSession {
   pieceId?: string;
   /** Bridge PTY key for this agent: `${taskId}::manager`, `${taskId}::worker::W2`, `${taskId}::qa`. */
   ptySessionId: string;
-  /** Shared by every agent of one task run; signal files live in `<cwd>/.ergo/runs/<runId>/`. */
+  /** Shared by every agent of one task run; signal files live in `<cwd>/.bern/runs/<runId>/`. */
   runId: string;
   status: AgentSessionStatus;
   /** Permission level the session is currently running under. */
@@ -954,7 +954,7 @@ export interface TaskRating {
   source: 'overview' | 'tiny' | 'heuristic';
 }
 
-/** Auto: Ergo picks each stage's model per task. Manual: the per-stage models set in the AI profile. */
+/** Auto: Bern picks each stage's model per task. Manual: the per-stage models set in the AI profile. */
 export type ModelSelectionMode = 'auto' | 'manual';
 
 /**

@@ -1,5 +1,5 @@
 /**
- * The contract between the Ergo web app and the user's local bridge. Both are built from this repository, so each
+ * The contract between the Bern web app and the user's local bridge. Both are built from this repository, so each
  * knows the protocol it was built with: the bridge reports its own on every connection check (`bridge` in
  * GET /api/storage/config), and the web app asks for an update when the bridge is older than MIN_BRIDGE_PROTOCOL.
  *
@@ -31,7 +31,7 @@
  *  9 — editor deep links: /api/files/open takes `ide` (Settings › Editor), `column`, `projectId` and `root` (relative
  *      paths resolve against the task's folders; only files inside the project's Allowed Folders open), plus
  *      /api/ide/detect, /api/git/run-changes (files a run changed since its first agent started, recorded in
- *      `.ergo/runs/<runId>/git-base.json`) and /api/files/diff (a run's change to one file as a diff in the editor).
+ *      `.bern/runs/<runId>/git-base.json`) and /api/files/diff (a run's change to one file as a diff in the editor).
  *      Optional: with an older bridge paths still open (in its auto-detected editor) but runs list no changed files.
  * 10 — in-app visual diff & checkpoint rollback: /api/git/run-diff (unified diff payload), /api/git/revert-file,
  *      /api/git/revert-run, /api/git/checkpoint and /api/git/checkpoints (per-step tree snapshots and 1-click revert).
@@ -108,9 +108,9 @@ export interface BridgeProblem {
 
 export interface BridgeInfo {
   protocol: number;
-  /** The installed Ergo Bridge app's version; 'source' when it runs from a checkout (`npm run dev` / `npm run bridge`). */
+  /** The installed Bern Bridge app's version; 'source' when it runs from a checkout (`npm run dev` / `npm run bridge`). */
   version: string;
-  /** desktop: the Ergo Bridge app, which updates itself. source: a checkout, updated with git pull + restart. */
+  /** desktop: the Bern Bridge app, which updates itself. source: a checkout, updated with git pull + restart. */
   kind: 'desktop' | 'source';
   update?: BridgeUpdateState;
   /** Protocol 8+: always present, empty when the bridge works. Missing from older bridges. */

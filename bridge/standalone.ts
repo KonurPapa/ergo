@@ -1,16 +1,16 @@
 /**
- * Runs Ergo's device bridge without Vite: the plugins `npm run dev` loads (bridge/plugins.ts) on a plain Node HTTP
- * server. The Ergo Bridge desktop app (desktop/) runs this; so does `npm run bridge` from a checkout.
+ * Runs Bern's device bridge without Vite: the plugins `npm run dev` loads (bridge/plugins.ts) on a plain Node HTTP
+ * server. The Bern Bridge desktop app (desktop/) runs this; so does `npm run bridge` from a checkout.
  */
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import net from 'node:net';
 import {
   HOSTED_APP_ORIGINS,
-  ergoFileSystemPlugin,
-  ergoLocalModelPlugin,
-  ergoMemoryPlugin,
-  ergoModelCatalogPlugin,
-  ergoPtyPlugin,
+  bernFileSystemPlugin,
+  bernLocalModelPlugin,
+  bernMemoryPlugin,
+  bernModelCatalogPlugin,
+  bernPtyPlugin,
 } from './plugins.ts';
 
 /** The ports the hosted app probes, in its order (FALLBACK_BRIDGE_PORTS in src/lib/bridgeClient.ts). */
@@ -44,7 +44,7 @@ function createServerShim() {
 }
 
 function sendError(res: ServerResponse, err: unknown) {
-  console.error('[Ergo Bridge] Request failed:', err);
+  console.error('[Bern Bridge] Request failed:', err);
   if (res.headersSent) return void res.end();
   res.statusCode = 500;
   res.setHeader('Content-Type', 'application/json');
@@ -58,12 +58,12 @@ function statusPage(req: IncomingMessage, res: ServerResponse) {
     res.setHeader('Content-Type', 'application/json');
     return void res.end(JSON.stringify({ error: 'Not found' }));
   }
-  const ergoUrl = HOSTED_APP_ORIGINS[0];
+  const bernUrl = HOSTED_APP_ORIGINS[0];
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.end(`<!doctype html><meta charset="utf-8"><title>Ergo Bridge</title>
+  res.end(`<!doctype html><meta charset="utf-8"><title>Bern Bridge</title>
 <body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5">
-<h1 style="font-size:1.3rem">Ergo Bridge is running</h1>
-<p>This computer is ready for Ergo. Go back to <a href="${ergoUrl}">${ergoUrl}</a>; it connects automatically.</p>
+<h1 style="font-size:1.3rem">Bern Bridge is running</h1>
+<p>This computer is ready for Bern. Go back to <a href="${bernUrl}">${bernUrl}</a>; it connects automatically.</p>
 </body>`);
 }
 
@@ -102,7 +102,7 @@ function closeServer(server: http.Server): Promise<void> {
 /** Starts the bridge on the first port in `ports` that is free on both loopback addresses. */
 export async function startBridge(ports: number[] = BRIDGE_PORTS): Promise<RunningBridge> {
   const shim = createServerShim();
-  for (const plugin of [ergoFileSystemPlugin(), ergoPtyPlugin(), ergoMemoryPlugin(), ergoLocalModelPlugin(), ergoModelCatalogPlugin()]) {
+  for (const plugin of [bernFileSystemPlugin(), bernPtyPlugin(), bernMemoryPlugin(), bernLocalModelPlugin(), bernModelCatalogPlugin()]) {
     const hook = plugin.configureServer;
     const handler = typeof hook === 'function' ? hook : hook?.handler;
     // The plugins only touch `middlewares` and `httpServer`, which the shim provides.
@@ -118,7 +118,7 @@ export async function startBridge(ports: number[] = BRIDGE_PORTS): Promise<Runni
     }
   }
   if (port === undefined) {
-    throw new Error(`Every port Ergo looks for its bridge on is taken: ${ports.join(', ')}. Close whatever uses them and restart.`);
+    throw new Error(`Every port Bern looks for its bridge on is taken: ${ports.join(', ')}. Close whatever uses them and restart.`);
   }
 
   // The plugins hook 'listening', 'upgrade' and 'close' on the primary server; the IPv6 one just forwards to it.

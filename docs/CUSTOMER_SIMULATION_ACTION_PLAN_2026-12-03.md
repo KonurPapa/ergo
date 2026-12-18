@@ -1,4 +1,4 @@
-# Ergo Critical Customer Simulation & Action Plan (Post-Hardening Re-Evaluation)
+# Bern Critical Customer Simulation & Action Plan (Post-Hardening Re-Evaluation)
 
 **Date:** 2026-12-03  
 **Mode:** Re-evaluation (`2026-11-29` baseline follow-up after Steps 1–8 engineering hardening)  
@@ -12,9 +12,9 @@
 - **Median Score:** **5.75 / 10**
 - **Willingness to Pay (Strict `Yes`):** **20% (4 / 20)** · **Conditional:** **30% (6 / 20)** · **No:** **50% (10 / 20)**
 
-Between 2026-11-29 and 2026-12-03, Ergo closed almost every high-severity **engineering, security, cost-control, and offline-reliability** defect uncovered in prior audits: Bridge endpoints and WebSocket `/api/pty` are now protected by constant-time Bearer token auth (`bridge/plugins.ts`, `src/lib/bridgeClient.ts`, `desktop/src/main.ts`); secret paths and deny policies share one zero-Node source of truth (`src/lib/secretPaths.ts`, `src/lib/commandPolicy.ts`) enforced across both agent tool execution and MCP `run_command`; Air-Gap mode synchronizes directly to the Bridge (`POST /api/config/air-gap`) and disables remote embedding downloads and external CDN imports; scheduled jobs run headlessly even with zero open browser tabs (`bridge/scheduler.ts`); Split-view supports per-hunk revert alongside a new Visual Image Diff (`VisualDiffModal.tsx`); and five core SaaS MCP connectors (`mcp-slack`, `mcp-notion`, `mcp-gcal`, `mcp-salesforce`, `mcp-zapier`) now run real REST operations instead of placeholders.
+Between 2026-11-29 and 2026-12-03, Bern closed almost every high-severity **engineering, security, cost-control, and offline-reliability** defect uncovered in prior audits: Bridge endpoints and WebSocket `/api/pty` are now protected by constant-time Bearer token auth (`bridge/plugins.ts`, `src/lib/bridgeClient.ts`, `desktop/src/main.ts`); secret paths and deny policies share one zero-Node source of truth (`src/lib/secretPaths.ts`, `src/lib/commandPolicy.ts`) enforced across both agent tool execution and MCP `run_command`; Air-Gap mode synchronizes directly to the Bridge (`POST /api/config/air-gap`) and disables remote embedding downloads and external CDN imports; scheduled jobs run headlessly even with zero open browser tabs (`bridge/scheduler.ts`); Split-view supports per-hunk revert alongside a new Visual Image Diff (`VisualDiffModal.tsx`); and five core SaaS MCP connectors (`mcp-slack`, `mcp-notion`, `mcp-gcal`, `mcp-salesforce`, `mcp-zapier`) now run real REST operations instead of placeholders.
 
-However, Ergo's overall score remains bounded near **5.88 / 10** by **structural product ceilings** that cannot be patched cleanly in single-turn utility PRs: a single-player local-first architecture (zero team/cloud sync, RBAC, or SSO), developer-centric onboarding and OAuth configuration (`ERGO_OAUTH_CLIENT_ID_*` / API key pasting), and missing domain-native workflows for legal redlining, `.parquet`/DuckDB analytics, and cross-lane keyboard Kanban workflows.
+However, Bern's overall score remains bounded near **5.88 / 10** by **structural product ceilings** that cannot be patched cleanly in single-turn utility PRs: a single-player local-first architecture (zero team/cloud sync, RBAC, or SSO), developer-centric onboarding and OAuth configuration (`BERN_OAUTH_CLIENT_ID_*` / API key pasting), and missing domain-native workflows for legal redlining, `.parquet`/DuckDB analytics, and cross-lane keyboard Kanban workflows.
 
 ### Cohort Scoreboard
 
@@ -36,15 +36,15 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 | 14 | Raj Patel | Financial / Business Analyst | Moderate | Multi-sheet `.xlsx` tables & Salesforce SOQL reports | 5.1 | No | Read-only Excel extraction (cannot write/update formulas/workbooks); Salesforce requires manual endpoint+token |
 | 15 | Sora Takahashi | UX / UI Designer | Moderate | Visual Image Diff + responsive device preview | 6.2 | Conditional (\$15/mo) | Sandboxed preview iframe blocks click-to-inspect DOM editing; Figma requires custom PKCE client ID |
 | 16 | Jordan Blake | Sales / Account Executive | Low | Salesforce + Slack + Zapier pipeline prep | 4.4 | No | Desktop Bridge + developer OAuth modal too heavy; no HubSpot/Gmail Chrome sidebar |
-| 17 | Samir Haddad | IT Admin / Helpdesk Lead | High | Policy-locked `run_command`, Jira/Slack & CSV logs | 5.4 | No | `.ergo/config/settings.json` is user-editable (no MDM/GPO policy lock or Okta SCIM) |
+| 17 | Samir Haddad | IT Admin / Helpdesk Lead | High | Policy-locked `run_command`, Jira/Slack & CSV logs | 5.4 | No | `.bern/config/settings.json` is user-editable (no MDM/GPO policy lock or Okta SCIM) |
 | 18 | Gideon Brooks | Enterprise CISO Evaluator | High | Air-gap guarantees, auth boundary & compliance check | 5.5 | No | No SSO/SAML/RBAC, no SOC 2 Type II, no centralized SIEM forwarding |
 | 19 | Nora Lindqvist | Accessibility Power User | High | Keyboard-driven board, timeline pause & dialogs | 5.8 | Conditional (\$15/mo) | `⌥↑`/`⌥↓` moves cards within lane only (no keyboard cross-lane move); no shortcut palette or axe E2E suite |
 | 20 | Kieran Wolfe | Air-Gapped / Privacy Purist | Expert | Zero-egress local execution + encrypted local storage | 7.8 | Yes (\$20/mo) | Offline semantic embeddings assume pre-cached HF ONNX weights; default 0.5B model requires separate 14B+ Ollama setup |
 
 ### Top 5 Systemic Friction Clusters Across the Cohort
 
-1. **Single-Player Local-First Ceiling (Affects PM, EM, CISO, IT Admin, EA, Sales — 6/20 personas):** Ergo stores state locally in Markdown and `<storageDir>` files with zero team sync, shared boards, RBAC, SSO/SAML, or centrally managed MDM settings lock. Even with accurate cross-project spend rollups (`ProjectUsagePanel.tsx`), managers cannot aggregate spend or progress across a team.
-2. **Non-Developer Onboarding & OAuth Credential Wall (Affects EA, Sales, Legal, Junior Dev, Designer, PM — 6/20 personas):** While `OAuthConnectModal.tsx` now honestly hides fake 1-click claims when `pkceCapabilities` lacks a bundled client ID, business users still hit a wall needing custom OAuth app credentials (`ERGO_OAUTH_CLIENT_ID_*`), API keys, or Salesforce instance URLs plus Bridge installation before doing basic SaaS work.
+1. **Single-Player Local-First Ceiling (Affects PM, EM, CISO, IT Admin, EA, Sales — 6/20 personas):** Bern stores state locally in Markdown and `<storageDir>` files with zero team sync, shared boards, RBAC, SSO/SAML, or centrally managed MDM settings lock. Even with accurate cross-project spend rollups (`ProjectUsagePanel.tsx`), managers cannot aggregate spend or progress across a team.
+2. **Non-Developer Onboarding & OAuth Credential Wall (Affects EA, Sales, Legal, Junior Dev, Designer, PM — 6/20 personas):** While `OAuthConnectModal.tsx` now honestly hides fake 1-click claims when `pkceCapabilities` lacks a bundled client ID, business users still hit a wall needing custom OAuth app credentials (`BERN_OAUTH_CLIENT_ID_*`), API keys, or Salesforce instance URLs plus Bridge installation before doing basic SaaS work.
 3. **Domain File & Workflow Gaps Beyond Software/Web (Affects ML, Legal, Finance, Writer, Academic — 5/20 personas):** `bridge/docParser.ts` handles `.pdf`, `.docx`, `.xlsx`, `.xls`, `.csv`, and `.tsv`, but throws on `.parquet`, truncates PDFs at `DEFAULT_MAX_CHARS = 30_000` (max `200_000`), caps default table rows at `100` (`1_000` max), extracts `.docx` via `mammoth.extractRawText` (losing Track Changes/redlines), and offers no write-back to `.xlsx`/`.docx`.
 4. **No Native Cloud Sandbox / Remote Host Execution (Affects Vibe Coder, Staff Eng, SRE, ML Eng — 4/20 personas):** Power engineers want SSH/DevContainer remote Bridge execution for beefy cloud/GPU boxes; solo builders and juniors want zero-setup hosted trials without installing a Bridge or managing CLI logins.
 5. **Discoverability & Keyboard Completeness in Kanban / Shortcuts (Affects A11y, PM, Junior Dev — 3/20 personas):** `parseInlineTaskMetadata` parses priority, owner, due date, and tags, yet `KanbanBoard.tsx` still lacks board filtering/search chips, a global shortcut modal, and keyboard cross-lane transfer (`⌥↑`/`⌥↓` only reorders within a column).
@@ -54,7 +54,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ## 2. Simulated 1-Week Customer Trials
 
 ### 1. Maya Lin — Senior Staff Engineer (`codebase`)
-- **Day 1–2:** Connects local Claude subscription and tests `codeIndex.ts` on a monorepo with generated protobufs and `.ergoignore` `!` negation rules; `createIgnoreMatcher` cleanly re-includes selected generated interfaces while ignoring `dist/`. Checks `npm test` (`43/43` pass) directly in the repo.
+- **Day 1–2:** Connects local Claude subscription and tests `codeIndex.ts` on a monorepo with generated protobufs and `.bernignore` `!` negation rules; `createIgnoreMatcher` cleanly re-includes selected generated interfaces while ignoring `dist/`. Checks `npm test` (`43/43` pass) directly in the repo.
 - **Day 3–4:** Launches a 4-task parallel refactor via `BatchRunModal.tsx`; appreciates that `All at once` automatically checks `Isolated worktrees` (`setUseWorktree(true)`) and sets a hard `$12` batch spend cap (`batchBudgetRef`). Pauses an errant solo run directly from `RunTimelineView.tsx` to redirect it.
 - **Day 5–7:** Reviews diffs in `VisualDiffModal.tsx` Split mode and discards one noisy logging hunk cleanly via the new Split-mode hunk revert (`buildSplitRows` + `handleDiscardHunk`). Hits two real limits: parallel batches cannot toggle `Halt on failure` (`{!parallel && ...}` in `BatchRunModal.tsx`), and she cannot target her remote Linux build box over SSH. Also notes the `1,803.74 kB` Vite JS chunk during production builds.
 - **Score:** **7.5 / 10** · **Willingness to Pay:** **Yes (\$20/mo)**
@@ -78,7 +78,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ### 3. Devon Reyes — Indie Solo Founder / Vibe Coder (`product/web`)
 - **Day 1–2:** Spins up a landing page + Express dev server, opens `LivePreviewPane.tsx` across Mobile (`390px`), Tablet (`768px`), and Desktop viewports. Deliberately breaks an API call (`500`) and immediately sees the `window.fetch` failure logged cleanly in the Console drawer thanks to `CONSOLE_BRIDGE_SCRIPT` upgrades in `bridge/preview.ts`.
 - **Day 3–4:** Uses `RunTaskDialog.tsx` `Max spend ($)` (`\$2.00`) and `Isolated worktree` toggles for risky UI rewrites; catches an agent drifting into a weird layout mid-run and uses Pause/Resume in `RunTimelineView.tsx` to steer it back. Uses Image Diff slider in `VisualDiffModal.tsx` to compare updated hero icons.
-- **Day 5–7:** Still wishes Ergo included \$5 of hosted starter inference so he didn't have to paste an Anthropic/OpenAI key upfront during onboarding, and wants 1-click deploy MCP integration (Vercel/Cloudflare/Netlify).
+- **Day 5–7:** Still wishes Bern included \$5 of hosted starter inference so he didn't have to paste an Anthropic/OpenAI key upfront during onboarding, and wants 1-click deploy MCP integration (Vercel/Cloudflare/Netlify).
 - **Score:** **6.5 / 10** · **Willingness to Pay:** **Yes (\$15/mo)**
 - **Top 3 Friction Points:**
   1. Zero hosted starter trial or WebContainer browser sandbox — still requires local Bridge + BYOK API key or existing CLI plan.
@@ -99,14 +99,14 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 
 ### 5. Tariq Al-Mansoor — DevOps / SRE Engineer (`infra/ops`)
 - **Day 1–2:** Opens `ScheduleTaskModal.tsx`, toggles **Run headlessly on Bridge** (default `true`), sets a cron expression (`*/15 * * * *`), and closes all browser tabs. Inspects `<storageDir>/runs/scheduled/` later and sees `SchedulerService` (`bridge/scheduler.ts`) actually executed the due job via CLI (`executeScheduledJobHeadlessly`) and recorded history (`lastLogPath`).
-- **Day 3–4:** Configures `commandDenyPatterns` in `.ergo/config/settings.json` to block `terraform destroy` and `kubectl delete namespace`, verifying both the agent pipeline and MCP `run_command` reject them uniformly (`src/lib/commandPolicy.ts`).
-- **Day 5–7:** Wants to deploy Ergo Bridge headless inside an internal Linux container/VM (`ergo-bridge`), but finds no official `Dockerfile`, systemd unit generator, or webhook/PagerDuty/Datadog/Kubernetes MCP tools built in; scheduled failures only update local history instead of notifying Slack automatically.
+- **Day 3–4:** Configures `commandDenyPatterns` in `.bern/config/settings.json` to block `terraform destroy` and `kubectl delete namespace`, verifying both the agent pipeline and MCP `run_command` reject them uniformly (`src/lib/commandPolicy.ts`).
+- **Day 5–7:** Wants to deploy Bern Bridge headless inside an internal Linux container/VM (`bern-bridge`), but finds no official `Dockerfile`, systemd unit generator, or webhook/PagerDuty/Datadog/Kubernetes MCP tools built in; scheduled failures only update local history instead of notifying Slack automatically.
 - **Score:** **6.4 / 10** · **Willingness to Pay:** **Conditional (\$15/mo with headless daemon packaging & failure webhooks)**
 - **Top 3 Friction Points:**
-  1. No official headless Docker image / systemd unit / CLI daemon wrapper (`ergo-bridge start`) for always-on servers.
+  1. No official headless Docker image / systemd unit / CLI daemon wrapper (`bern-bridge start`) for always-on servers.
   2. Scheduled job failures aren't automatically routed to Slack/webhooks without prompt engineering inside every task.
   3. Missing native Infrastructure MCP presets (AWS/GCP/Kubernetes/Datadog/PagerDuty).
-- **Path to 10/10:** Publish a slim `ergo-bridge` headless container + systemd installer, add post-run webhook/Slack notification hooks in `SchedulerService`, and bundle SRE MCP tools.
+- **Path to 10/10:** Publish a slim `bern-bridge` headless container + systemd installer, add post-run webhook/Slack notification hooks in `SchedulerService`, and bundle SRE MCP tools.
 
 ### 6. Priya Nair — ML / Data Engineer (`data/ml`)
 - **Day 1–2:** Opens her ML repo; `codeIndex.ts` (`detectAutoPresets`) detects `.ipynb` notebooks automatically (`notebooks` preset), extracts markdown and code cells via `extractNotebookText` while stripping huge base64 plot blobs cleanly.
@@ -120,9 +120,9 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 - **Path to 10/10:** Add DuckDB/Parquet read-only summary + query tools to `bridge/docParser.ts` and support SSH-forwarded remote Bridge workspaces.
 
 ### 7. Liam O'Connor — Game Developer (`gamedev`)
-- **Day 1–2:** Points Ergo at a Godot 4 project (`project.godot`). `codeIndex.ts` auto-enables the `gamedev` preset (`detectAutoPresets`), indexing `.gd` scripts cleanly while ignoring imported asset caches via `.ergoignore`.
+- **Day 1–2:** Points Bern at a Godot 4 project (`project.godot`). `codeIndex.ts` auto-enables the `gamedev` preset (`detectAutoPresets`), indexing `.gd` scripts cleanly while ignoring imported asset caches via `.bernignore`.
 - **Day 3–4:** Regenerates pixel-art sprites and UI icons in a task, opens `VisualDiffModal.tsx`, and discovers the new **Image Diff (`Side-by-Side` & `Opacity Slider`)** view wired to `/api/git/run-image-diff` (`bridge/ideGit.ts`). Compares pre/post PNG sprites pixel-for-pixel before accepting.
-- **Day 5–7:** Looks for built-in Godot scene hierarchy / audio `.wav`/`.ogg` / `.glb` 3D preview inside `LivePreviewPane.tsx` and built-in Godot MCP controls, finding none shipped natively inside Ergo's external MCP catalog.
+- **Day 5–7:** Looks for built-in Godot scene hierarchy / audio `.wav`/`.ogg` / `.glb` 3D preview inside `LivePreviewPane.tsx` and built-in Godot MCP controls, finding none shipped natively inside Bern's external MCP catalog.
 - **Score:** **6.7 / 10** · **Willingness to Pay:** **Yes (\$15/mo)**
 - **Top 3 Friction Points:**
   1. `LivePreviewPane.tsx` handles HTML/Markdown/CSV/XLSX/Images (in Diff) but lacks `.glb`/3D and audio waveform preview.
@@ -133,11 +133,11 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ### 8. Hannah Cho — Product Manager (`pm`)
 - **Day 1–2:** Selects `Product & Ops` in `OnboardingScreen.tsx` and avoids CLI clutter initially. Opens `OAuthConnectModal.tsx` to connect Slack, Notion, and Google Calendar: glad it no longer claims fake `"1-Click Sign In"` when no bundled client ID exists, and pastes workspace/integration tokens cleanly (`mcp-slack`, `mcp-notion`, `mcp-gcal` execute real API calls!).
 - **Day 3–4:** Uses `All projects` view in `ProjectUsagePanel.tsx` to check monthly AI spend across three product folders and exports a crisp stakeholder PDF packet via `"Print / Save as PDF"` (`printExecutiveReport` in `ExportProjectModal.tsx`).
-- **Day 5–7:** Tries collaborating with two designers and an engineer: realizes Ergo has **zero shared cloud workspaces, comments, permissions, or live sync**—everyone has separate local Markdown folders. Also tries filtering her 45-card `KanbanBoard.tsx` by `@high` priority or `#q4` tag (even though `parseInlineTaskMetadata` extracts them onto cards) and finds no filter/search bar.
+- **Day 5–7:** Tries collaborating with two designers and an engineer: realizes Bern has **zero shared cloud workspaces, comments, permissions, or live sync**—everyone has separate local Markdown folders. Also tries filtering her 45-card `KanbanBoard.tsx` by `@high` priority or `#q4` tag (even though `parseInlineTaskMetadata` extracts them onto cards) and finds no filter/search bar.
 - **Score:** **5.8 / 10** · **Willingness to Pay:** **Conditional (\$15/mo with bundled Google/Linear OAuth + Kanban filtering & shared workspace)**
 - **Top 3 Friction Points:**
   1. Strictly single-player local-first — no shared board/brief collaboration or cloud sync.
-  2. `OAuthConnectModal.tsx` still requires pasting API tokens or creating custom OAuth apps for Google/Linear/Figma unless `ERGO_OAUTH_CLIENT_ID_*` env vars are provided in a packaged build.
+  2. `OAuthConnectModal.tsx` still requires pasting API tokens or creating custom OAuth apps for Google/Linear/Figma unless `BERN_OAUTH_CLIENT_ID_*` env vars are provided in a packaged build.
   3. `KanbanBoard.tsx` renders tags/priority/owner badges but lacks search, filter, or sort controls.
 - **Path to 10/10:** Add Kanban filter/search bar + hosted OAuth client IDs in official builds, and offer optional encrypted team workspace sync.
 
@@ -153,7 +153,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 - **Path to 10/10:** Add optional team telemetry sync (opt-in JSON/S3/Git ledger), run pass/fail outcome analytics in `ProjectUsagePanel.tsx`, and parallel `stopOnFailure`.
 
 ### 10. Rachel Torres — Executive Assistant / Operations Lead (`ops`)
-- **Day 1–2:** Picks `Product & Ops` onboarding, immediately hits `"Looking for Ergo Bridge..."` / port `5174` / `"Paste your API key"`—needs IT help just to obtain an Anthropic API key and start Bridge.
+- **Day 1–2:** Picks `Product & Ops` onboarding, immediately hits `"Looking for Bern Bridge..."` / port `5174` / `"Paste your API key"`—needs IT help just to obtain an Anthropic API key and start Bridge.
 - **Day 3–4:** Once configured, connects `mcp-gcal` + `mcp-slack` tokens and schedules a daily 7:30 AM headless executive brief (`ScheduleTaskModal.tsx` with `headless: true`). Exports board status to PDF via `ExportProjectModal.tsx`.
 - **Day 5–7:** Struggles whenever needing to tweak cron schedules, understand why an agent paused awaiting approval, or integrate Microsoft Outlook / Teams / SharePoint (completely missing). Markdown lane files still feel foreign vs Notion/Asana.
 - **Score:** **4.6 / 10** · **Willingness to Pay:** **No**
@@ -188,7 +188,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ### 13. Victoria Sterling — Legal / Compliance Analyst (`legal`)
 - **Day 1–2:** Enables **Air-Gap Mode** (`airGap.ts` + `POST /api/config/air-gap`). Audits network behavior and confirms Bridge strictly refuses external MCPs, remote model catalogs, CLI cloud agents, and even Mermaid CDN dynamic loads (`MarkdownRenderer.tsx`). Huge relief compared to unsealed setups.
 - **Day 3–4:** Feeds MSA contracts (`.docx` and `.pdf`) into `bridge/docParser.ts`. Immediately hits a wall: `mammoth.extractRawText` drops **Track Changes, margin comments, headers/footers, and table cell borders**, and scanned exhibit PDFs yield empty text because there is no local OCR fallback (`tesseract`).
-- **Day 5–7:** Cannot ask Ergo to produce a clean redlined `.docx` back to opposing counsel (`docParser.ts` is read-only text extraction). Stops using it for contract negotiation by Day 5.
+- **Day 5–7:** Cannot ask Bern to produce a clean redlined `.docx` back to opposing counsel (`docParser.ts` is read-only text extraction). Stops using it for contract negotiation by Day 5.
 - **Score:** **4.5 / 10** · **Willingness to Pay:** **No**
 - **Top 3 Friction Points:**
   1. `mammoth.extractRawText` silently strips `.docx` Track Changes, comments, and formatting; zero `.docx` redline generation.
@@ -210,7 +210,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ### 15. Sora Takahashi — UX / UI Designer (`design`)
 - **Day 1–2:** Previews a Vite frontend inside `LivePreviewPane.tsx`, toggling Mobile (`390px`), Tablet (`768px`), and Desktop widths and watching console + `fetch` errors live.
 - **Day 3–4:** Reviews generated asset and CSS changes in `VisualDiffModal.tsx` using the **Image Diff (`Opacity Slider` & `Side-by-Side`)** view (`fetchRunImageDiff`)—immediately validates SVG/PNG raster updates.
-- **Day 5–7:** Wants to click a misaligned button in `LivePreviewPane.tsx` to send its DOM/CSS context straight to the agent ("nudge padding +4px"), which the strict sandboxed iframe blocks without a controlled `postMessage` inspector. Also needs custom Figma OAuth credentials (`ERGO_OAUTH_CLIENT_ID_FIGMA` unset locally) to use 1-click PKCE instead of pasting a Personal Access Token.
+- **Day 5–7:** Wants to click a misaligned button in `LivePreviewPane.tsx` to send its DOM/CSS context straight to the agent ("nudge padding +4px"), which the strict sandboxed iframe blocks without a controlled `postMessage` inspector. Also needs custom Figma OAuth credentials (`BERN_OAUTH_CLIENT_ID_FIGMA` unset locally) to use 1-click PKCE instead of pasting a Personal Access Token.
 - **Score:** **6.2 / 10** · **Willingness to Pay:** **Conditional (\$15/mo with click-to-inspect preview & turnkey Figma OAuth)**
 - **Top 3 Friction Points:**
   1. Sandboxed preview iframe lacks a safe click-to-select element relay (`CONSOLE_BRIDGE_SCRIPT` logs console/fetch only).
@@ -221,7 +221,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ### 16. Jordan Blake — Sales / Account Executive (`sales`)
 - **Day 1–2:** Tries onboarding quickly before customer calls; hits developer setup friction (Bridge, API key, folder selection, Salesforce Connected App URL + token paste).
 - **Day 3–4:** With an SE's help configuring `mcp-salesforce`, `mcp-slack`, `mcp-gcal`, and `mcp-zapier`, runs an automated morning call-prep workflow headlessly (`ScheduleTaskModal.tsx`) that pulls calendar meetings and account opportunities.
-- **Day 5–7:** Never opens Ergo on the road because it is desktop/localhost-bound with no mobile app, no Gmail/HubSpot Chrome extension, and no instant email-thread drafting inside Gmail/Outlook.
+- **Day 5–7:** Never opens Bern on the road because it is desktop/localhost-bound with no mobile app, no Gmail/HubSpot Chrome extension, and no instant email-thread drafting inside Gmail/Outlook.
 - **Score:** **4.4 / 10** · **Willingness to Pay:** **No**
 - **Top 3 Friction Points:**
   1. Heavy desktop/Bridge/token onboarding unusable by self-serve AEs.
@@ -230,12 +230,12 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 - **Path to 10/10:** Build a lightweight cloud-synced web/mobile view, ship managed 1-click Google/Salesforce/HubSpot OAuth, and create a Chrome/Gmail companion.
 
 ### 17. Samir Haddad — IT Admin / Helpdesk Lead (`it`)
-- **Day 1–2:** Deploys Ergo on two test support laptops. Pleased that `.bridge-token` enforces Bearer auth across HTTP and WebSocket `/api/pty`, shared `commandDenyPatterns` block destructive shell commands inside both agent and MCP `run_command`, and `mcp-jira` + `mcp-slack` execute cleanly.
+- **Day 1–2:** Deploys Bern on two test support laptops. Pleased that `.bridge-token` enforces Bearer auth across HTTP and WebSocket `/api/pty`, shared `commandDenyPatterns` block destructive shell commands inside both agent and MCP `run_command`, and `mcp-jira` + `mcp-slack` execute cleanly.
 - **Day 3–4:** Pulls `All projects` usage CSV (`ProjectUsagePanel.tsx`) to verify per-machine token costs.
-- **Day 5–7:** Discovers an end-user can edit `.ergo/config/settings.json` locally to wipe `commandDenyPatterns` or disable Air-Gap (`POST /api/config/air-gap`), because there is no read-only OS-level MDM/GPO/root-owned policy override file, nor Okta SCIM/SSO provisioning.
+- **Day 5–7:** Discovers an end-user can edit `.bern/config/settings.json` locally to wipe `commandDenyPatterns` or disable Air-Gap (`POST /api/config/air-gap`), because there is no read-only OS-level MDM/GPO/root-owned policy override file, nor Okta SCIM/SSO provisioning.
 - **Score:** **5.4 / 10** · **Willingness to Pay:** **No**
 - **Top 3 Friction Points:**
-  1. No immutable system/MDM policy override path (`/etc/ergo/policy.json` / Registry/PLIST) that supersedes user settings.
+  1. No immutable system/MDM policy override path (`/etc/bern/policy.json` / Registry/PLIST) that supersedes user settings.
   2. No MSI/PKG silent enterprise installer or auto-update channel controls.
   3. Zero SSO/SCIM integration or Jamf/Intune/Okta device-trust hooks.
 - **Path to 10/10:** Honor a root/MDM-locked policy file overriding `commandDenyPatterns`, `airGap`, and approved providers, plus signed MSI/PKG/DEB enterprise packages.
@@ -265,7 +265,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ### 20. Kieran Wolfe — Offline / Air-Gapped / Privacy Purist (`privacy`)
 - **Day 1–2:** Enables **Air-Gap Mode** in Settings; watches `registerAirGapBridgeSync` synchronize to `/api/config/air-gap`. Tests every leak path: tries enabling external MCP, launching `claude` CLI, fetching `MERMAID_CDN_URL` diagrams in `MarkdownRenderer.tsx`, and refreshing the remote model catalog—everything fails cleanly offline with zero outbound DNS/HTTP requests!
 - **Day 3–4:** Verifies `secretsVault.ts` v2 AES-GCM encryption at rest and `0o600` `.bridge-token` protection on localhost. Sets up local `qwen2.5-coder:14b` on `localhost:11434` Ollama (`All local`), running multi-step codebase tasks and headless scheduled digests (`executeScheduledJobHeadlessly` Ollama path) without touching the internet.
-- **Day 5–7:** Runs into two sharp edges when setting up a brand-new air-gapped laptop from scratch: `memoryStore.ts` (`env.allowRemoteModels = false` when `ERGO_AIR_GAP_MODE === 'true'`) fails semantic recall if the local Transformers.js ONNX model wasn't pre-cached online first, and the built-in `509 MB` default helper (`Qwen 2.5 Coder 0.5B`) isn't strong enough unless he separately installs Ollama + a `14B+` GGUF.
+- **Day 5–7:** Runs into two sharp edges when setting up a brand-new air-gapped laptop from scratch: `memoryStore.ts` (`env.allowRemoteModels = false` when `BERN_AIR_GAP_MODE === 'true'`) fails semantic recall if the local Transformers.js ONNX model wasn't pre-cached online first, and the built-in `509 MB` default helper (`Qwen 2.5 Coder 0.5B`) isn't strong enough unless he separately installs Ollama + a `14B+` GGUF.
 - **Score:** **7.8 / 10** · **Willingness to Pay:** **Yes (\$20/mo or one-time offline license)**
 - **Top 3 Friction Points:**
   1. Semantic memory (`memoryStore.ts`) requires pre-cached ONNX weights rather than bundling or gracefully falling back to BM25/FTS5 keyword search offline.
@@ -292,7 +292,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 
 4. **Parallel `stopOnFailure` + Remote SSH Bridge Forwarding (`src/components/BatchRunModal.tsx`, `src/App.tsx`, `bridge/`)**
    - Enable `Halt on failure` for `parallel` multi-task runs so first failed task aborts queued/running siblings and preserves worktrees.
-   - Ship a documented `--headless` CLI/Docker setup + SSH tunnel preset so engineers & SREs can bind Ergo to remote Linux/GPU workstations.
+   - Ship a documented `--headless` CLI/Docker setup + SSH tunnel preset so engineers & SREs can bind Bern to remote Linux/GPU workstations.
 5. **Kanban Search, Metadata Filters & Keyboard Cross-Lane Transfer (`src/components/KanbanBoard.tsx`)**
    - Expose filter chips for `priority`, `owner`, `dueDate`, and `tag` (already extracted by `parseInlineTaskMetadata`) plus instant text search above columns.
    - Add `⌥←`/`⌥→` keyboard shortcuts and a card-menu `"Move to lane..."` option using `onMoveTaskToLane`, plus a global `Cmd+?` shortcut cheatsheet modal.
@@ -312,7 +312,7 @@ However, Ergo's overall score remains bounded near **5.88 / 10** by **structural
 ### P3 — Enterprise & Team Scale (Unlock 200-Seat Procurement & Ops Teams)
 
 9. **Immutable MDM/System Policy Override & Signed Audit Export (`bridge/plugins.ts`, `src/lib/commandPolicy.ts`)**
-   - Load an optional OS-admin read-only policy file (`/etc/ergo/policy.json` on Linux/macOS, ProgramData on Windows) overriding `commandDenyPatterns`, `airGap`, and approved LLM providers cleanly so local users cannot weaken admin guardrails.
+   - Load an optional OS-admin read-only policy file (`/etc/bern/policy.json` on Linux/macOS, ProgramData on Windows) overriding `commandDenyPatterns`, `airGap`, and approved LLM providers cleanly so local users cannot weaken admin guardrails.
    - Export signed JSONL audit trails of prompt runs, verifier outcomes, commands evaluated, and spend rollups.
 10. **Optional Team Sync, Microsoft 365 & Enterprise SSO (`desktop/`, `bridge/externalMcp.ts`)**
     - Add Microsoft 365 (Outlook/Teams) & Zotero/arXiv MCP presets, signed/notarized desktop installers (`.msi`/`.pkg`/`.deb`) with SBOM generation, and opt-in encrypted team workspace sync / SAML/OIDC + RBAC for multi-seat rollouts.

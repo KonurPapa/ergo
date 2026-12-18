@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Regenerates src/lib/modelCatalog/priceSnapshot.ts — the bundled price list Ergo falls back to when LiteLLM's
+ * Regenerates src/lib/modelCatalog/priceSnapshot.ts — the bundled price list Bern falls back to when LiteLLM's
  * price JSON can't be fetched and the bridge has no cache.
  *
  *   node scripts/update-model-snapshot.mjs                 # fetch LiteLLM's live list
  *   node scripts/update-model-snapshot.mjs --input f.json  # use a downloaded copy instead
  *
- * ERGO_MODEL_PRICES_URL overrides the source URL (as for the bridge). The normalization is the bridge's own
+ * BERN_MODEL_PRICES_URL overrides the source URL (as for the bridge). The normalization is the bridge's own
  * (src/lib/modelCatalog/normalize.ts), imported directly through Node's built-in TypeScript type stripping
  * (Node ≥ 22.18 / 23.6; on older 22.x run with `node --experimental-strip-types`).
  */
@@ -64,7 +64,7 @@ function argValue(flag) {
 const { normalizeLiteLlmPrices } = await loadNormalizer();
 
 const input = argValue('--input');
-const source = input ? path.resolve(input) : process.env.ERGO_MODEL_PRICES_URL || DEFAULT_PRICES_URL;
+const source = input ? path.resolve(input) : process.env.BERN_MODEL_PRICES_URL || DEFAULT_PRICES_URL;
 const text = input ? await fs.readFile(source, 'utf-8') : await fetchCapped(source);
 const models = normalizeLiteLlmPrices(JSON.parse(text));
 if (models.length < MIN_MODELS) {

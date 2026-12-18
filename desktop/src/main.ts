@@ -1,5 +1,5 @@
 /**
- * Ergo Bridge: keeps Ergo's device bridge running in the background (tray icon, starts at login) so the Ergo web app
+ * Bern Bridge: keeps Bern's device bridge running in the background (tray icon, starts at login) so the Bern web app
  * can reach this computer without anyone opening a terminal. The bridge runs in a utility process (bridge-process.ts)
  * that is restarted whenever it exits.
  */
@@ -10,11 +10,11 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { BridgeUpdateState } from '../../src/lib/bridgeProtocol.ts';
 
-const APP_ID = 'network.appwrite.ergo.bridge';
-const ERGO_URL = 'https://ergo.appwrite.network';
-/** The Ergo page links to ergo-bridge://start to launch an installed bridge that isn't running. */
-const PROTOCOL = 'ergo-bridge';
-/** Added to the login item (Windows, Linux) so a start at login stays quiet instead of opening Ergo. */
+const APP_ID = 'network.appwrite.bern.bridge';
+const BERN_URL = 'https://bern.appwrite.network';
+/** The Bern page links to bern-bridge://start to launch an installed bridge that isn't running. */
+const PROTOCOL = 'bern-bridge';
+/** Added to the login item (Windows, Linux) so a start at login stays quiet instead of opening Bern. */
 const AT_LOGIN_ARG = '--at-login';
 const RESTART_DELAYS_MS = [1_000, 5_000, 15_000, 60_000];
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -25,7 +25,7 @@ const MAX_LOG_BYTES = 5 * 1024 * 1024;
 
 type BridgeState = { kind: 'starting' } | { kind: 'running'; port: number } | { kind: 'stopped'; detail: string };
 /** What to do once the bridge is up, which depends on how the app was launched. */
-type OnReady = 'nothing' | 'announce' | 'open-ergo';
+type OnReady = 'nothing' | 'announce' | 'open-bern';
 type Settings = { setUpAt?: string };
 
 let tray: Tray | null = null;
@@ -41,22 +41,22 @@ let log: (text: string) => void = (text) => void process.stdout.write(text);
 
 const bridgeSessionToken = randomBytes(32).toString('base64url');
 const isProtocolLaunch = (argv: string[]) => argv.some((arg) => arg.startsWith(`${PROTOCOL}:`));
-const openErgo = () => void shell.openExternal(`${ERGO_URL}#bridge_token=${encodeURIComponent(bridgeSessionToken)}`);
+const openBern = () => void shell.openExternal(`${BERN_URL}#bridge_token=${encodeURIComponent(bridgeSessionToken)}`);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  // macOS delivers ergo-bridge:// links as an event, possibly before 'ready'.
+  // macOS delivers bern-bridge:// links as an event, possibly before 'ready'.
   app.on('open-url', (event) => {
     event.preventDefault();
     if (app.isReady()) announce();
     else onReady = 'announce';
   });
-  // Launched again while running: from the Ergo page's link there is nothing to do; otherwise take them to Ergo.
-  app.on('second-instance', (_event, argv) => (isProtocolLaunch(argv) ? announce() : openErgo()));
+  // Launched again while running: from the Bern page's link there is nothing to do; otherwise take them to Bern.
+  app.on('second-instance', (_event, argv) => (isProtocolLaunch(argv) ? announce() : openBern()));
   // macOS: opened again from Finder or Launchpad (this also fires during the first launch, while still starting).
   app.on('activate', () => {
-    if (state.kind === 'running') openErgo();
+    if (state.kind === 'running') openBern();
   });
   app.on('before-quit', () => {
     quitting = true;
@@ -84,7 +84,7 @@ function start() {
   }
   if (settings.setUpAt && onReady === 'nothing' && !process.argv.includes(AT_LOGIN_ARG)) {
     // macOS gives login launches no marker, so opening it there never opens the browser by itself.
-    onReady = isProtocolLaunch(process.argv) ? 'announce' : process.platform === 'darwin' ? 'nothing' : 'open-ergo';
+    onReady = isProtocolLaunch(process.argv) ? 'announce' : process.platform === 'darwin' ? 'nothing' : 'open-bern';
   }
 
   tray = new Tray(trayIcon());
@@ -101,16 +101,16 @@ function startBridge() {
   state = { kind: 'starting' };
   refreshTray();
   const child = utilityProcess.fork(path.join(__dirname, 'bridge.cjs'), [], {
-    serviceName: 'Ergo Bridge',
+    serviceName: 'Bern Bridge',
     stdio: 'pipe',
     env: {
       ...process.env,
-      ERGO_BRIDGE_HOME: path.join(app.getPath('userData'), 'bridge'),
-      ERGO_BRIDGE_TOKEN: bridgeSessionToken,
+      BERN_BRIDGE_HOME: path.join(app.getPath('userData'), 'bridge'),
+      BERN_BRIDGE_TOKEN: bridgeSessionToken,
       // Reported to the web app (with the bridge's protocol), which asks an older bridge to update.
-      ERGO_BRIDGE_VERSION: app.getVersion(),
+      BERN_BRIDGE_VERSION: app.getVersion(),
       // Built-in skill guides: extraResources when packaged, the repo's own docs/ under `npm start`.
-      ERGO_BRIDGE_RESOURCES: app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..', '..'),
+      BERN_BRIDGE_RESOURCES: app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..', '..'),
     },
   });
   bridge = child;
@@ -163,7 +163,7 @@ function startBridge() {
     if (bridge === child) bridge = null;
     if (quitting) return;
     const delay = RESTART_DELAYS_MS[Math.min(consecutiveFailures++, RESTART_DELAYS_MS.length - 1)];
-    log(`[Ergo Bridge] Bridge process exited (code ${code}); restarting in ${delay / 1000}s\n`);
+    log(`[Bern Bridge] Bridge process exited (code ${code}); restarting in ${delay / 1000}s\n`);
     if (state.kind !== 'stopped') state = { kind: 'stopped', detail: `restarting in ${delay / 1000}s` };
     refreshTray();
     setTimeout(() => {
@@ -178,7 +178,7 @@ function bridgeReady(port: number) {
   refreshTray();
   const next = onReady;
   onReady = 'nothing';
-  if (next === 'open-ergo') openErgo();
+  if (next === 'open-bern') openBern();
   if (next === 'announce') announce();
 }
 
@@ -192,8 +192,8 @@ function restartBridge() {
 function announce() {
   if (!Notification.isSupported()) return;
   new Notification({
-    title: 'Ergo Bridge is running',
-    body: 'Go back to Ergo in your browser: it connects to this computer automatically.',
+    title: 'Bern Bridge is running',
+    body: 'Go back to Bern in your browser: it connects to this computer automatically.',
   }).show();
 }
 
@@ -205,24 +205,24 @@ function refreshTray() {
     : state.kind === 'starting'
       ? 'starting…'
       : `not running (${state.detail})`;
-  tray.setToolTip(`Ergo Bridge v${version}: ${status}`);
+  tray.setToolTip(`Bern Bridge v${version}: ${status}`);
   const updateLabel =
     update.status === 'downloading' ? `Downloading update ${update.version ?? ''} (${update.percent ?? 0}%)`
       : update.status === 'ready' ? `Update ${update.version ?? ''} installs when no task is running`
         : update.status === 'installing' ? 'Installing update…'
           : null;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `Ergo Bridge v${version}`, enabled: false },
+    { label: `Bern Bridge v${version}`, enabled: false },
     { label: `Status: ${status}`, enabled: false },
     ...(updateLabel ? [{ label: updateLabel, enabled: false }] : []),
     { type: 'separator' },
-    { label: 'Open Ergo', click: openErgo },
+    { label: 'Open Bern', click: openBern },
     { type: 'separator' },
     { label: 'Start at login', type: 'checkbox', checked: isStartAtLogin(), click: (item) => setStartAtLogin(item.checked) },
     { label: 'Restart bridge', click: restartBridge },
     { label: 'Show logs', click: () => shell.showItemInFolder(logPath()) },
     { type: 'separator' },
-    { label: 'Quit Ergo Bridge', click: () => app.quit() },
+    { label: 'Quit Bern Bridge', click: () => app.quit() },
   ]));
 }
 
@@ -252,11 +252,11 @@ function setStartAtLogin(enabled: boolean) {
   // An AppImage runs from a temporary mount, so start the AppImage file itself.
   const executable = process.env.APPIMAGE || process.execPath;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Ergo Bridge\nExec="${executable}" ${AT_LOGIN_ARG}\nX-GNOME-Autostart-enabled=true\n`);
+  fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Bern Bridge\nExec="${executable}" ${AT_LOGIN_ARG}\nX-GNOME-Autostart-enabled=true\n`);
 }
 
 function linuxAutostartFile() {
-  return path.join(app.getPath('appData'), 'autostart', 'ergo-bridge.desktop');
+  return path.join(app.getPath('appData'), 'autostart', 'bern-bridge.desktop');
 }
 
 /**
@@ -267,9 +267,9 @@ function linuxAutostartFile() {
 function setupUpdater() {
   if (!app.isPackaged) return;
   autoUpdater.logger = {
-    info: (message?: unknown) => log(`[Ergo Bridge] Updater: ${String(message)}\n`),
-    warn: (message?: unknown) => log(`[Ergo Bridge] Updater: ${String(message)}\n`),
-    error: (message?: unknown) => log(`[Ergo Bridge] Updater error: ${String(message)}\n`),
+    info: (message?: unknown) => log(`[Bern Bridge] Updater: ${String(message)}\n`),
+    warn: (message?: unknown) => log(`[Bern Bridge] Updater: ${String(message)}\n`),
+    error: (message?: unknown) => log(`[Bern Bridge] Updater error: ${String(message)}\n`),
   };
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -293,13 +293,13 @@ function setUpdate(next: BridgeUpdateState) {
 
 function checkForUpdates() {
   if (!app.isPackaged) {
-    setUpdate({ status: 'error', message: 'This is a development build of Ergo Bridge: it does not update itself.' });
+    setUpdate({ status: 'error', message: 'This is a development build of Bern Bridge: it does not update itself.' });
     return;
   }
   if (update.status === 'ready') return installWhenIdle();
   if (update.status === 'checking' || update.status === 'downloading' || update.status === 'installing') return;
   autoUpdater.checkForUpdates().catch((err: Error) => {
-    log(`[Ergo Bridge] Update check failed: ${err.message}\n`);
+    log(`[Bern Bridge] Update check failed: ${err.message}\n`);
     setUpdate({ status: 'error', message: err.message });
   });
 }
@@ -331,7 +331,7 @@ function installWhenIdle() {
     if (installTimer) clearInterval(installTimer);
     installTimer = null;
     setUpdate({ status: 'installing', version: update.version });
-    log(`[Ergo Bridge] Installing update ${update.version ?? ''}\n`);
+    log(`[Bern Bridge] Installing update ${update.version ?? ''}\n`);
     // Silent install, then start the new version.
     autoUpdater.quitAndInstall(true, true);
   };

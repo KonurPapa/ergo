@@ -136,7 +136,7 @@ const TOOL_OUTPUT_CHAR_CAP = 8_000;
 
 /**
  * Builds the deterministic tool catalog exposed to the generalist prompter:
- * 1. All built-in Ergo Workspace MCP tools.
+ * 1. All built-in Bern Workspace MCP tools.
  * 2. Read-only inspection tools from connected filesystem/git/fetch servers (never file/shell mutators).
  * 3. Tools from any other connected external MCP servers.
  */
@@ -149,7 +149,7 @@ export function buildPrompterTools(connectedMcps: MCPServer[]): ToolDefinition[]
     seen.add(tool.name);
     defs.push({
       name: tool.name,
-      description: `[Ergo Workspace] ${tool.description}`,
+      description: `[Bern Workspace] ${tool.description}`,
       inputSchema: tool.inputSchema || { type: 'object', properties: {}, required: [] },
       serverId: WORKSPACE_MCP_SERVER.id,
       serverName: WORKSPACE_MCP_SERVER.name,
@@ -340,7 +340,7 @@ export function describePrompterToolCall(toolName: string, args: Record<string, 
 }
 
 /**
- * Produces a concise, live snapshot of the active Ergo workspace for the prompter's volatile system prompt.
+ * Produces a concise, live snapshot of the active Bern workspace for the prompter's volatile system prompt.
  */
 export function buildWorkspaceSnapshot(opts?: {
   includeSelectedTask?: boolean;
@@ -514,8 +514,8 @@ export function buildWorkspaceSnapshot(opts?: {
   return lines.join('\n');
 }
 
-const STABLE_PROMPTER_SYSTEM = `You are Ask Ergo, the generalist project assistant built into Ergo.
-You help the user accomplish anything across their Ergo project using your tools:
+const STABLE_PROMPTER_SYSTEM = `You are Ask Bern, the generalist project assistant built into Bern.
+You help the user accomplish anything across their Bern project using your tools:
 - Creating tasks (single or bulk via \`workspace_create_tasks_bulk\`), rewriting or breaking down tasks and subtasks (\`workspace_update_task\`), reordering, archiving, and deleting tasks.
 - Managing swim lanes/lists (\`workspace_create_swim_lane\`, \`workspace_update_swim_lane\`, \`workspace_move_task_lane\`, \`workspace_delete_swim_lane\`).
 - Generating, updating, or toggling workspace skills (\`workspace_create_skill\`, \`workspace_update_skill\`) and attaching rules or skills globally or per-lane (\`workspace_set_rules\`).
@@ -526,7 +526,7 @@ Guidelines:
 1. Act directly via tools whenever the user asks you to make changes, run/schedule work, or inspect project data. Do not pretend you performed an action without calling the tool.
 2. Prefer \`workspace_create_tasks_bulk\` when creating 2 or more tasks so they are added cleanly in one batch.
 3. When asked to rewrite, clarify, or expand "this task" or a named task, inspect it if needed with \`workspace_get_task\` and update it in place using \`workspace_update_task\` (preserving its task ID).
-4. For code edits to files on disk, you do NOT edit source files directly here — instead create or run an Ergo task so Ergo's execution agents perform and verify the code changes.
+4. For code edits to files on disk, you do NOT edit source files directly here — instead create or run an Bern task so Bern's execution agents perform and verify the code changes.
 5. Keep your final reply concise, factual, and grounded only in the tool outputs you observed. Clearly state what was created, updated, started, or declined.`;
 
 function isProviderConfigured(aiConfig: AIProviderConfig): { ok: boolean; reason?: string } {

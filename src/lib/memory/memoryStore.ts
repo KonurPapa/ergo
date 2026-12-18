@@ -1,7 +1,7 @@
 /**
- * Ergo vector memory — the bridge's on-disk store (Node only; imported by vite.config.ts, never by the app).
+ * Bern vector memory — the bridge's on-disk store (Node only; imported by vite.config.ts, never by the app).
  *
- * Layout (`<storage root>/.ergo/memory/`):
+ * Layout (`<storage root>/.bern/memory/`):
  *   chunks.json  — `{ version, dim, count, vectorsChecksum, chunks: [{ id, namespace, text, metadata, createdAt, hash }] }`
  *                  in row order
  *   vectors.f32  — Float32 matrix (little-endian), `count × 384`, rows aligned with `chunks`
@@ -63,11 +63,11 @@ export interface MemoryStoreIo {
 }
 
 export interface MemoryStoreOptions {
-  /** `<storage root>/.ergo/memory` */
+  /** `<storage root>/.bern/memory` */
   dir: string;
   chunksFile: string;
   vectorsFile: string;
-  /** `<storage root>/.ergo/models` — transformers.js cache dir. */
+  /** `<storage root>/.bern/models` — transformers.js cache dir. */
   modelsDir: string;
   io: MemoryStoreIo;
   log?: (msg: string, err?: unknown) => void;
@@ -139,7 +139,7 @@ function loadPipeline(modelsDir: string, log: (msg: string, err?: unknown) => vo
       if (env) {
         env.cacheDir = modelsDir;
         env.allowLocalModels = true;
-        if (typeof process !== 'undefined' && process.env?.ERGO_AIR_GAP_MODE === 'true') {
+        if (typeof process !== 'undefined' && process.env?.BERN_AIR_GAP_MODE === 'true') {
           env.allowRemoteModels = false;
         }
       }
@@ -631,7 +631,7 @@ export class MemoryStore {
     this.vectorsFile = opts.vectorsFile;
     this.modelsDir = opts.modelsDir;
     this.io = opts.io;
-    this.log = opts.log || ((msg, err) => (err ? console.warn(`[Ergo Memory] ${msg}:`, err) : console.log(`[Ergo Memory] ${msg}`)));
+    this.log = opts.log || ((msg, err) => (err ? console.warn(`[Bern Memory] ${msg}:`, err) : console.log(`[Bern Memory] ${msg}`)));
     this.embedFn = opts.embedder || embedTexts;
     embedModelsDir = embedModelsDir || opts.modelsDir;
     embedLog = this.log;

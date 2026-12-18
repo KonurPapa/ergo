@@ -4,7 +4,7 @@
  * The scout searches (code_search first) and returns file PATHS only; the manager gets them as "likely files" and
  * focuses its own code_search on them, searching the whole repository for anything they don't cover. Paths only:
  * when the scout's one-line reasons were passed along too, they decided how managers read an ambiguous task.
- * Measured on real Ergo tasks: 14% cheaper runs than code_search alone, same graded quality; the scout itself is
+ * Measured on real Bern tasks: 14% cheaper runs than code_search alone, same graded quality; the scout itself is
  * ~$0.006 and ~10 s. Pure (no browser or Node APIs): shared by the bridge (CLI scout) and the app (API scout).
  */
 
@@ -29,7 +29,7 @@ export function scoutSystemPrompt(tools: string): string {
   );
 }
 
-/** The task text the scout gets (title, description, checklist — not Ergo's run protocol). */
+/** The task text the scout gets (title, description, checklist — not Bern's run protocol). */
 export function scoutUserPrompt(taskText: string): string {
   return `TASK:\n${taskText.trim().slice(0, 12_000)}`;
 }

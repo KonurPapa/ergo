@@ -353,7 +353,7 @@ test('WORKSPACE_MCP_TOOLS schemas are unique, valid across all providers, and de
   }
 });
 
-test('All 40 built-in Ergo MCP actions execute accurately against stateful WorkspaceActionBridge', async () => {
+test('All 40 built-in Bern MCP actions execute accurately against stateful WorkspaceActionBridge', async () => {
   const harness = createStatefulMockBridge();
   try {
     // 1. Project & View

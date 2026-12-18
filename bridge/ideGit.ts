@@ -6,7 +6,7 @@
  *    through cmd.exe only when no argument holds a character cmd would read.
  *  - Run changes: when a run's first agent starts, the repo's working tree (tracked + untracked, .gitignore honored) is
  *    written as a git tree object through a temporary index — the user's index, stash and branches are never touched —
- *    and saved as `<cwd>/.ergo/runs/<runId>/git-base.json`. "Changed by this run" is that tree against the working tree
+ *    and saved as `<cwd>/.bern/runs/<runId>/git-base.json`. "Changed by this run" is that tree against the working tree
  *    now, so commits the agent made and edits it left uncommitted both count (edits the user made meanwhile do too).
  */
 import fs from 'node:fs/promises';
@@ -166,7 +166,7 @@ export async function openInIde(choice: unknown, target: string, line?: number |
         await launchDetached(cmd, ideOpenArgs(ideFamily(id), target, line, column));
         return { method: id };
       } catch (err) {
-        console.warn(`[Ergo Open] Could not start ${cmd}:`, err);
+        console.warn(`[Bern Open] Could not start ${cmd}:`, err);
       }
     }
     if (ide !== 'auto') {
@@ -198,7 +198,7 @@ export async function openDiffInIde(choice: unknown, left: string, right: string
       await launchDetached(cmd, args);
       return { method: id, mode: 'diff' };
     } catch (err) {
-      console.warn(`[Ergo Diff] Could not start ${cmd}:`, err);
+      console.warn(`[Bern Diff] Could not start ${cmd}:`, err);
     }
   }
   const opened = await openInIde(choice, fallback);
@@ -260,14 +260,14 @@ async function snapshotTree(top: string, trackedOnly: boolean, timeoutMs: number
   const indexPath = await git(['rev-parse', '--git-path', 'index'], top, { timeoutMs: 10_000 });
   if (!indexPath.ok) return null;
   const realIndex = path.resolve(top, indexPath.stdout.trim());
-  const tmpIndex = path.join(os.tmpdir(), `ergo-index-${randomBytes(6).toString('hex')}`);
+  const tmpIndex = path.join(os.tmpdir(), `bern-index-${randomBytes(6).toString('hex')}`);
   try {
     // Starting from the real index keeps its stat cache: only files that changed are read again.
     await fs.copyFile(realIndex, tmpIndex).catch(() => {});
     const env = { GIT_INDEX_FILE: tmpIndex };
     const add = await git(['add', trackedOnly ? '-u' : '-A', '--ignore-errors', '--', '.'], top, { env, timeoutMs });
     if (!add.ok && !/ignor|warning/i.test(add.stderr)) {
-      console.warn('[Ergo Git] Could not snapshot the working tree:', add.stderr.trim().slice(0, 300));
+      console.warn('[Bern Git] Could not snapshot the working tree:', add.stderr.trim().slice(0, 300));
     }
     const tree = await git(['write-tree'], top, { env, timeoutMs: 20_000 });
     return tree.ok && /^[0-9a-f]{40,64}$/.test(tree.stdout.trim()) ? tree.stdout.trim() : null;
@@ -353,10 +353,10 @@ function normalizeRelPath(relPath: string): string {
   return relPath.replace(/\\/g, '/').replace(/^\/+/, '');
 }
 
-/** Internal Ergo run metadata (.ergo/runs/...) must never appear in diffs or be deleted by reverts. */
-function isErgoRunMetaPath(relPath: string): boolean {
+/** Internal Bern run metadata (.bern/runs/...) must never appear in diffs or be deleted by reverts. */
+function isBernRunMetaPath(relPath: string): boolean {
   const rel = normalizeRelPath(relPath);
-  return rel === '.ergo/runs' || rel.startsWith('.ergo/runs/') || rel.includes('/.ergo/runs/');
+  return rel === '.bern/runs' || rel.startsWith('.bern/runs/') || rel.includes('/.bern/runs/');
 }
 
 function isSafeTreeHash(hash: unknown): hash is string {
@@ -387,7 +387,7 @@ export async function diffTrees(
   for (const entry of numstat.stdout.split('\0')) {
     const m = /^(-|\d+)\t(-|\d+)\t([\s\S]+)$/.exec(entry);
     if (!m) continue;
-    if (isErgoRunMetaPath(m[3])) continue;
+    if (isBernRunMetaPath(m[3])) continue;
     const binary = m[1] === '-';
     files.push({
       path: m[3],
@@ -501,7 +501,7 @@ export async function revertFileToTree(
   targetTree?: string,
 ): Promise<FileRevertOutcome> {
   const rel = normalizeRelPath(relPath);
-  if (!rel || rel === '.git' || rel.startsWith('.git/') || rel.includes('/.git/') || isErgoRunMetaPath(rel)) {
+  if (!rel || rel === '.git' || rel.startsWith('.git/') || rel.includes('/.git/') || isBernRunMetaPath(rel)) {
     return { ok: false, path: rel, error: 'Refusing to modify internal git or run metadata.' };
   }
   const tree = isSafeTreeHash(targetTree) ? targetTree.trim() : base.tree;
@@ -746,7 +746,7 @@ export async function writeRunBaseFile(base: RunGitBase, runId: string, relPath:
   const rel = relPath.replace(/\\/g, '/');
   const ext = path.extname(rel);
   const stem = path.basename(rel, ext);
-  const dir = path.join(os.tmpdir(), 'ergo-diffs', runId, createHash('sha1').update(rel).digest('hex').slice(0, 10));
+  const dir = path.join(os.tmpdir(), 'bern-diffs', runId, createHash('sha1').update(rel).digest('hex').slice(0, 10));
   await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, `${stem} (before run)${ext}`);
   const inTree = `${base.prefix || ''}${rel}`;
@@ -759,7 +759,7 @@ export async function writeRunBaseFile(base: RunGitBase, runId: string, relPath:
 export async function writeDeletedStandIn(runId: string, relPath: string): Promise<string> {
   const rel = relPath.replace(/\\/g, '/');
   const ext = path.extname(rel);
-  const dir = path.join(os.tmpdir(), 'ergo-diffs', runId, createHash('sha1').update(rel).digest('hex').slice(0, 10));
+  const dir = path.join(os.tmpdir(), 'bern-diffs', runId, createHash('sha1').update(rel).digest('hex').slice(0, 10));
   await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, `${path.basename(rel, ext)} (deleted)${ext}`);
   await fs.writeFile(file, '');
@@ -808,23 +808,23 @@ export async function createRunWorktree(repoRoot: string, runId: string): Promis
   if (!top) return { ok: false, error: 'Selected folder is not inside a Git repository.' };
 
   const safeId = sanitizeBranchOrId(runId).replace(/\//g, '-');
-  const branch = `ergo/run-${safeId}`;
-  const worktreePath = path.join(top, '.ergo', 'worktrees', safeId);
+  const branch = `bern/run-${safeId}`;
+  const worktreePath = path.join(top, '.bern', 'worktrees', safeId);
 
   const headRes = await git(['rev-parse', 'HEAD'], top);
   const baseCommit = headRes.ok ? headRes.stdout.trim() : undefined;
   if (!baseCommit) return { ok: false, error: 'Repository has no commits yet; commit once before using worktrees.' };
 
-  // Ensure .ergo/.gitignore covers worktrees/ and runs/
-  const ergoIgnorePath = path.join(top, '.ergo', '.gitignore');
-  await fs.mkdir(path.dirname(ergoIgnorePath), { recursive: true });
+  // Ensure .bern/.gitignore covers worktrees/ and runs/
+  const bernIgnorePath = path.join(top, '.bern', '.gitignore');
+  await fs.mkdir(path.dirname(bernIgnorePath), { recursive: true });
   try {
-    const existing = await fs.readFile(ergoIgnorePath, 'utf8');
+    const existing = await fs.readFile(bernIgnorePath, 'utf8');
     if (!existing.includes('worktrees/')) {
-      await fs.writeFile(ergoIgnorePath, `${existing.trimEnd()}\nworktrees/\n`, 'utf8');
+      await fs.writeFile(bernIgnorePath, `${existing.trimEnd()}\nworktrees/\n`, 'utf8');
     }
   } catch {
-    await fs.writeFile(ergoIgnorePath, 'runs/\nworktrees/\n', 'utf8');
+    await fs.writeFile(bernIgnorePath, 'runs/\nworktrees/\n', 'utf8');
   }
 
   // Clean up stale worktree at same path if present
@@ -836,7 +836,7 @@ export async function createRunWorktree(repoRoot: string, runId: string): Promis
     return { ok: false, error: addRes.stderr.trim() || 'Could not create Git worktree.' };
   }
 
-  const metaDir = path.join(top, '.ergo', 'runs', safeId);
+  const metaDir = path.join(top, '.bern', 'runs', safeId);
   await fs.mkdir(metaDir, { recursive: true });
   await fs.writeFile(
     path.join(metaDir, 'worktree.json'),
@@ -856,8 +856,8 @@ export async function mergeRunWorktree(
   if (!top) return { ok: false, appliedFiles: [], error: 'Not a Git repository.' };
 
   const safeId = sanitizeBranchOrId(runId).replace(/\//g, '-');
-  const metaPath = path.join(top, '.ergo', 'runs', safeId, 'worktree.json');
-  let worktreePath = path.join(top, '.ergo', 'worktrees', safeId);
+  const metaPath = path.join(top, '.bern', 'runs', safeId, 'worktree.json');
+  let worktreePath = path.join(top, '.bern', 'worktrees', safeId);
   let baseCommit = 'HEAD';
   try {
     const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
@@ -900,8 +900,8 @@ export async function cleanupRunWorktree(repoRoot: string, runId: string): Promi
   const top = await resolveGitTop(repoRoot);
   if (!top) return { ok: false, error: 'Not a Git repository.' };
   const safeId = sanitizeBranchOrId(runId).replace(/\//g, '-');
-  const worktreePath = path.join(top, '.ergo', 'worktrees', safeId);
-  const branch = `ergo/run-${safeId}`;
+  const worktreePath = path.join(top, '.bern', 'worktrees', safeId);
+  const branch = `bern/run-${safeId}`;
 
   await git(['worktree', 'remove', '--force', worktreePath], top);
   await fs.rm(worktreePath, { recursive: true, force: true }).catch(() => {});
@@ -1010,7 +1010,7 @@ export async function commitAndCreatePr(
           Authorization: `Bearer ${opts.githubToken}`,
           Accept: 'application/vnd.github+json',
           'Content-Type': 'application/json',
-          'User-Agent': 'Ergo-Bridge/1.0',
+          'User-Agent': 'Bern-Bridge/1.0',
         },
         body: JSON.stringify({
           title: opts.prTitle?.trim() || msg.split('\n')[0],
@@ -1054,7 +1054,7 @@ export async function workspaceGitSync(
   let committed = false;
   if (statusRes.ok && statusRes.stdout.trim()) {
     await git(['add', '-A'], top);
-    const msg = opts.message?.trim() || `ergo: workspace sync (${new Date().toISOString().slice(0, 16)})`;
+    const msg = opts.message?.trim() || `bern: workspace sync (${new Date().toISOString().slice(0, 16)})`;
     const c = await git(['commit', '-m', msg], top);
     committed = c.ok;
   }

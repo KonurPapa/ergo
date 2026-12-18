@@ -1,7 +1,7 @@
 // Insight-memory A/B: Mem0 OSS (3.3.1) vs an in-house reconcile-on-write store.
-// Both routes get the same LLM (Claude Haiku via `claude -p`) and the same embedder (Ergo's all-MiniLM-L6-v2);
+// Both routes get the same LLM (Claude Haiku via `claude -p`) and the same embedder (Bern's all-MiniLM-L6-v2);
 // only the memory algorithm differs.
-//   node harness.mjs <route> <rep>      route: mem0 | mem0custom | ergo
+//   node harness.mjs <route> <rep>      route: mem0 | mem0custom | bern
 // Writes results/<route>-<rep>.json: final store, per-write cost / latency, probe retrievals.
 process.env.MEM0_TELEMETRY = 'false';
 
@@ -44,9 +44,9 @@ function llm(system, user) {
   });
 }
 
-// ── Embeddings: same model, pooling and cache dir as Ergo's bridge ──
-const tf = await import('/home/konur/Documents/Ergo/node_modules/@huggingface/transformers/dist/transformers.node.mjs');
-tf.env.cacheDir = path.join(os.homedir(), '.ergo', 'models');
+// ── Embeddings: same model, pooling and cache dir as Bern's bridge ──
+const tf = await import('/home/konur/Documents/Bern/node_modules/@huggingface/transformers/dist/transformers.node.mjs');
+tf.env.cacheDir = path.join(os.homedir(), '.bern', 'models');
 tf.env.allowLocalModels = false;
 const pipe = await tf.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { dtype: 'fp32' });
 async function embed(texts) {
@@ -135,7 +135,7 @@ Do NOT extract: one-off changes to the task just finished (colours, wording, cha
 Write each memory as one imperative, specific rule (names, paths, commands), at most 30 words.`;
 
 // ═══ Route: in-house (reconcile on write) ═══
-const ERGO_SYSTEM = `You maintain a short list of durable lessons about how the user wants work done in ONE software project. An AI agent just finished a task and the user sent the follow-up below. Decide whether it reveals a lasting requirement, convention or preference that should change how FUTURE tasks in this project are done.
+const BERN_SYSTEM = `You maintain a short list of durable lessons about how the user wants work done in ONE software project. An AI agent just finished a task and the user sent the follow-up below. Decide whether it reveals a lasting requirement, convention or preference that should change how FUTURE tasks in this project are done.
 
 Save only what still applies to other tasks: tooling and commands, code conventions, architecture rules, where things live, things never to do, workflow rules (verification, git), product rules (locale, copy style).
 Do NOT save: one-off changes to this task (colours, wording, chart type, layout of one screen), bug reports about this task, scope additions, approvals, questions, or what the agent did.
@@ -153,7 +153,7 @@ Reply with one JSON object only: {"ops":[...]} — {"ops":[]} when nothing durab
 const DUP_COS = 0.9; // zero-token guard: an "add" this close to an existing lesson is a confirm
 const MAX_CONTEXT_LESSONS = 40; // whole list when small (typical), else the nearest ones + every "always" lesson
 
-async function runErgo() {
+async function runBern() {
   const lessons = []; // { id, p, text, scope, vec, confirms, updatedAt }
   let seq = 0;
   for (const [i, ev] of EVENTS.slice(0, Number(process.env.LIMIT) || EVENTS.length).entries()) {
@@ -171,12 +171,12 @@ async function runErgo() {
       `TASK JUST FINISHED: ${ev.task}\nWHAT THE AGENT DID: ${ev.summary}`,
       `USER'S FOLLOW-UP:\n${ev.followup}`,
     ].join('\n\n');
-    const raw = await llm(ERGO_SYSTEM, user);
+    const raw = await llm(BERN_SYSTEM, user);
     let ops = [];
     try {
       ops = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).ops || [];
     } catch {
-      console.warn(`[ergo] unparseable: ${raw.slice(0, 200)}`);
+      console.warn(`[bern] unparseable: ${raw.slice(0, 200)}`);
     }
     const applied = [];
     for (const op of ops) {
@@ -209,7 +209,7 @@ async function runErgo() {
       }
     }
     result.writes.push({ i, p: ev.p, ms: Date.now() - t0, calls: usage.calls - before.calls, cost: usage.cost - before.cost, ops: applied });
-    console.log(`[ergo] write ${i} (${ev.p}): ${applied.map((a) => a.op).join(', ') || '-'}`);
+    console.log(`[bern] write ${i} (${ev.p}): ${applied.map((a) => a.op).join(', ') || '-'}`);
   }
   for (const p of ['ledgerly', 'inkwell']) {
     result.store[p] = lessons.filter((l) => l.p === p).map((l) => ({ id: l.id, text: l.text, scope: l.scope, confirms: l.confirms }));
@@ -232,7 +232,7 @@ async function runErgo() {
 
 if (route === 'mem0') await runMem0(false);
 else if (route === 'mem0custom') await runMem0(true);
-else if (route === 'ergo') await runErgo();
+else if (route === 'bern') await runBern();
 else throw new Error(`unknown route ${route}`);
 
 result.usage = usage;

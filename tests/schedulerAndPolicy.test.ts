@@ -24,7 +24,7 @@ test('matchesCron and computeNextCronTime handle standard 5-field expressions', 
 });
 
 test('SchedulerService persists schedules, preserves overdue jobs, and records history', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-sched-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-sched-'));
   try {
     const svc = new SchedulerService(dir);
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
@@ -113,7 +113,7 @@ test('toolExecutor blocks verifier empty-write-scope mutations and secret-path s
       },
       getPermissionLevel: () => 'bypass',
       runId: 'run-1',
-      runDir: 'projects/p/.ergo/runs/run-1',
+      runDir: 'projects/p/.bern/runs/run-1',
       usage: emptyUsage(),
       liveUsage: emptyUsage(),
       ollamaFailureState: { count: 0 },
@@ -137,7 +137,7 @@ test('toolExecutor blocks verifier empty-write-scope mutations and secret-path s
 });
 
 test('SchedulerService executes due headless jobs via onJobDue and logs completion history', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-sched-headless-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-sched-headless-'));
   try {
     let executedTitle = '';
     const svc = new SchedulerService(dir, {

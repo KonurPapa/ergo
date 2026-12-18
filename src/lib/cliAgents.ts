@@ -150,7 +150,7 @@ function buildTaskContentSections(task: TaskItem, brief?: AgentContextItem, head
   const overview = usableOverview(brief);
   if (overview && isTaskBrief(overview)) {
     sections.push(
-      `WORKING BRIEF (your spec: Ergo's Summary agent wrote it for you from this task and the related tasks and notes in this project; ` +
+      `WORKING BRIEF (your spec: Bern's Summary agent wrote it for you from this task and the related tasks and notes in this project; ` +
       `work from it, and where the code contradicts it, trust the code and say so in your completion record):\n${overview}`
     );
   } else if (overview) {
@@ -174,7 +174,7 @@ export function buildTaskContentText(task: TaskItem, brief?: AgentContextItem): 
 
 /**
  * Builds a clear, structured prompt for a CLI coding agent from a task and optional brief.
- * Single-agent prompt without Ergo's run protocol; task runs use buildManagerCliPrompt.
+ * Single-agent prompt without Bern's run protocol; task runs use buildManagerCliPrompt.
  */
 export function buildTaskCliPrompt(task: TaskItem, brief?: AgentContextItem): string {
   const sections = buildTaskContentSections(task, brief);
@@ -193,16 +193,16 @@ export function buildTaskCliPrompt(task: TaskItem, brief?: AgentContextItem): st
 // ─── Multi-agent CLI runs (manager → workers → verifier) ──────────────────────────
 //
 // Agents report milestones by writing files into `<cwd>/<runDirRel>/`; the bridge watches those files
-// (see vite.config.ts, ergo-pty plugin) and App orchestrates the next agent. Messages Ergo types into a
+// (see vite.config.ts, bern-pty plugin) and App orchestrates the next agent. Messages Bern types into a
 // running agent's terminal must be ONE line: a newline would submit a half-typed message.
 //
-// The bridge also ingests those files into Ergo's vector memory (namespace agent-notes, doc id
-// `run:<runId>:<file name>`), and serves memory to the agents over its ergo-memory MCP server. Agents WRITE
-// the run files (they are Ergo's signals) but read each other's reports through memory, not the folder.
+// The bridge also ingests those files into Bern's vector memory (namespace agent-notes, doc id
+// `run:<runId>:<file name>`), and serves memory to the agents over its bern-memory MCP server. Agents WRITE
+// the run files (they are Bern's signals) but read each other's reports through memory, not the folder.
 
 export interface CliRunPromptContext {
   runId: string;
-  /** Run dir relative to the agent's cwd, e.g. ".ergo/runs/<runId>" (see runDirRel() in cliRunClient). */
+  /** Run dir relative to the agent's cwd, e.g. ".bern/runs/<runId>" (see runDirRel() in cliRunClient). */
   runDirRel: string;
   /** Most workers the manager may delegate to (delegation is offered only when this is ≥ 2). */
   maxWorkers: number;
@@ -210,7 +210,7 @@ export interface CliRunPromptContext {
   verifierEnabled: boolean;
   /** Memory pre-fetched for this agent's prompt (RELEVANT MEMORY section; at most 4 are shown). */
   memoryHits?: Array<{ id: string; label: string; text: string }>;
-  /** The ergo-memory MCP tools are registered for this agent (default true). False: agents use the run files. */
+  /** The bern-memory MCP tools are registered for this agent (default true). False: agents use the run files. */
   memoryToolsAvailable?: boolean;
   /**
    * Context for the related tasks the Summary step selected for this task (formatSelectedRelatedContext): shown to
@@ -224,22 +224,22 @@ export interface CliRunPromptContext {
   relatedSources?: string;
   /**
    * The agent's folder has a ready code index: the prompts tell it to find code with the code_search tool first (on
-   * the ergo-memory MCP server). `codeSearchPath`: the folder, for CLIs whose server can't tell the agent's cwd.
+   * the bern-memory MCP server). `codeSearchPath`: the folder, for CLIs whose server can't tell the agent's cwd.
    */
   codeSearchAvailable?: boolean;
   codeSearchPath?: string;
   /** Files the file scout found for this task (repository-relative): the manager starts its searches there. */
   likelyFiles?: string[];
   /**
-   * The bridge reports a manager's question.md (protocol ≥ 3): managers ask through that file, which Ergo shows as a
+   * The bridge reports a manager's question.md (protocol ≥ 3): managers ask through that file, which Bern shows as a
    * question card. Otherwise they use their CLI's own question tool or a plain reply.
    */
   questionFile?: boolean;
   /** The task's `/skill` and `@file` commands (taskReferences.ts): the manager prompt shows the skills and files. */
   references?: TaskReferenceContext;
   /**
-   * The manager's ergo-memory server lists Ergo's workspace tools: an invoked skill uses them, and the manager checks
-   * off the task's checklist with workspace_update_subtask (CHECKLIST IN ERGO).
+   * The manager's bern-memory server lists Bern's workspace tools: an invoked skill uses them, and the manager checks
+   * off the task's checklist with workspace_update_subtask (CHECKLIST IN BERN).
    */
   workspaceTools?: boolean;
   /** The project reviews by hand (reviewMode.ts): no checking off the checklist, so the prompt leaves it out. */
@@ -289,7 +289,7 @@ function memoryOn(ctx: Pick<CliRunPromptContext, 'memoryToolsAvailable'>): boole
 }
 
 /**
- * ERGO MEMORY (+ RELEVANT MEMORY) sections. Kept terse: the prompt is re-read on every agent turn.
+ * BERN MEMORY (+ RELEVANT MEMORY) sections. Kept terse: the prompt is re-read on every agent turn.
  * `reportFile` is the signal file this agent must still WRITE.
  */
 function buildMemorySections(ctx: CliRunPromptContext, reportFile: string): string[] {
@@ -297,10 +297,10 @@ function buildMemorySections(ctx: CliRunPromptContext, reportFile: string): stri
   const dir = ctx.runDirRel.replace(/\/+$/, '');
   if (memoryOn(ctx)) {
     sections.push(
-      `ERGO MEMORY (tools memory_search, memory_get, memory_save; pass run_id: "${ctx.runId}"):\n` +
+      `BERN MEMORY (tools memory_search, memory_get, memory_save; pass run_id: "${ctx.runId}"):\n` +
       `- Search memory before re-reading many files or redoing analysis; memory_get <id> gives the full text.\n` +
       `- Save important findings, decisions and plans with memory_save, not note files. If the tools are unavailable, write notes under "${dir}/notes/".\n` +
-      `- Run reports (plan, workers, verifier, completion) are in memory: never read files in "${dir}/" unless the tools are unavailable. Still WRITE "${reportFile}": it is Ergo's signal.`
+      `- Run reports (plan, workers, verifier, completion) are in memory: never read files in "${dir}/" unless the tools are unavailable. Still WRITE "${reportFile}": it is Bern's signal.`
     );
   }
   const hits = (ctx.memoryHits || []).filter((h) => h && h.id && h.text).slice(0, MAX_MEMORY_HITS_IN_PROMPT);
@@ -387,12 +387,12 @@ const QUESTION_FILE_FORMAT =
   `2. <choice> — <one-line trade-off>\n` +
   `DEFAULT: <what you will do if there is no answer>`;
 
-/** How a CLI manager asks the user (QUESTION_RULES) and through which channel Ergo can show it. */
+/** How a CLI manager asks the user (QUESTION_RULES) and through which channel Bern can show it. */
 function buildCliQuestionSection(ctx: Pick<CliRunPromptContext, 'runDirRel' | 'questionFile'>): string {
   if (!ctx.questionFile) {
     return (
       `${QUESTION_RULES}\n` +
-      `- How: if your CLI has its own question tool (Claude Code: AskUserQuestion), use it — Ergo shows it to the user. Otherwise write the question as your whole reply and end your turn. The answer is typed into this terminal.`
+      `- How: if your CLI has its own question tool (Claude Code: AskUserQuestion), use it — Bern shows it to the user. Otherwise write the question as your whole reply and end your turn. The answer is typed into this terminal.`
     );
   }
   const questionFile = runFile(ctx, 'question.md');
@@ -400,11 +400,11 @@ function buildCliQuestionSection(ctx: Pick<CliRunPromptContext, 'runDirRel' | 'q
     `${QUESTION_RULES}\n` +
     `- How: use your normal file-write tool to write "${questionFile}" (overwrite it for a later question) in exactly this format, then END YOUR TURN and wait — do not use a built-in question tool, and do not keep working on the blocked part:\n` +
     `${QUESTION_FILE_FORMAT}\n` +
-    `- Ergo shows it to the user and types the answer into this terminal as a message starting with "Ergo: the user answered". Then continue the task.`
+    `- Bern shows it to the user and types the answer into this terminal as a message starting with "Bern: the user answered". Then continue the task.`
   );
 }
 
-/** A manager's question.md as Ergo shows it: the question, its options, and one context line. */
+/** A manager's question.md as Bern shows it: the question, its options, and one context line. */
 export function parseQuestionFile(content: string): { question: string; options: string[]; context: string } {
   const lines = String(content || '').replace(/\r/g, '').split('\n');
   const field = (name: string) => {
@@ -446,16 +446,16 @@ function clipLine(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** One-line message Ergo types into the manager with the user's answer to its question.md. */
+/** One-line message Bern types into the manager with the user's answer to its question.md. */
 export function buildQuestionAnswerMessage(question: string, answer: string): string {
   return oneLine(
-    `Ergo: the user answered your question ("${oneLine(question, 300)}"): ${oneLine(answer, MAX_FOLLOW_UP_CHARS)} — continue the task with this answer.`,
+    `Bern: the user answered your question ("${oneLine(question, 300)}"): ${oneLine(answer, MAX_FOLLOW_UP_CHARS)} — continue the task with this answer.`,
     MAX_FOLLOW_UP_CHARS + 500
   );
 }
 
 /**
- * Prompt for the manager agent of a CLI task run: the task itself plus Ergo's run protocol
+ * Prompt for the manager agent of a CLI task run: the task itself plus Bern's run protocol
  * (optional delegation via delegate.json, final completion record in completion.md).
  */
 /** The PROJECT RULES section (learned rules), or nothing. */
@@ -476,7 +476,7 @@ function buildRunNotesSection(ctx: Pick<CliRunPromptContext, 'runNotes'>): strin
 }
 
 /**
- * CHECKLIST IN ERGO: a manager with the workspace tools checks off the task's open checklist items in Ergo as it
+ * CHECKLIST IN BERN: a manager with the workspace tools checks off the task's open checklist items in Bern as it
  * finishes them (the user sees them struck through on the board); the run's completion checks off the rest.
  */
 function buildChecklistToolSection(task: TaskItem, ctx: Pick<CliRunPromptContext, 'workspaceTools' | 'manualReview'>): string[] {
@@ -484,10 +484,10 @@ function buildChecklistToolSection(task: TaskItem, ctx: Pick<CliRunPromptContext
   const open = (task.subtasks || []).map((s, i) => ({ s, i })).filter(({ s }) => !s.isDone && !s.isHumanReview);
   if (open.length === 0) return [];
   return [
-    `CHECKLIST IN ERGO:\n` +
-    `The checklist above is the user's task list in Ergo. Each time you finish one of its open items (implemented and verified), check it off right away ` +
-    `with the workspace_update_subtask tool (ergo-memory MCP server): taskId "${task.id}", the item's subtaskIndex below, isDone true. ` +
-    `Check an item only once it is really done; never uncheck items or change anything else on the board. Ergo checks off the task itself when the run completes.\n` +
+    `CHECKLIST IN BERN:\n` +
+    `The checklist above is the user's task list in Bern. Each time you finish one of its open items (implemented and verified), check it off right away ` +
+    `with the workspace_update_subtask tool (bern-memory MCP server): taskId "${task.id}", the item's subtaskIndex below, isDone true. ` +
+    `Check an item only once it is really done; never uncheck items or change anything else on the board. Bern checks off the task itself when the run completes.\n` +
     open.map(({ s, i }) => `- subtaskIndex ${i}: ${oneLine(s.text, 200)}`).join('\n'),
   ];
 }
@@ -507,9 +507,9 @@ export function buildManagerCliPrompt(task: TaskItem, brief: AgentContextItem | 
 
   sections.push(
     `YOUR ROLE:\n` +
-    `You are the MANAGER agent of an Ergo task run (run id ${ctx.runId}). Ergo is the app that launched you; it watches ` +
+    `You are the MANAGER agent of an Bern task run (run id ${ctx.runId}). Bern is the app that launched you; it watches ` +
     `files you write into the run folder "${ctx.runDirRel}/" (relative to your current working directory) to know what you are doing. ` +
-    `Ergo has already created that folder. You own this task end to end: understand it, get it implemented, verify it, and record the result.`
+    `Bern has already created that folder. You own this task end to end: understand it, get it implemented, verify it, and record the result.`
   );
 
   sections.push(...buildMemorySections(ctx, completionFile));
@@ -536,7 +536,7 @@ export function buildManagerCliPrompt(task: TaskItem, brief: AgentContextItem | 
   if (canDelegate) {
     sections.push(
       `OPTIONAL — DELEGATING TO WORKER AGENTS:\n` +
-      `Ergo can run up to ${maxWorkers} worker agents in parallel for you. Each worker is a separate CLI agent process like you, started in the same working directory, that sees ONLY the instructions you write for it (not this prompt, not your conversation).\n` +
+      `Bern can run up to ${maxWorkers} worker agents in parallel for you. Each worker is a separate CLI agent process like you, started in the same working directory, that sees ONLY the instructions you write for it (not this prompt, not your conversation).\n` +
       `- Delegate ONLY when the task clearly splits into independent pieces of real size, each touching a DISJOINT set of files (no file may appear in two pieces). For small or tightly coupled tasks, do all the work yourself and never create the delegation file.\n` +
       `- Delegate at most ONCE per run. Anything left afterwards you do yourself.\n` +
       `- To delegate, first finish your investigation, then use your normal file-write tool to create the file "${delegateFile}" containing ONLY valid JSON in exactly this shape:\n` +
@@ -547,9 +547,9 @@ export function buildManagerCliPrompt(task: TaskItem, brief: AgentContextItem | 
       `  • At most ${maxWorkers} workers.\n` +
       `- Right after writing "${delegateFile}", END YOUR TURN and wait. Do not poll for results, do not run sleep or watch commands, and do not edit any file assigned to a worker while the workers run. ` +
       (memoryOn(ctx)
-        ? `When all workers have finished, Ergo will type a message into this terminal starting with "Ergo:" that gives each worker's status and the memory id of its report. ` +
+        ? `When all workers have finished, Bern will type a message into this terminal starting with "Bern:" that gives each worker's status and the memory id of its report. ` +
           `Then read every report with memory_get, `
-        : `When all workers have finished, Ergo will type a message into this terminal starting with "Ergo:" that lists each worker's report file. ` +
+        : `When all workers have finished, Bern will type a message into this terminal starting with "Bern:" that lists each worker's report file. ` +
           `Then read every report, `) +
       `review and integrate the workers' changes (fix anything incomplete or inconsistent yourself, and do any piece a worker failed), verify the whole task, and continue with the FINAL STEP.`
     );
@@ -564,7 +564,7 @@ export function buildManagerCliPrompt(task: TaskItem, brief: AgentContextItem | 
     sections.push(
       `Verifier VERIFICATION:\n` +
       `After you write the completion record, an independent verifier agent will check your work against the task. ` +
-      `If it finds problems, Ergo will type a message into this terminal starting with "Ergo:" that points to the verifier findings${memoryOn(ctx) ? ' in memory' : ' file'}. ` +
+      `If it finds problems, Bern will type a message into this terminal starting with "Bern:" that points to the verifier findings${memoryOn(ctx) ? ' in memory' : ' file'}. ` +
       `When that happens: read the findings, fix every issue it lists, re-verify, and then OVERWRITE "${completionFile}" with an updated, complete completion record as your last action again. ` +
       `Until then (after writing the completion record) simply end your turn and wait.`
     );
@@ -573,7 +573,7 @@ export function buildManagerCliPrompt(task: TaskItem, brief: AgentContextItem | 
   sections.push(
     `FINAL STEP — COMPLETION RECORD (REQUIRED):\n` +
     `When the work is implemented and verified, use your normal file-write tool to create the file "${completionFile}" as your LAST action. ` +
-    `Write it in one go, only once the work is really finished (Ergo treats the moment this file appears as "the manager is done"). ` +
+    `Write it in one go, only once the work is really finished (Bern treats the moment this file appears as "the manager is done"). ` +
     `It is a short note for a human to scan in a few seconds and confirm the work — NOT a log. Use exactly these headings, in this order:\n\n` +
     `${COMPLETION_FORMAT}\n\n` +
     `${COMPLETION_RECORD_RULES} ` +
@@ -598,7 +598,7 @@ export function buildWorkerCliPrompt(
 
   sections.push(
     `YOUR ROLE:\n` +
-    `You are WORKER ${piece.id} in an Ergo task run (run id ${ctx.runId}). A manager agent split the task "${task.title}" into pieces; ` +
+    `You are WORKER ${piece.id} in an Bern task run (run id ${ctx.runId}). A manager agent split the task "${task.title}" into pieces; ` +
     `other workers are implementing the other pieces at the same time in this same working directory. You do ONLY your piece.`
   );
 
@@ -633,7 +633,7 @@ export function buildWorkerCliPrompt(
 
   sections.push(
     `FINAL STEP — REPORT (REQUIRED):\n` +
-    `When your piece is done, use your normal file-write tool to create "${reportFile}" as your LAST action (Ergo treats its appearance as "worker ${piece.id} is done"). ` +
+    `When your piece is done, use your normal file-write tool to create "${reportFile}" as your LAST action (Bern treats its appearance as "worker ${piece.id} is done"). ` +
     `A short report (under 100 words, no code or command output) with these sections:\n\n` +
     `**What I did:** <one or two sentences>\n\n` +
     `**Files touched:**\n- \`path/to/file\` — created / modified / deleted, a few words\n\n` +
@@ -658,7 +658,7 @@ export function buildVerifierCliPrompt(
 
   sections.push(
     `YOUR ROLE:\n` +
-    `You are the independent verifier VERIFIER of an Ergo task run (run id ${ctx.runId}, verifier round ${Math.max(1, ctx.attempt)}). ` +
+    `You are the independent verifier VERIFIER of an Bern task run (run id ${ctx.runId}, verifier round ${Math.max(1, ctx.attempt)}). ` +
     `A manager agent says it finished the task below. Your job is to find out whether that is true. ` +
     `You VERIFY ONLY: do NOT implement fixes, do NOT edit, create or delete project files, and do NOT create git commits. ` +
     `The only file you write is your report "${verifierFile}".`
@@ -702,7 +702,7 @@ export function buildVerifierCliPrompt(
 
   sections.push(
     `FINAL STEP — verifier REPORT (REQUIRED):\n` +
-    `Use your normal file-write tool to create "${verifierFile}" as your LAST action (Ergo reads the verdict from it). ` +
+    `Use your normal file-write tool to create "${verifierFile}" as your LAST action (Bern reads the verdict from it). ` +
     `The FIRST line must be exactly "VERDICT: PASS" or "VERDICT: FAIL" (nothing before it). Then markdown:\n\n` +
     `VERDICT: <PASS or FAIL>\n\n` +
     `**Checks run:** <one line: commands / checks and their results>\n\n` +
@@ -715,8 +715,8 @@ export function buildVerifierCliPrompt(
 }
 
 /**
- * One-line message Ergo types into the manager's terminal once every delegated worker has finished
- * (or failed). Contains no newlines; Ergo sends Enter separately.
+ * One-line message Bern types into the manager's terminal once every delegated worker has finished
+ * (or failed). Contains no newlines; Bern sends Enter separately.
  */
 export function buildWorkersDoneMessage(
   results: Array<{ pieceId: string; title: string; fileRel: string; ok: boolean }>,
@@ -725,15 +725,15 @@ export function buildWorkersDoneMessage(
   const completionFile = runFile(ctx, 'completion.md');
   if (results.length === 0) {
     return oneLine(
-      `Ergo: no valid workers could be started from ${runFile(ctx, 'delegate.json')} (it was empty or invalid), so nothing was delegated. ` +
+      `Bern: no valid workers could be started from ${runFile(ctx, 'delegate.json')} (it was empty or invalid), so nothing was delegated. ` +
       `Do all of the remaining work yourself (do not delegate again), verify it, then write ${completionFile} as your final action.`,
       1500
     );
   }
   const failed = results.filter((r) => !r.ok);
   const head = failed.length === 0
-    ? `Ergo: all ${results.length} worker${results.length === 1 ? ' has' : 's have'} finished.`
-    : `Ergo: all workers have stopped — ${results.length - failed.length} of ${results.length} finished, ${failed.length} failed.`;
+    ? `Bern: all ${results.length} worker${results.length === 1 ? ' has' : 's have'} finished.`
+    : `Bern: all workers have stopped — ${results.length - failed.length} of ${results.length} finished, ${failed.length} failed.`;
   const integrate =
     `review and integrate the workers' changes${failed.length > 0 ? ', complete the failed piece(s) yourself' : ''}, ` +
     `fix anything incomplete or inconsistent, verify the whole task, then write ${completionFile} as your final action.`;
@@ -759,7 +759,7 @@ export function buildWorkersDoneMessage(
 }
 
 /**
- * One-line message Ergo types into the manager's terminal after a verifier FAIL that still has fix rounds left.
+ * One-line message Bern types into the manager's terminal after a verifier FAIL that still has fix rounds left.
  * Points to the findings in memory (the file only as a fallback); without `ctx.runId` it is read from the path.
  */
 export function buildVerifierFailMessage(
@@ -778,7 +778,7 @@ export function buildVerifierFailMessage(
     ? `Get the findings with memory_get "${runMemoryDocId(runId, verifier)}" (only if the memory tool is unavailable, read ${verifier})`
     : `Read the findings in ${verifier}`;
   return oneLine(
-    `Ergo: the verifier FAILED your work (fix round ${round} of ${max}). ${findings}, fix every issue listed, ` +
+    `Bern: the verifier FAILED your work (fix round ${round} of ${max}). ${findings}, fix every issue listed, ` +
     `re-run the relevant checks, then overwrite ${completionFile} with an updated complete completion record as your final action; ` +
     `Verifier will check again after that.`,
     1500
@@ -789,8 +789,8 @@ export function buildVerifierFailMessage(
 const MAX_FOLLOW_UP_CHARS = 3000;
 
 /**
- * One-line message Ergo types into (or resumes) the manager with when the user sends a follow-up after the run
- * finished: the user's words first, then a short reminder of the run protocol so Ergo can tell when it is done again.
+ * One-line message Bern types into (or resumes) the manager with when the user sends a follow-up after the run
+ * finished: the user's words first, then a short reminder of the run protocol so Bern can tell when it is done again.
  */
 export function buildFollowUpMessage(userMessage: string, ctx: Pick<CliRunPromptContext, 'runDirRel' | 'verifierEnabled' | 'maxWorkers'>): string {
   const completionFile = runFile(ctx, 'completion.md');
@@ -800,34 +800,34 @@ export function buildFollowUpMessage(userMessage: string, ctx: Pick<CliRunPrompt
       : '';
   return oneLine(
     `${oneLine(userMessage, MAX_FOLLOW_UP_CHARS)} ` +
-    `(Ergo: this is a follow-up from the user on the task you already finished — continue from where you left off, do not start over.${delegation} ` +
+    `(Bern: this is a follow-up from the user on the task you already finished — continue from where you left off, do not start over.${delegation} ` +
     `When it is done and verified, overwrite ${completionFile} with an updated completion record covering this follow-up as your final action${ctx.verifierEnabled ? '; verifier will check it again' : ''}.)`,
     MAX_FOLLOW_UP_CHARS + 900
   );
 }
 
 /**
- * A message for a manager whose work was being checked by the verifier: Ergo stopped that check, so the manager acts on
+ * A message for a manager whose work was being checked by the verifier: Bern stopped that check, so the manager acts on
  * the message and writes its completion record again (the verifier then checks the updated work).
  */
 export function buildLateSteerMessage(userMessage: string, ctx: Pick<CliRunPromptContext, 'runDirRel' | 'verifierEnabled'>): string {
   return oneLine(
     `${oneLine(userMessage, MAX_FOLLOW_UP_CHARS)} ` +
-      `(Ergo: the user sent this while your work was being checked, so that check was stopped. Act on it, then overwrite ` +
+      `(Bern: the user sent this while your work was being checked, so that check was stopped. Act on it, then overwrite ` +
       `${runFile(ctx, 'completion.md')} with your updated completion record as your final action${ctx.verifierEnabled ? '; verifier checks it again' : ''}.)`,
     MAX_FOLLOW_UP_CHARS + 600
   );
 }
 
-/** What a stopped run's manager was waiting on when it was stopped (Ergo restarts it on resume). */
+/** What a stopped run's manager was waiting on when it was stopped (Bern restarts it on resume). */
 export type ResumeWaitingOn = 'workers' | 'verifier' | undefined;
 
 function resumeWaitNote(waitingOn: ResumeWaitingOn, ctx: Pick<CliRunPromptContext, 'runDirRel'>): string {
   if (waitingOn === 'verifier') {
-    return `You had already written ${runFile(ctx, 'completion.md')} and were waiting on the verifier: Ergo has restarted it. Change nothing; wait for its "Ergo:" message.`;
+    return `You had already written ${runFile(ctx, 'completion.md')} and were waiting on the verifier: Bern has restarted it. Change nothing; wait for its "Bern:" message.`;
   }
   if (waitingOn === 'workers') {
-    return `You were waiting on your workers: Ergo has restarted the ones that had not reported. Do not redo their pieces; wait for the "Ergo:" message saying they finished.`;
+    return `You were waiting on your workers: Bern has restarted the ones that had not reported. Do not redo their pieces; wait for the "Bern:" message saying they finished.`;
   }
   return '';
 }
@@ -844,7 +844,7 @@ export function buildResumeMessage(
   const user = String(opts.userMessage || '').trim();
   const wait = resumeWaitNote(opts.waitingOn, ctx);
   return oneLine(
-    `Ergo: the user stopped this run partway and has now resumed it. Continue exactly where you left off — do not start over, and check the files you were editing, since your last step may have been cut off. ` +
+    `Bern: the user stopped this run partway and has now resumed it. Continue exactly where you left off — do not start over, and check the files you were editing, since your last step may have been cut off. ` +
     (user ? `The user's message: "${oneLine(user, MAX_FOLLOW_UP_CHARS)}". ` : '') +
     (opts.workersDone ? `${opts.workersDone} ` : wait ? `${wait} ` : '') +
     (opts.waitingOn === 'verifier' ? '' : `When the task is done and verified, write ${completionFile} (overwrite it if it exists) as your final action${ctx.verifierEnabled ? '; verifier will check it' : ''}.`),
@@ -873,7 +873,7 @@ export function buildResumedManagerPrompt(
   return `${head}\n\n${originalPrompt}`;
 }
 
-/** The handoff note a worker writes when Ergo rotates it (a `handoff` signal, bridge protocol 8). */
+/** The handoff note a worker writes when Bern rotates it (a `handoff` signal, bridge protocol 8). */
 export function workerHandoffFile(ctx: Pick<CliRunPromptContext, 'runDirRel'>, pieceId: string): string {
   return runFile(ctx, `handoff-${pieceId}.md`);
 }
@@ -884,7 +884,7 @@ export function workerHandoffFile(ctx: Pick<CliRunPromptContext, 'runDirRel'>, p
  */
 export function buildWorkerHandoffRequest(ctx: Pick<CliRunPromptContext, 'runDirRel'>, pieceId: string): string {
   return (
-    `CONTEXT ROTATION (from Ergo): your conversation is getting long, so a fresh session on the same model will take over this ` +
+    `CONTEXT ROTATION (from Bern): your conversation is getting long, so a fresh session on the same model will take over this ` +
     `piece. Finish only the step you are on (leave no file half-edited), then write a handoff note to ${workerHandoffFile(ctx, pieceId)} ` +
     `in exactly this structure, with exact file paths, identifiers, line numbers, commands and error messages:\n\n${HANDOFF_TEMPLATE}\n\n` +
     `Do NOT write your result file and do not continue the piece after writing the note: stop and wait. If the piece is ` +
@@ -931,7 +931,7 @@ export function buildContinuationPrompt(
   if (subtasks.length) sections.push(`CHECKLIST:\n${subtasks.slice(0, 20).join('\n')}`);
   const log = (prior.completionLog || '').replace(/<!--[\s\S]*?-->/g, '').trim();
   sections.push(
-    `WHAT WAS DONE SO FAR (Ergo's completion log for this task):\n${log ? (log.length > 2500 ? `…${log.slice(-2500)}` : log) : '(no completion log was written)'}`
+    `WHAT WAS DONE SO FAR (Bern's completion log for this task):\n${log ? (log.length > 2500 ? `…${log.slice(-2500)}` : log) : '(no completion log was written)'}`
   );
   const files = (prior.createdFiles || []).filter(Boolean).slice(0, 30);
   if (files.length) sections.push(`FILES CREATED OR CHANGED SO FAR:\n${files.map((f) => `- ${f}`).join('\n')}`);
@@ -940,9 +940,9 @@ export function buildContinuationPrompt(
   sections.push(...buildProjectRulesSection(ctx));
   sections.push(
     `YOUR ROLE:\n` +
-    `You are the MANAGER agent continuing an Ergo task run (run id ${ctx.runId}). The earlier work is already in the repository: ` +
+    `You are the MANAGER agent continuing an Bern task run (run id ${ctx.runId}). The earlier work is already in the repository: ` +
     `inspect the files above before changing anything, keep what works, and do only what the follow-up asks (plus fixing anything it reveals). Do not start the task over. ` +
-    `Ergo watches the run folder "${ctx.runDirRel}/" (relative to your working directory).`
+    `Bern watches the run folder "${ctx.runDirRel}/" (relative to your working directory).`
   );
   sections.push(...buildMemorySections(ctx, completionFile));
   sections.push(buildCliQuestionSection(ctx));
@@ -950,12 +950,12 @@ export function buildContinuationPrompt(
     sections.push(
       `OPTIONAL — WORKERS: only if the follow-up is large and splits into independent pieces with DISJOINT files, write "${delegateFile}" ` +
       `as {"workers":[{"id":"W1","title":"…","instructions":"complete, self-contained instructions","files":["path"]}]} (at most ${Math.min(MAX_DELEGATED_WORKERS, Math.floor(ctx.maxWorkers))} workers), then end your turn; ` +
-      `Ergo types a message starting with "Ergo:" when they finish.`
+      `Bern types a message starting with "Bern:" when they finish.`
     );
   }
   if (ctx.verifierEnabled) {
     sections.push(
-      `Verifier: after you write the completion record a verifier checks your work; if it fails, Ergo types a message starting with "Ergo:" — fix the findings and overwrite "${completionFile}" again.`
+      `Verifier: after you write the completion record a verifier checks your work; if it fails, Bern types a message starting with "Bern:" — fix the findings and overwrite "${completionFile}" again.`
     );
   }
   sections.push(
@@ -1100,7 +1100,7 @@ export interface CliLaunchPolicy {
   effort?: EffortLevel;
   /** Model name in the CLI's own vocabulary (e.g. "sonnet" for claude, "gemini-3.1-pro-high" for agy). */
   model?: string;
-  /** Claude Code session UUID, so Ergo can read token usage from its session log. */
+  /** Claude Code session UUID, so Bern can read token usage from its session log. */
   sessionId?: string;
   /**
    * Resume this CLI conversation instead of starting a new one (the prompt becomes its next user message):
@@ -1112,7 +1112,7 @@ export interface CliLaunchPolicy {
 /**
  * Flags that set each CLI's approval / sandbox mode — the ones permissionArgsForCli would otherwise add.
  * Per CLI, because short flags mean different things across CLIs (gemini's -s / --sandbox is a container
- * sandbox, not an approval flag). CLIs Ergo adds no permission flags for have no entry.
+ * sandbox, not an approval flag). CLIs Bern adds no permission flags for have no entry.
  */
 const PERMISSION_FLAGS_BY_CLI: Record<string, ReadonlySet<string>> = {
   claude: new Set(['--permission-mode', '--dangerously-skip-permissions', '--allow-dangerously-skip-permissions']),
@@ -1152,7 +1152,7 @@ function hasPermissionFlag(baseCmd: string, userTokens: string[]): boolean {
 }
 
 /**
- * True when the user's extra args for CLI `cmd` already set one of that CLI's permission flags. Ergo then adds
+ * True when the user's extra args for CLI `cmd` already set one of that CLI's permission flags. Bern then adds
  * none of its own, so the Permissions slider has no effect on that CLI's launch mode (App warns about this once).
  * Without `cmd`, any CLI's permission flag counts (less precise; pass the command).
  */
@@ -1170,13 +1170,13 @@ const CLAUDE_PERMISSION_MODES: Record<PermissionLevel, string> = {
 };
 
 /**
- * CLI flags implementing an Ergo permission level for an interactive agent. Each CLI has its own vocabulary:
+ * CLI flags implementing an Bern permission level for an interactive agent. Each CLI has its own vocabulary:
  * claude --permission-mode, agy --mode / --dangerously-skip-permissions, codex --sandbox/--ask-for-approval,
  * gemini --approval-mode. Returns [] when the user already set a permission flag in their extra args.
  *
  * Claude always gets --allow-dangerously-skip-permissions so bypass stays reachable in its shift+tab mode
- * cycle: the bridge switches a running session's mode live when the user moves Ergo's Permissions slider
- * (Ergo's slider is the only thing that selects bypass).
+ * cycle: the bridge switches a running session's mode live when the user moves Bern's Permissions slider
+ * (Bern's slider is the only thing that selects bypass).
  */
 export function permissionArgsForCli(baseCmd: string, level: PermissionLevel | undefined, userTokens: string[]): string[] {
   if (!level || hasPermissionFlag(baseCmd, userTokens)) return [];

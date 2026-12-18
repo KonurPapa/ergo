@@ -1,6 +1,6 @@
-# Ergo: 20-Customer Critical 1-Week Simulation & Actionable Implementation Plan
+# Bern: 20-Customer Critical 1-Week Simulation & Actionable Implementation Plan
 
-> **Methodology:** Twenty highly critical prospective customers across software engineering, infrastructure, data/ML, design, product, legal, finance, marketing, academia, hardware, security, operations, and education trialed Ergo for a simulated 7-day workweek. Every friction point and strength below is grounded directly in Ergo's current codebase (`src/`, `bridge/`, `desktop/`, `docs/`).
+> **Methodology:** Twenty highly critical prospective customers across software engineering, infrastructure, data/ML, design, product, legal, finance, marketing, academia, hardware, security, operations, and education trialed Bern for a simulated 7-day workweek. Every friction point and strength below is grounded directly in Bern's current codebase (`src/`, `bridge/`, `desktop/`, `docs/`).
 >
 > **Scoring Scale (`0–10`):**
 > - **0:** Blocking failures they could not get past; uninstalled and will never return.
@@ -15,7 +15,7 @@
 
 - **Sample Size:** 20 critical prospective customers
 - **Mean Score:** **4.95 / 10** | **Median Score:** **5.0 / 10**
-- **Willingness to Pay Today:** **4 / 20 (20%)** would pay monthly today (`7–8/10` cohort, mostly contingent on modest pricing or team seats); **4 / 20 (20%)** are borderline (`Maybe` / `Not yet`) pending 1–2 missing integrations or cost rollups; **12 / 20 (60%)** currently reject Ergo due to onboarding, non-code file blindspots, security/sandboxing, or missing team/office workflows.
+- **Willingness to Pay Today:** **4 / 20 (20%)** would pay monthly today (`7–8/10` cohort, mostly contingent on modest pricing or team seats); **4 / 20 (20%)** are borderline (`Maybe` / `Not yet`) pending 1–2 missing integrations or cost rollups; **12 / 20 (60%)** currently reject Bern due to onboarding, non-code file blindspots, security/sandboxing, or missing team/office workflows.
 
 | # | Customer | Field / Role | Mindset | Score | Pay Today? | Primary Comparison |
 |:-:|:---|:---|:---|:---:|:---:|:---|
@@ -42,7 +42,7 @@
 
 ### Top Friction Clusters (Frequency Across 20 Customers)
 
-1. **Cold-Start Setup, Bridge Friction & No Hosted/Free Trial Credits (13/20 customers):** Installing Ergo Bridge (`OnboardingScreen.tsx`), approving Chrome/Firefox local-network permissions, configuring BYOK keys or external CLIs, and understanding the 509 MB Qwen 0.5B download wall off non-developers and impatient skeptics.
+1. **Cold-Start Setup, Bridge Friction & No Hosted/Free Trial Credits (13/20 customers):** Installing Bern Bridge (`OnboardingScreen.tsx`), approving Chrome/Firefox local-network permissions, configuring BYOK keys or external CLIs, and understanding the 509 MB Qwen 0.5B download wall off non-developers and impatient skeptics.
 2. **Code Index Excludes Docs/Data & Uses 30-Line Chunks (11/20 customers):** `src/lib/codeIndex/codeIndex.ts` uses `CHUNK_LINES = 30` (splitting functions/classes mid-body) and explicitly ignores `.md`, `.json`, `.yaml`, `.csv`, `.pdf`, `.docx`, `.xlsx`, `.ipynb`.
 3. **No Git Worktree Isolation or In-App Commit/PR Flow (10/20 customers):** `bridge/ideGit.ts` snapshots `git-base.json` and reverts, but agents still mutate the live working directory directly (`manager.ts`), risking dirty state, parallel task collisions, and zero in-app "Commit & Open PR" workflow.
 4. **Shallow External Integrations & Non-Functioning "1-Click OAuth" (10/20 customers):** Only GitHub has Device OAuth (`OAuthConnectModal.tsx`). Slack/Notion require manual developer bot tokens; Google Calendar stores a placeholder token if left blank (`bridge/plugins.ts:3118`); Linear, Jira, Figma, Excel/Sheets, HubSpot, and Confluence are absent.
@@ -115,7 +115,7 @@
 ---
 
 ### 4. Elena Rostova — Skeptical Staff SRE / DevOps Engineer
-- **Mindset:** Asked by VP Engineering to evaluate Ergo; actively hostile toward AI tools that touch Terraform, Kubernetes manifests, or production scripts without airtight isolation and auditability.
+- **Mindset:** Asked by VP Engineering to evaluate Bern; actively hostile toward AI tools that touch Terraform, Kubernetes manifests, or production scripts without airtight isolation and auditability.
 - **Week Log:**
   - *Day 1:* Immediately tripped over `codeIndex.ts:54` explicitly skipping `.yaml`, `.yml`, `.json`, `.toml`, `.md`, and Helm charts! Her entire Kubernetes/Ansible/GitHub Actions repo was invisible to `code_search` (only `.tf` and `.sh` were in `CODE_EXT`).
   - *Day 2–3:* Tested an agent run editing Terraform modules. Saw `manager.ts` executing directly in her live repo folder without a sandboxed worktree or dry-run `terraform plan` gate.
@@ -128,7 +128,7 @@
   3. No Git worktree / container sandboxing, and `run_command` lacks regex command allow/deny policies (e.g., block `terraform apply` or `rm -rf`, auto-allow `terraform plan`).
 - **What Must Be Resolved for 10/10:**
   - Toggleable indexing for infra/config files (`.yaml`, `.yml`, `.json`, `.toml`, `Dockerfile`, `.hcl`) in `codeIndex.ts` + Settings.
-  - Move cron execution into the persistent **Ergo Bridge daemon** with run logs and failure alerts.
+  - Move cron execution into the persistent **Bern Bridge daemon** with run logs and failure alerts.
   - Ephemeral Git worktrees + granular command-pattern allow/deny rules in `Permissions`.
 
 ---
@@ -138,8 +138,8 @@
 - **Week Log:**
   - *Day 1:* Excited by `OnboardingScreen.tsx` Step 3 ("Local model — zero cloud cost"). Downloaded the ~509 MB `Qwen 2.5 Coder 0.5B` (`LocalModelSetup.tsx`).
   - *Day 2:* Reality check: `Qwen 2.5 Coder 0.5B` only handles `autocomplete` and `decideRunShape` (`decisions.ts`); it cannot execute tasks! Switched to Ollama (`llama3.2` / `qwen2.5-coder`), which wasn't highlighted cleanly during onboarding without digging into "Other" → Ollama.
-  - *Day 3–4:* Tried running Ergo's full Manager → Worker → Verifier pipeline on local Ollama `qwen2.5-coder:7b`. Hit repeated JSON-parse failures on decomposition/verifier outputs and context truncation (`DEFAULT_OLLAMA_CONTEXT = 16_384` in `compaction.ts:30`) because prompts + `TASK_CONTEXT` bible + tool schemas overwhelmed a 7B local model.
-  - *Day 5–7:* Ended up using `Direct (Solo) Mode` + Gemini free tier (`aistudio` key), where Ergo worked well—until he realized there's no pre-run cost/rate-limit estimator and no clear pricing breakdown when using free-tier rate limits.
+  - *Day 3–4:* Tried running Bern's full Manager → Worker → Verifier pipeline on local Ollama `qwen2.5-coder:7b`. Hit repeated JSON-parse failures on decomposition/verifier outputs and context truncation (`DEFAULT_OLLAMA_CONTEXT = 16_384` in `compaction.ts:30`) because prompts + `TASK_CONTEXT` bible + tool schemas overwhelmed a 7B local model.
+  - *Day 5–7:* Ended up using `Direct (Solo) Mode` + Gemini free tier (`aistudio` key), where Bern worked well—until he realized there's no pre-run cost/rate-limit estimator and no clear pricing breakdown when using free-tier rate limits.
 - **Final Score:** **4 / 10** | **Pay Monthly?** **No (must stay free/local-capable)**
 - **Exact Friction Points:**
   1. Onboarding misleads budget users into thinking the 509 MB local model runs tasks, when it's strictly a 0.5B triage/autocomplete helper (`LocalModelSetup.tsx`).
@@ -153,9 +153,9 @@
 ---
 
 ### 6. Nadia Al-Mansoor — Senior Product Manager at a B2B SaaS
-- **Mindset:** Asked by her engineering lead to try Ergo; zero interest in terminals, git, or JSON tokens; lives in Linear, Notion, Slack, Google Docs, and Figma.
+- **Mindset:** Asked by her engineering lead to try Bern; zero interest in terminals, git, or JSON tokens; lives in Linear, Notion, Slack, Google Docs, and Figma.
 - **Week Log:**
-  - *Day 1:* Blocked for 25 minutes on `OnboardingScreen.tsx`: didn't know what "Ergo Bridge", `npm`, `Claude Code`, or `OpenRouter` meant, and got scared by Chrome's *"access other apps and services on this device"* permission dialog.
+  - *Day 1:* Blocked for 25 minutes on `OnboardingScreen.tsx`: didn't know what "Bern Bridge", `npm`, `Claude Code`, or `OpenRouter` meant, and got scared by Chrome's *"access other apps and services on this device"* permission dialog.
   - *Day 2–3:* Tried connecting Slack and Notion in `McpHubModal.tsx` / `OAuthConnectModal.tsx`. Hit a brick wall: Slack demanded she create a Slack App and paste an `xoxb-` Bot User OAuth Token; Notion demanded an Internal Integration Secret (`ntn_...`). Worse: Google Calendar had an "Optional: leave blank for 1-click account access" field that silently saved a fake `'oauth_connected'` string (`bridge/plugins.ts:3118`) without actually authenticating Google!
   - *Day 4–5:* Used `HumanAiAssistantModal.tsx` ("Draft tasks" → "Several tasks") to break a PRD into a Kanban board (`KanbanBoard.tsx`). Loved the clean task checklist review UI (`buildDraft` checkboxes!), **but** couldn't share the board with her engineering team, assign owners, set due dates/priorities, or sync cards to Linear/Jira.
   - *Day 6–7:* Exported the project (`App.tsx:4868`) to send a status summary to leadership—got raw `.md` file downloads blocked by Chrome's multi-download popup instead of a clean PDF/Notion/Slack brief.
@@ -173,10 +173,10 @@
 ---
 
 ### 7. Gabriel Morales — Data Scientist / ML Engineer
-- **Mindset:** Works in Jupyter notebooks (`.ipynb`), Python, SQL, DuckDB, and 500 MB CSV/Parquet files; compares Ergo directly against VS Code + plain Claude.
+- **Mindset:** Works in Jupyter notebooks (`.ipynb`), Python, SQL, DuckDB, and 500 MB CSV/Parquet files; compares Bern directly against VS Code + plain Claude.
 - **Week Log:**
-  - *Day 1–2:* Pointed Ergo at an analytics repo containing `.py`, `.sql`, `.ipynb`, and `.csv` data schemas. `codeIndex.ts` indexed `.py` and `.sql`, **but skipped `.ipynb` (raw JSON notebooks) and `.yaml`/`.json` pipeline configs**!
-  - *Day 3–4:* Asked Ergo to build a churn-prediction EDA script and summary charts. Python script executed via `run_command`, outputting PNG plots and HTML Plotly charts. `LivePreviewPane.tsx` rendered the HTML Plotly dashboard nicely, **but** couldn't preview `.png` plots, `.csv` tables, or `.ipynb` notebooks inline (clicking them kicked out to OS viewer via `SYSTEM_ONLY_EXT_RE`).
+  - *Day 1–2:* Pointed Bern at an analytics repo containing `.py`, `.sql`, `.ipynb`, and `.csv` data schemas. `codeIndex.ts` indexed `.py` and `.sql`, **but skipped `.ipynb` (raw JSON notebooks) and `.yaml`/`.json` pipeline configs**!
+  - *Day 3–4:* Asked Bern to build a churn-prediction EDA script and summary charts. Python script executed via `run_command`, outputting PNG plots and HTML Plotly charts. `LivePreviewPane.tsx` rendered the HTML Plotly dashboard nicely, **but** couldn't preview `.png` plots, `.csv` tables, or `.ipynb` notebooks inline (clicking them kicked out to OS viewer via `SYSTEM_ONLY_EXT_RE`).
   - *Day 5–7:* Tried `BvTokenCounterCard.tsx` after a 4-piece data-cleaning run; annoyed that failed Pandas runs retried with `verifier.ts` + `escalation.ts` (bumping from Sonnet to Opus) without asking him first, costing \$1.40 on a task plain Claude solved in one \$0.08 prompt.
 - **Final Score:** **5 / 10** | **Pay Monthly?** **No**
 - **Exact Friction Points:**
@@ -212,9 +212,9 @@
 ### 9. Victor Okafor — Boutique Web Agency Founder (5-Person Shop)
 - **Mindset:** Runs client WordPress/Next.js projects; cares about team handoff, tracking AI costs per client project for billing, and onboarding junior devs quickly.
 - **Week Log:**
-  - *Day 1–2:* Set up 4 separate projects in Ergo, each with its own Allowed Folders (`mcpClient.ts:99` per-project folders). Loved that `TODO.md` + `TASK_CONTEXT.md` made client scopes transparent.
+  - *Day 1–2:* Set up 4 separate projects in Bern, each with its own Allowed Folders (`mcpClient.ts:99` per-project folders). Loved that `TODO.md` + `TASK_CONTEXT.md` made client scopes transparent.
   - *Day 3–4:* Tried aggregating total AI spend across all tasks in a client project at week's end for client invoicing. `BvTokenCounterCard.tsx` only shows per-task cost inside `BriefPane.tsx`—**there is no project-level or monthly cost dashboard or CSV invoice export**!
-  - *Day 5–7:* Wanted his 2 junior devs and 1 PM to view the same Kanban board and review diffs asynchronously. Impossible—everything lives locally in `~/.ergo` on his laptop with zero team sync, user accounts, or shareable review links.
+  - *Day 5–7:* Wanted his 2 junior devs and 1 PM to view the same Kanban board and review diffs asynchronously. Impossible—everything lives locally in `~/.bern` on his laptop with zero team sync, user accounts, or shareable review links.
 - **Final Score:** **6 / 10** | **Pay Monthly?** **Not yet (would buy 5 seats if team sync existed)**
 - **Exact Friction Points:**
   1. No project-wide / date-range USD spend rollup or CSV export (`BvTokenCounterCard.tsx` is task-scoped only).
@@ -231,7 +231,7 @@
 - **Mindset:** Strictly non-technical; handles NDAs, MSAs, and compliance checklists; zero tolerance for unencrypted secrets, opaque cloud data flows, or developer jargon.
 - **Week Log:**
   - *Day 1:* Failed to get past Bridge installation & API key setup without IT help. Asked a colleague to set up an Anthropic enterprise key locally.
-  - *Day 2–3:* Pointed Allowed Folders at a folder of vendor NDAs (`.pdf` and `.docx`). Tried asking Ergo to compare indemnification clauses across 12 contracts. **Total failure:** `codeIndex.ts` skips `.pdf`, `.docx`, and `.md` completely, and `Filesystem MCP` has no PDF/DOCX text extractor—so the agent couldn't read `.docx` binaries and failed!
+  - *Day 2–3:* Pointed Allowed Folders at a folder of vendor NDAs (`.pdf` and `.docx`). Tried asking Bern to compare indemnification clauses across 12 contracts. **Total failure:** `codeIndex.ts` skips `.pdf`, `.docx`, and `.md` completely, and `Filesystem MCP` has no PDF/DOCX text extractor—so the agent couldn't read `.docx` binaries and failed!
   - *Day 4:* Noticed `OAuthConnectModal.tsx` claimed credentials are `"Stored encrypted in your local config/secrets.json file"`, then found `config/secrets.json` sitting in plain JSON on disk. Trust destroyed immediately.
   - *Day 5:* Uninstalled Bridge. Went back to Word + specialized legal AI.
 - **Final Score:** **1 / 10** | **Pay Monthly?** **No (hard blocker)**
@@ -240,7 +240,7 @@
   2. Misleading security copy (`OAuthConnectModal.tsx:945`) vs plaintext `config/secrets.json` storage—instant compliance/DLP disqualifier.
   3. No "Zero-Data-Retention / Local-Only Privacy Lock" switch preventing accidental cloud LLM calls on confidential folders.
 - **What Must Be Resolved for 10/10:**
-  - Built-in local PDF/DOCX/TXT document parser & semantic index (`.ergo/memory/` indexing all workspace documents, not just code).
+  - Built-in local PDF/DOCX/TXT document parser & semantic index (`.bern/memory/` indexing all workspace documents, not just code).
   - OS keychain encryption (`keytar`/libsecret/DPAPI/macOS Keychain) for all secrets + accurate security disclosures.
   - Per-project **Air-Gap / Local-Only Compliance Lock** + Tracked-Changes `.docx` export.
 
@@ -249,8 +249,8 @@
 ### 11. Samir Patel — FP&A / Financial Analyst
 - **Mindset:** Pragmatic, cost-averse spreadsheet power user; compares everything to Excel + Copilot or pasting CSV snippets into Claude; won't pay unless it eliminates weekly reporting toil.
 - **Week Log:**
-  - *Day 1–2:* Tried importing Q3 actuals vs budget (`.xlsx` and `.csv` files) into a project folder. Ergo couldn't read `.xlsx` natively (`mcp-filesystem` only reads UTF-8 text), and `codeIndex.ts` ignored both `.csv` and `.xlsx`.
-  - *Day 3–4:* Manually exported `.csv` and asked Ergo to write a Python variance script and generate a weekly executive table. The script worked, **but** viewing the output CSV in Ergo opened a raw text file or kicked out to LibreOffice (`SYSTEM_ONLY_EXT_RE`).
+  - *Day 1–2:* Tried importing Q3 actuals vs budget (`.xlsx` and `.csv` files) into a project folder. Bern couldn't read `.xlsx` natively (`mcp-filesystem` only reads UTF-8 text), and `codeIndex.ts` ignored both `.csv` and `.xlsx`.
+  - *Day 3–4:* Manually exported `.csv` and asked Bern to write a Python variance script and generate a weekly executive table. The script worked, **but** viewing the output CSV in Bern opened a raw text file or kicked out to LibreOffice (`SYSTEM_ONLY_EXT_RE`).
   - *Day 5–7:* Tried scheduling the variance report every Monday at 8:00 AM via `ScheduleTaskModal.tsx`. Missed Monday's run because his browser wasn't open to `localhost:5173` at 8:00 AM (`App.tsx:4112`).
 - **Final Score:** **2 / 10** | **Pay Monthly?** **No**
 - **Exact Friction Points:**
@@ -259,7 +259,7 @@
   3. No email/Slack digest delivery tool out of the box when a scheduled financial report finishes.
 - **What Must Be Resolved for 10/10:**
   - Native Excel/CSV MCP tools (read sheets, summarize columns, write formatted `.xlsx`) + interactive table/chart preview tab.
-  - True background daemon cron in Ergo Bridge + Slack/Email completion webhook.
+  - True background daemon cron in Bern Bridge + Slack/Email completion webhook.
   - 1-click PDF / Executive Report export from completed task briefs.
 
 ---
@@ -268,7 +268,7 @@
 - **Mindset:** Fast-moving non-dev; builds landing pages, SEO briefs, and email sequences; loves anything that ships campaigns faster than ChatGPT Plus + copy-pasting.
 - **Week Log:**
   - *Day 1–2:* Setup took 15 minutes (annoyed by Bridge download), **but** once running, using `HumanAiAssistantModal.tsx` ("Several tasks") to turn a Q4 campaign brief into a Kanban board felt awesome.
-  - *Day 3–4:* Used Ergo to generate 3 landing page variations in HTML/CSS and previewed them in `LivePreviewPane.tsx` across Mobile (`390px`) and Desktop! Felt way better than ChatGPT Artifacts because files saved cleanly into her campaign folder and she could tweak copy in `VisualDiffModal.tsx` or revert easily.
+  - *Day 3–4:* Used Bern to generate 3 landing page variations in HTML/CSS and previewed them in `LivePreviewPane.tsx` across Mobile (`390px`) and Desktop! Felt way better than ChatGPT Artifacts because files saved cleanly into her campaign folder and she could tweak copy in `VisualDiffModal.tsx` or revert easily.
   - *Day 5–7:* Hit a wall trying to pull campaign performance from Google Sheets/Analytics and push approved copy to Notion/Slack: `OAuthConnectModal.tsx` required bot tokens she didn't have admin rights to create in Slack/Notion, and `codeIndex.ts` didn't index her existing `.md` brand voice guidelines!
 - **Final Score:** **6 / 10** | **Pay Monthly?** **Maybe (would pay \$20/mo if Notion/Slack/Google worked 1-click)**
 - **Exact Friction Points:**
@@ -278,15 +278,15 @@
 - **What Must Be Resolved for 10/10:**
   - Index `.md` / `.txt` / `.pdf` brand guidelines in workspace semantic search (`@brand-voice.md` auto-surfaced).
   - Real 1-click OAuth for Google Docs/Sheets, Slack, and Notion.
-  - 1-click "Publish Preview Link" for landing page drafts so non-Ergo teammates can review.
+  - 1-click "Publish Preview Link" for landing page drafts so non-Bern teammates can review.
 
 ---
 
 ### 13. Dr. Owen Gallagher — Academic Bioinformatician / Computational Biologist
 - **Mindset:** Skeptical researcher; juggles Python/R scripts, Snakemake pipelines, LaTeX manuscripts (`.tex`), BibTeX, and remote HPC clusters over SSH.
 - **Week Log:**
-  - *Day 1–3:* Used Ergo on a local Python/R differential-expression repo. `codeIndex.ts` indexed `.py` and `.r` well, and `Dual-Layer Markdown` (`TODO.md` + `TASK_CONTEXT.md`) kept experiment hypotheses organized across 15 subtasks.
-  - *Day 4–5:* Tried writing a LaTeX methods section (`.tex`, `.bib`) and reviewing PDF compilation output. `.tex` and `.bib` are missing from `CODE_EXT`, and Ergo has no PDF side-by-side preview (`LivePreviewPane.tsx` is HTML-only).
+  - *Day 1–3:* Used Bern on a local Python/R differential-expression repo. `codeIndex.ts` indexed `.py` and `.r` well, and `Dual-Layer Markdown` (`TODO.md` + `TASK_CONTEXT.md`) kept experiment hypotheses organized across 15 subtasks.
+  - *Day 4–5:* Tried writing a LaTeX methods section (`.tex`, `.bib`) and reviewing PDF compilation output. `.tex` and `.bib` are missing from `CODE_EXT`, and Bern has no PDF side-by-side preview (`LivePreviewPane.tsx` is HTML-only).
   - *Day 6–7:* Needed to run scripts on a university SLURM cluster via SSH; Bridge Allowed Folders only supports local filesystem paths, not SSH/Remote-FS workspaces.
 - **Final Score:** **5 / 10** | **Pay Monthly?** **No**
 - **Exact Friction Points:**
@@ -303,16 +303,16 @@
 ### 14. Keiko Takahashi — Embedded Firmware & Hardware Test Engineer
 - **Mindset:** Pragmatic C/C++/Rust firmware dev; works behind corporate firewalls with strict offline rules, serial UART debuggers, and multi-megabyte vendor SDKs.
 - **Week Log:**
-  - *Day 1–2:* Pointed Ergo at an STM32 C/C++ project containing a huge vendor HAL directory. `codeIndex.ts` (`MAX_FILES = 20_000`, `MAX_TOTAL_BYTES = 120MB`) choked/slowed down indexing vendor headers because there's no custom `.ergoignore` UI in Settings → Folders (only hardcoded `SKIP_DIR`).
-  - *Day 3–4:* Tried running completely offline using local Ollama + Ergo's `all-MiniLM-L6-v2` embeddings. Semantic search worked offline once models were cached! **However**, `autoRouter.ts` and `modelCatalog` still assume cloud pricing/benchmarks, and `OnboardingScreen` lacks an explicit "100% Offline Air-Gap Mode" (no telemetry, no external fetch, no CDN).
+  - *Day 1–2:* Pointed Bern at an STM32 C/C++ project containing a huge vendor HAL directory. `codeIndex.ts` (`MAX_FILES = 20_000`, `MAX_TOTAL_BYTES = 120MB`) choked/slowed down indexing vendor headers because there's no custom `.bernignore` UI in Settings → Folders (only hardcoded `SKIP_DIR`).
+  - *Day 3–4:* Tried running completely offline using local Ollama + Bern's `all-MiniLM-L6-v2` embeddings. Semantic search worked offline once models were cached! **However**, `autoRouter.ts` and `modelCatalog` still assume cloud pricing/benchmarks, and `OnboardingScreen` lacks an explicit "100% Offline Air-Gap Mode" (no telemetry, no external fetch, no CDN).
   - *Day 5–7:* Embedded `xterm.js` terminal (`AgentTerminal.tsx`) worked fine for `make` / `cargo`, but running a task in `manager.ts` had no hardware-safe guardrails (would happily attempt flashing or long-running serial monitor commands that hang `run_command`).
 - **Final Score:** **4 / 10** | **Pay Monthly?** **No**
 - **Exact Friction Points:**
-  1. No `.ergoignore` or folder exclusion rules in `codeIndex.ts` / Settings → Folders for huge vendor SDKs (`Drivers/`, `CMSIS/`).
+  1. No `.bernignore` or folder exclusion rules in `codeIndex.ts` / Settings → Folders for huge vendor SDKs (`Drivers/`, `CMSIS/`).
   2. `run_command` lacks configurable command timeouts / interactive-command hang detection for serial/hardware tools.
   3. No explicit "Air-Gapped / Offline Enterprise Mode" disabling all external catalog/update/OAuth network calls (`modelCatalog`, `selfUpdate.ts`).
 - **What Must Be Resolved for 10/10:**
-  - First-class `.ergoignore` support + per-folder exclude globs in Settings → Folders.
+  - First-class `.bernignore` support + per-folder exclude globs in Settings → Folders.
   - Explicit **Air-Gap Mode** toggle + local-only enterprise installer (no auto-update pings).
   - `run_command` timeout controls + interactive process/PTY handoff when a test command awaits hardware input.
 
@@ -321,14 +321,14 @@
 ### 15. Liam O'Connor — Staff QA / SDET Automation Lead
 - **Mindset:** Obsessed with test determinism, regression coverage, CI failures, and clean Playwright/Vitest/Pytest runs; judges AI tools by whether `Verifier` actually runs tests vs hallucinating passes.
 - **Week Log:**
-  - *Day 1–3:* Impressed! Ergo's `Verifier Agent` (`src/lib/agentPipeline/verifier.ts`) actually ran `npx playwright test` via `run_command` and caught a failing assertion, spawning a remediation piece before marking the task done.
+  - *Day 1–3:* Impressed! Bern's `Verifier Agent` (`src/lib/agentPipeline/verifier.ts`) actually ran `npx playwright test` via `run_command` and caught a failing assertion, spawning a remediation piece before marking the task done.
   - *Day 4–5:* Loved `RunTimelineView.tsx` + `RunChangedFiles.tsx` + `VisualDiffModal.tsx` checkpoints (`protocol 10`)—could trace exact step-by-step diffs when fixing flaky tests.
   - *Day 6–7:* Hit three sharp edges: (1) No native **Jira / Linear** MCP to pull bug tickets straight into `TODO.md` and post verified fix evidence back; (2) No visual trace/screenshot viewer inside `RunTimelineView.tsx` for Playwright failure artifacts (`test-results/*.png`); (3) No project-wide regression test button or CI webhook trigger.
 - **Final Score:** **7 / 10** | **Pay Monthly?** **Yes (for QA/eng team if Jira/artifacts land)**
 - **Exact Friction Points:**
   1. Missing native Jira & Linear two-way MCP connectors (pull issues → tasks, push run verification summary back).
   2. `RunTimelineView.tsx` doesn't render Playwright screenshots, HTML test reports, or JUnit XML summaries inline.
-  3. No GitHub PR creation or CI status integration directly from Ergo after `Verifier` passes.
+  3. No GitHub PR creation or CI status integration directly from Bern after `Verifier` passes.
 - **What Must Be Resolved for 10/10:**
   - Native Jira & Linear MCPs with bidirectional status sync.
   - Inline test artifact viewer (Playwright traces, failure screenshots, coverage badges) in `RunTimelineView.tsx` / `LivePreviewPane.tsx`.
@@ -339,8 +339,8 @@
 ### 16. Sofia Mendoza — Technical Documentation & DevRel Lead
 - **Mindset:** Lives in MDX, Docusaurus/Mintlify, OpenAPI specs, and runnable code examples; wants AI that keeps docs synced with actual source code without inventing flags or APIs.
 - **Week Log:**
-  - *Day 1–3:* **Best-fit surprise of the week.** Used `TODO.md` to track 12 documentation updates linked via `@src/...` references (`taskReferences.ts`). Because `codeIndex.ts` indexed the TypeScript source code, Ergo's `Summary` + `Direct Mode` inspected the real function signatures before writing docs—dramatically fewer API hallucinations than plain ChatGPT!
-  - *Day 4–5:* Hit a major irony: `codeIndex.ts:54` **excludes `.md`, `.mdx`, `.yaml`, and `.json`**! So Ergo could search the *code*, **but couldn't semantically search her existing 140 `.md`/`.mdx` documentation pages or OpenAPI `openapi.yaml` specs** to avoid duplicating or contradicting existing docs!
+  - *Day 1–3:* **Best-fit surprise of the week.** Used `TODO.md` to track 12 documentation updates linked via `@src/...` references (`taskReferences.ts`). Because `codeIndex.ts` indexed the TypeScript source code, Bern's `Summary` + `Direct Mode` inspected the real function signatures before writing docs—dramatically fewer API hallucinations than plain ChatGPT!
+  - *Day 4–5:* Hit a major irony: `codeIndex.ts:54` **excludes `.md`, `.mdx`, `.yaml`, and `.json`**! So Bern could search the *code*, **but couldn't semantically search her existing 140 `.md`/`.mdx` documentation pages or OpenAPI `openapi.yaml` specs** to avoid duplicating or contradicting existing docs!
   - *Day 6–7:* `MarkdownRenderer.tsx` couldn't render Mermaid architecture diagrams she wanted embedded in docs and task briefs. Also had to manually copy-paste `git diff` into GitHub PRs.
 - **Final Score:** **8 / 10** | **Pay Monthly?** **Yes**
 - **Exact Friction Points:**
@@ -357,9 +357,9 @@
 ### 17. Andre Baptiste — RevOps & CRM Operations Manager
 - **Mindset:** Semi-technical ops lead (writes occasional JS/SQL, lives in HubSpot, Salesforce, Stripe exports, Zapier/n8n); skeptical of "AI workspaces" that turn out to be IDE clones.
 - **Week Log:**
-  - *Day 1:* Confused by `OnboardingScreen.tsx` asking him to pick Claude Code / Codex / Antigravity CLI—thought Ergo only worked for coding. Almost quit until he spotted "Other" → OpenAI API key.
-  - *Day 2–3:* Wanted Ergo to audit a HubSpot lead-routing webhook script and clean a 15,000-row exported CSV of duplicate accounts. Script generation worked well in `Direct Mode`, **but** there were zero native HubSpot, Salesforce, Stripe, or Google Sheets MCP presets in `McpHubModal.tsx`.
-  - *Day 4–5:* Built a small n8n JSON workflow with Ergo, then tried `code_search` across his folder of saved JSON/YAML webhook configs—`code_search` returned zero hits because `.json`/`.yaml` are excluded (`codeIndex.ts:54`).
+  - *Day 1:* Confused by `OnboardingScreen.tsx` asking him to pick Claude Code / Codex / Antigravity CLI—thought Bern only worked for coding. Almost quit until he spotted "Other" → OpenAI API key.
+  - *Day 2–3:* Wanted Bern to audit a HubSpot lead-routing webhook script and clean a 15,000-row exported CSV of duplicate accounts. Script generation worked well in `Direct Mode`, **but** there were zero native HubSpot, Salesforce, Stripe, or Google Sheets MCP presets in `McpHubModal.tsx`.
+  - *Day 4–5:* Built a small n8n JSON workflow with Bern, then tried `code_search` across his folder of saved JSON/YAML webhook configs—`code_search` returned zero hits because `.json`/`.yaml` are excluded (`codeIndex.ts:54`).
   - *Day 6–7:* Wanted a recurring weekly CRM hygiene check every Friday at 4:00 PM; hit the browser-tab-only `taskScheduler.ts` limitation.
 - **Final Score:** **5 / 10** | **Pay Monthly?** **No**
 - **Exact Friction Points:**
@@ -374,11 +374,11 @@
 ---
 
 ### 18. Maya Lin — Solo Bootstrap SaaS Founder
-- **Mindset:** Builds and ships an entire SaaS solo; wants maximum feature velocity per dollar; tracks every dollar of API spend; compares Ergo directly against Cursor + Claude Code.
+- **Mindset:** Builds and ships an entire SaaS solo; wants maximum feature velocity per dollar; tracks every dollar of API spend; compares Bern directly against Cursor + Claude Code.
 - **Week Log:**
-  - *Day 1–3:* Loved Ergo's core thesis! `Auto Model Routing` (`autoRouter.ts`) + `Direct Mode` vs `Multi-Agent Fan-Out` noticeably cut token waste on small UI/API tweaks compared to running Opus for everything in a single chat. `BatchRunModal.tsx` sequential queue ("Run 5 in order") was a killer feature for overnight feature sprints!
+  - *Day 1–3:* Loved Bern's core thesis! `Auto Model Routing` (`autoRouter.ts`) + `Direct Mode` vs `Multi-Agent Fan-Out` noticeably cut token waste on small UI/API tweaks compared to running Opus for everything in a single chat. `BatchRunModal.tsx` sequential queue ("Run 5 in order") was a killer feature for overnight feature sprints!
   - *Day 4–5:* Ran 6 tasks sequentially overnight. Woke up to two issues: (1) Task #3 broke `npm run build`, and because Tasks #4–#6 ran in the **same live working tree without git worktrees or per-task branches**, Tasks #4–#6 piled changes on top of a broken build (`bridge/ideGit.ts` didn't isolate them!); (2) No hard total batch spend cap—she woke up nervous checking her Anthropic console (\$9.80 spent).
-  - *Day 6–7:* Tried checking task status from her phone over coffee—impossible because Ergo has no remote/mobile companion view or push/Slack notification when a batch finishes or `ask_human` pauses!
+  - *Day 6–7:* Tried checking task status from her phone over coffee—impossible because Bern has no remote/mobile companion view or push/Slack notification when a batch finishes or `ask_human` pauses!
 - **Final Score:** **7 / 10** | **Pay Monthly?** **Yes (paying ~\$20/mo if batch isolation & spend caps ship)**
 - **Exact Friction Points:**
   1. `BatchRunModal.tsx` sequential runs share a single dirty working tree with no per-task Git branch/worktree or "stop batch on build/test failure" circuit breaker.
@@ -397,13 +397,13 @@
   - *Day 1:* Immediately inspected `bridge/plugins.ts`, `bridge/preview.ts`, and `storageManager.ts`. Gave high marks to `bridge/preview.ts` (unguessable per-folder preview tokens, strict CSP `sandbox` *without* `allow-same-origin`) and loopback origin checks (`README.md:100`).
   - *Day 2–3:* **Red flags everywhere:**
     1. Found every API key and MCP OAuth token (`userApiKeys`, `mcpSecrets`) stored in **plaintext JSON** at `config/secrets.json`, directly contradicting `OAuthConnectModal.tsx:945` (`"Stored encrypted..."`).
-    2. Found `src/lib/storageManager.ts:630` reading `config/secrets.json` via `callMcpTool('mcp-filesystem', 'read_file', ...)`—meaning if `mcp-filesystem` is inside default storage (`~/.ergo`), secrets live inside the same root boundary!
+    2. Found `src/lib/storageManager.ts:630` reading `config/secrets.json` via `callMcpTool('mcp-filesystem', 'read_file', ...)`—meaning if `mcp-filesystem` is inside default storage (`~/.bern`), secrets live inside the same root boundary!
     3. Tested prompt injection via a malicious `README.md` / fetched webpage (`mcp-fetch`): when `run_command` or `write_file` has `autoApprove` toggled on, there's no taint-tracking or command-pattern guardrail.
   - *Day 4–7:* Useful for organizing pentest findings in `TODO.md` + `VisualDiffModal`, **but** refused to put any production client API keys or tokens into `config/secrets.json`.
 - **Final Score:** **3 / 10** | **Pay Monthly?** **No (security blocker)**
 - **Exact Friction Points:**
   1. Plaintext `config/secrets.json` (`bridge/plugins.ts`, `storageManager.ts`) despite UI claiming encryption (`OAuthConnectModal.tsx:945`).
-  2. `config/secrets.json` is reachable via `mcp-filesystem` `read_file` when `~/.ergo` is an Allowed Root (`storageManager.ts:630`)—an AI agent could potentially read/exfiltrate user API keys if `~/.ergo` is scoped!
+  2. `config/secrets.json` is reachable via `mcp-filesystem` `read_file` when `~/.bern` is an Allowed Root (`storageManager.ts:630`)—an AI agent could potentially read/exfiltrate user API keys if `~/.bern` is scoped!
   3. No secret redaction/blocking filter on LLM outbound prompts or terminal/MCP tool outputs, and no command-pattern denylist for `run_command`.
 - **What Must Be Resolved for 10/10:**
   - Move all secrets to **OS Keychain** (or AES-256-GCM encrypted vault with OS keychain master key) and **hard-block** `config/secrets.json` / `.env*` / `~/.ssh` from `mcp-filesystem` & `codeIndex` reads.
@@ -432,7 +432,7 @@
 
 ## 3. Actionable Implementation Plan (Prioritized Roadmap)
 
-Every recommendation below maps directly to the customer blockers above and references exact target files in Ergo.
+Every recommendation below maps directly to the customer blockers above and references exact target files in Bern.
 
 ### Priority P0 — Trust, Security & First-5-Minutes Blockers (Lifts scores by +2.5 to +4.0 across 15/20 personas)
 
@@ -471,14 +471,14 @@ Every recommendation below maps directly to the customer blockers above and refe
 - **Customers Unblocked:** Marcus (#1: 5→8), Elena (#4: 3→6), Maya (#18: 7→9), Liam (#15: 7→9), Sofia (#16: 8→9)
 - **Current Defect:** Agents edit the live working tree (`bridge/ideGit.ts` only saves `git-base.json` snapshots); parallel runs (`BatchRunModal.tsx`) collide; `VisualDiffModal.tsx` has revert but no commit/branch/PR flow.
 - **Implementation Spec:**
-  1. Implement Phase 6 from `docs/COMPETITIVE_AUDIT_AND_ROADMAP.md`: add `createWorktree`, `mergeWorktree`, and `cleanupWorktree` in `bridge/ideGit.ts` (`.ergo/worktrees/<runId>`), enabled by default for parallel runs and batch runs ("Safe Mode").
+  1. Implement Phase 6 from `docs/COMPETITIVE_AUDIT_AND_ROADMAP.md`: add `createWorktree`, `mergeWorktree`, and `cleanupWorktree` in `bridge/ideGit.ts` (`.bern/worktrees/<runId>`), enabled by default for parallel runs and batch runs ("Safe Mode").
   2. Add **"Halt Batch on Test/Build Failure"** toggle in `BatchRunModal.tsx`.
   3. Add **Hunk-Level Discard** + **"Commit & Open GitHub PR"** right inside `VisualDiffModal.tsx` (using connected GitHub MCP / `gh` CLI).
 - **Target Files:** `bridge/ideGit.ts`, `bridge/plugins.ts`, `src/lib/agentPipeline/manager.ts`, `src/components/VisualDiffModal.tsx`, `src/components/BatchRunModal.tsx`, `src/components/RunTaskDialog.tsx`.
 
-#### P1.2: AST-Aware Semantic Code Index (`web-tree-sitter`) + Configurable Extensions & `.ergoignore`
+#### P1.2: AST-Aware Semantic Code Index (`web-tree-sitter`) + Configurable Extensions & `.bernignore`
 - **Customers Unblocked:** Marcus (#1: 5→7), Devon (#3: 8→9), Elena (#4: 3→6), Sofia (#16: 8→10), Gabriel (#7: 5→7), Dr. Owen (#13: 5→7), Keiko (#14: 4→7)
-- **Current Defect:** `src/lib/codeIndex/codeIndex.ts` slices rigidly at `CHUNK_LINES = 30`, skips `.md`/`.mdx`/`.yaml`/`.json`/`.ipynb`/`.gd`/`.tex`, and lacks `.ergoignore`.
+- **Current Defect:** `src/lib/codeIndex/codeIndex.ts` slices rigidly at `CHUNK_LINES = 30`, skips `.md`/`.mdx`/`.yaml`/`.json`/`.ipynb`/`.gd`/`.tex`, and lacks `.bernignore`.
 - **Implementation Spec:**
   1. Replace fixed 30-line slicing with `web-tree-sitter` AST symbol boundaries (TS/JS, Python, Go, Rust, C/C++, HTML/CSS) keeping full function/class bodies intact with signature headers (Phase 3 of roadmap).
   2. Add per-folder **Index Presets & Custom Extensions** in Settings → Folders:
@@ -486,14 +486,14 @@ Every recommendation below maps directly to the customer blockers above and refe
      - *Docs & Knowledge* (`.md`, `.mdx`, `.txt`, `.tex`, `.bib`)
      - *Game Engines* (`.gd`, `.tscn`, `.tres`, `.hlsl`, `.glsl`)
      - *Notebooks* (cell-aware `.ipynb` extraction)
-  3. Respect `.ergoignore` (and `.gitignore`) in `codeIndex.ts` so vendor HALs/SDKs don't blow the `20,000` file cap.
+  3. Respect `.bernignore` (and `.gitignore`) in `codeIndex.ts` so vendor HALs/SDKs don't blow the `20,000` file cap.
 - **Target Files:** `src/lib/codeIndex/codeIndex.ts`, `bridge/plugins.ts`, `src/components/McpHubModal.tsx` (Folders section).
 
 #### P1.3: Daemon-Backed Cron Scheduler & Granular `run_command` Policies
 - **Customers Unblocked:** Elena (#4: 3→6), Samir (#11: 2→5), Andre (#17: 5→7), Maya (#18: 7→8), Keiko (#14: 4→6)
 - **Current Defect:** `src/lib/taskScheduler.ts` only polls while the browser tab is open; `run_command` only has a binary `autoApprove` boolean.
 - **Implementation Spec:**
-  1. Persist scheduled jobs to `~/.ergo/config/schedules.json` and run a lightweight scheduler loop inside **Ergo Bridge** (`bridge/standalone.ts` / `bridge/plugins.ts`) so cron/one-off tasks fire even when the browser is closed, logging runs to `.ergo/runs/`.
+  1. Persist scheduled jobs to `~/.bern/config/schedules.json` and run a lightweight scheduler loop inside **Bern Bridge** (`bridge/standalone.ts` / `bridge/plugins.ts`) so cron/one-off tasks fire even when the browser is closed, logging runs to `.bern/runs/`.
   2. Add regex **Command Allow/Deny Rules** under Settings → Permissions (e.g., auto-allow `npm test`, `pytest`, `terraform plan`; always prompt/block `rm -rf`, `git push --force`, `terraform apply`) + configurable command timeout (`timeoutMs`).
 - **Target Files:** `src/lib/taskScheduler.ts`, `bridge/plugins.ts`, `bridge/standalone.ts`, `src/lib/agentPipeline/toolExecutor.ts`, `src/components/SettingsScreen.tsx`.
 
@@ -522,7 +522,7 @@ Every recommendation below maps directly to the customer blockers above and refe
 - **Customers Unblocked:** Claire (#10: 1→6), Samir (#11: 2→7), Gabriel (#7: 5→8), Dr. Owen (#13: 5→8), Danielle (#20: 6→9)
 - **Current Defect:** Non-text office formats (`.pdf`, `.docx`, `.xlsx`) cannot be read or indexed; `LivePreviewPane.tsx` only previews HTML; `handleExportProject` only triggers raw `.md` downloads.
 - **Implementation Spec:**
-  1. Add local Bridge extractors (`pdf-parse` / `mammoth` / `xlsx`) exposing read-only extraction + indexing in `.ergo/memory/` (`memoryStore.ts`), strictly opt-in per project.
+  1. Add local Bridge extractors (`pdf-parse` / `mammoth` / `xlsx`) exposing read-only extraction + indexing in `.bern/memory/` (`memoryStore.ts`), strictly opt-in per project.
   2. Extend `LivePreviewPane.tsx` into an **Artifact Previewer**: sortable CSV/XLSX tables, PNG/SVG image/plot gallery, embedded PDF viewer, and Mermaid diagrams (`mermaid` in `MarkdownRenderer.tsx` & `BriefPane.tsx` — Phase 5 of roadmap).
   3. Replace sequential `.md` download in `App.tsx:4868` with an **Export Wizard**: Markdown Bundle (`.zip`), Executive Summary (`.pdf` / `.html`), or Cost & Sprint CSV.
 - **Target Files:** `bridge/plugins.ts`, `src/lib/memory/memoryStore.ts`, `src/components/LivePreviewPane.tsx`, `src/components/MarkdownRenderer.tsx`, `src/components/BriefPane.tsx`, `src/App.tsx`.
@@ -544,7 +544,7 @@ Every recommendation below maps directly to the customer blockers above and refe
 - **Implementation Spec:**
   1. Git-backed or encrypted cloud-synced Team Workspaces (`TODO.md`, `TASK_CONTEXT.md`, Kanban state, run timelines) with assignees, `@mentions`, and read/write/approve roles.
   2. Responsive mobile layout (`src/styles/views.css` & `detail.css`) + Slack/Push notifications when `ask_human`, budget caps, or `BatchRun` pipelines complete or fail.
-  3. 1-click **"Share Read-Only Run / Preview Snapshot"** for clients and non-Ergo stakeholders.
+  3. 1-click **"Share Read-Only Run / Preview Snapshot"** for clients and non-Bern stakeholders.
 - **Target Files:** `src/styles/views.css`, `src/styles/detail.css`, `src/lib/storageManager.ts`, `src/App.tsx`, `bridge/plugins.ts`.
 
 ---
@@ -553,7 +553,7 @@ Every recommendation below maps directly to the customer blockers above and refe
 
 | Milestone | Scope Included | Projected Mean Score | Projected Paid Conversion |
 |:---|:---|:---:|:---:|
-| **Baseline (Today)** | Current Ergo codebase | **4.95 / 10** | **20%** (4/20) |
+| **Baseline (Today)** | Current Bern codebase | **4.95 / 10** | **20%** (4/20) |
 | **After P0 (2–3 weeks)** | Encrypted secrets, role onboarding, spend caps | **6.25 / 10** | **30%** (6/20) |
 | **After P1 (1–2 months)** | Git worktrees, `web-tree-sitter` + doc indexing, Bridge cron, Pause & dev-server proxy | **7.70 / 10** | **60%** (12/20) |
 | **After P2 + P3 (3–4 months)** | Real 1-click OAuth (Linear/Jira/Slack/Notion/Figma/Google), PDF/DOCX/XLSX, Team sync & Mobile relay | **8.85 / 10** | **85%** (17/20) |

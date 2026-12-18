@@ -1,6 +1,6 @@
 ---
 name: task-brief
-description: Summary AI of every task run. Turns a task, its checklist and the context Ergo found (related tasks and notes, prior knowledge, project guidelines) into the working brief — the exact spec the manager works from and the core of the run's TASK_CONTEXT.md bible. Every relevant fact, in as few tokens as possible.
+description: Summary AI of every task run. Turns a task, its checklist and the context Bern found (related tasks and notes, prior knowledge, project guidelines) into the working brief — the exact spec the manager works from and the core of the run's TASK_CONTEXT.md bible. Every relevant fact, in as few tokens as possible.
 argument-hint: <task, subtasks, current overview, candidate related tasks and notes, prior knowledge, project guidelines>
 ---
 

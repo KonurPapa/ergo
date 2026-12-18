@@ -1,7 +1,7 @@
 import json, re, subprocess
 from concurrent.futures import ThreadPoolExecutor
 from data import T, SERVERS
-S = '/tmp/claude-1000/-home-konur-Documents-Ergo/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad'
+S = '/tmp/claude-1000/-home-konur-Documents-Bern/e1fe1b28-ceb0-46bf-8fec-0def960702cc/scratchpad'
 KINDS = ['coding', 'writing', 'research', 'ops', 'data', 'other']
 cost = [0.0]
 def claude(system, user, schema):

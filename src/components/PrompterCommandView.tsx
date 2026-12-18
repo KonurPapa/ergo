@@ -31,7 +31,7 @@ export interface PendingApprovalState {
   resolve: (decision: PrompterConfirmDecision) => void;
 }
 
-export const HISTORY_STORAGE_KEY = 'ergo_assistant_history';
+export const HISTORY_STORAGE_KEY = 'bern_assistant_history';
 const TEXT_FILE_EXT_RE =
   /\.(txt|md|markdown|json|csv|tsv|xml|yaml|yml|toml|log|html|htm|css|scss|js|jsx|mjs|cjs|ts|tsx|py|rb|go|rs|java|kt|swift|c|cpp|h|hpp|sh|bash|zsh|sql|env|ini|conf|gitignore)$/i;
 export const ATTACHMENT_TEXT_CAP = 24_000;
@@ -320,7 +320,7 @@ export const PrompterThread: React.FC<PrompterThreadProps> = ({
             {turn.error && (
               <Banner
                 tone="warning"
-                title="Ergo couldn’t finish this request"
+                title="Bern couldn’t finish this request"
                 text={turn.error}
               />
             )}

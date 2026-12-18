@@ -1,5 +1,5 @@
 /**
- * Encrypted secrets vault for Ergo (`<storageDir>/config/secrets.json`), plus secret path & output guards.
+ * Encrypted secrets vault for Bern (`<storageDir>/config/secrets.json`), plus secret path & output guards.
  *
  * Encryption tiers:
  *   1. Electron Desktop Bridge: `safeStorage` (macOS Keychain / Windows DPAPI / Linux libsecret) via `hostSecretsCrypto()`.
@@ -34,7 +34,7 @@ interface SecretsEnvelopeV2 {
   updatedAt: string;
 }
 
-const KEY_SERVICE = 'ergo-bridge-vault';
+const KEY_SERVICE = 'bern-bridge-vault';
 const KEY_ACCOUNT = 'master-key';
 const cachedKeys = new Map<string, { key: Buffer; scheme: 'keychain-aes-256-gcm' | 'machine-aes-256-gcm' }>();
 const vaultQueues = new Map<string, Promise<unknown>>();
@@ -90,7 +90,7 @@ function tryWriteOsKeychain(hexKey: string): boolean {
       return true;
     }
     if (process.platform === 'linux') {
-      execFileSync('secret-tool', ['store', '--label=Ergo Bridge Vault Key', 'service', KEY_SERVICE, 'account', KEY_ACCOUNT], {
+      execFileSync('secret-tool', ['store', '--label=Bern Bridge Vault Key', 'service', KEY_SERVICE, 'account', KEY_ACCOUNT], {
         input: hexKey,
         stdio: ['pipe', 'ignore', 'ignore'],
         timeout: 2000,

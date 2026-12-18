@@ -211,7 +211,7 @@ export async function executeTaskWithAi(
       const previous = lastSeenLevel;
       lastSeenLevel = level;
       resolvedOptions.permissionLevel = level;
-      console.log(`[Ergo Agent Pipeline] Permission level changed mid-run: ${previous} → ${level}`);
+      console.log(`[Bern Agent Pipeline] Permission level changed mid-run: ${previous} → ${level}`);
       ctx.emit({
         id: `step-permission-change-${Date.now().toString(36)}`,
         stage: 'context',
@@ -312,7 +312,7 @@ export async function executeTaskWithAi(
       ctx.emit({ id: 'step-task-commands', stage: 'context', title: 'Task Commands', detail: describeTaskReferences(ctx.references), status: 'success' });
     }
 
-    console.log('%c[Ergo Agent Pipeline] ── Run started ──', 'color: #38bdf8; font-weight: bold; font-size: 13px;');
+    console.log('%c[Bern Agent Pipeline] ── Run started ──', 'color: #38bdf8; font-weight: bold; font-size: 13px;');
     console.log(`Task #${task.id} "${task.title}" · run ${runId} · dir ${runDir} · options`, resolvedOptions);
 
     // Model routing: each stage's model + effort is picked once per run, before its agent runs (route at task
@@ -322,7 +322,7 @@ export async function executeTaskWithAi(
     const routingTitle = `Models ${mode === 'auto' ? 'Auto' : 'Manual'} · Effort ${EFFORT_LABELS[resolvedOptions.effortLevel]} · Permissions ${PERMISSION_LABELS[ctx.getPermissionLevel()]}`;
     const emitRouting = (routing: RoutingResult, status: 'running' | 'success', extra = '') => {
       const detail = describeRouting(routing) + extra;
-      console.log('[Ergo Agent Pipeline] Model routing:\n' + detail);
+      console.log('[Bern Agent Pipeline] Model routing:\n' + detail);
       ctx.emit({ id: 'step-model-routing', stage: 'context', title: routingTitle, detail, status });
     };
     const laterRoles: AgentRole[] = ['manager', 'worker', 'cleaner', 'verifier', 'logger'];
@@ -432,7 +432,7 @@ export async function executeTaskWithAi(
       getRouting: () => workRouting
     });
 
-    console.log('%c[Ergo Agent Pipeline] ── Step 3: TASK_CONTEXT.md bible ──', 'color: #10b981; font-weight: bold; font-size: 13px;');
+    console.log('%c[Bern Agent Pipeline] ── Step 3: TASK_CONTEXT.md bible ──', 'color: #10b981; font-weight: bold; font-size: 13px;');
     console.log(bible.renderStable());
     console.log('Tools (byte-stable for this run):', tools.map((t) => t.name).join(', '));
 
@@ -610,14 +610,14 @@ export async function executeTaskWithAi(
     }));
     bible.appendEvent({ actor: 'pipeline', kind: 'info', text: `Run complete — status ${result.updatedTask.status}; usage ${formatUsage(ctx.usage)}.` });
     await bible.persist();
-    console.log('%c[Ergo Agent Pipeline] ── Pipeline Complete ✅ ──', 'color: #10b981; font-weight: bold;');
+    console.log('%c[Bern Agent Pipeline] ── Pipeline Complete ✅ ──', 'color: #10b981; font-weight: bold;');
     const outcome: RunOutcome = verifier
       ? verifier.verdict === 'pass' ? 'passed' : verifier.verdict === 'fail' ? 'verifier_failed' : 'unverified'
       : mgr.allCriteriaPass ? 'completed' : 'failed';
     return { ...result, updatedBrief: withRunOutcome(withOverviewDoc(result.updatedBrief), outcome, attempt - 1 - userPasses) };
   } catch (err: any) {
     if (isAbortError(err)) {
-      console.log('%c[Ergo Agent Pipeline] ── Terminated by User ──', 'color: #ef4444; font-weight: bold;');
+      console.log('%c[Bern Agent Pipeline] ── Terminated by User ──', 'color: #ef4444; font-weight: bold;');
       if (bible) {
         bible.appendEvent({ actor: 'pipeline', kind: 'info', text: 'Run terminated by user.' });
         void bible.persist();
@@ -653,7 +653,7 @@ export async function executeTaskWithAi(
     }
 
     const message = err?.message || String(err);
-    console.error('[Ergo Agent Pipeline] Pipeline error:', err);
+    console.error('[Bern Agent Pipeline] Pipeline error:', err);
     if (bible) {
       bible.appendEvent({ actor: 'pipeline', kind: 'error', text: `Pipeline error: ${message}` });
       void bible.persist();

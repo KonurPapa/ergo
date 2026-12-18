@@ -24,7 +24,7 @@
  * little data, about one run in four starts the manager or workers one rung cheaper, and asks the user afterwards.
  *
  * "How did this task do?" (surveyReason): after an Auto run that passed or finished, the task card asks for a
- * good / bad answer when Ergo can't judge the models well on its own: Verifier reached no verdict, a stage's setting has
+ * good / bad answer when Bern can't judge the models well on its own: Verifier reached no verdict, a stage's setting has
  * fewer than three results on tasks like this, or the run tried a cheaper rung that has few answers yet. An answer
  * overrides the automatic verdict and counts double (CONFIRMED_WEIGHT): the user saw the result, verifier only checked it.
  */
@@ -44,7 +44,7 @@ export interface CalibrationStage {
 
 export type SteeringSignal = 'too_weak' | 'too_strong';
 
-/** Why Ergo asked "how did this task do?": Verifier gave no verdict, too few results, or a cheaper rung was tried. */
+/** Why Bern asked "how did this task do?": Verifier gave no verdict, too few results, or a cheaper rung was tried. */
 export type SurveyReason = 'no_verdict' | 'thin' | 'cheaper';
 export type SurveyVerdict = 'good' | 'bad';
 
@@ -95,8 +95,8 @@ export const CALIBRATION_FILE_PATH = 'config/model-calibration.json';
 const MAX_RUNS = 400;
 const HALF_LIFE_DAYS = 45;
 const ABOUT =
-  "Ergo's Auto mode learning table: how runs went per task group, stage and model. Edit or delete this file to " +
-  'reset what Ergo has learned (Settings → Model data has a reset button). See docs/AUTO_MODE.md.';
+  "Bern's Auto mode learning table: how runs went per task group, stage and model. Edit or delete this file to " +
+  'reset what Bern has learned (Settings → Model data has a reset button). See docs/AUTO_MODE.md.';
 
 export function emptyCalibration(): CalibrationFile {
   return { version: 1, about: ABOUT, updatedAt: new Date().toISOString(), summary: [], runs: [] };
@@ -366,9 +366,9 @@ export function calibrationAdjustment(params: {
 
 // ─── "How did this task do?" ─────────────────────────────────────────────────
 
-/** Fewer results than this on a stage's setting: Ergo can't tell yet how it does on tasks like this. */
+/** Fewer results than this on a stage's setting: Bern can't tell yet how it does on tasks like this. */
 const SURVEY_THIN_RUNS = MIN_RUNS_UP;
-/** A cheaper rung Ergo started on keeps asking until it has this many answers. */
+/** A cheaper rung Bern started on keeps asking until it has this many answers. */
 const SURVEY_CHEAPER_ANSWERS = 3;
 
 /**

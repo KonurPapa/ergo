@@ -19,7 +19,7 @@ function layoutOnly(style?: React.CSSProperties): React.CSSProperties | undefine
 }
 
 /**
- * Downloads the Ergo Bridge installer for this computer in one click. Until that installer is published it shows a
+ * Downloads the Bern Bridge installer for this computer in one click. Until that installer is published it shows a
  * disabled "coming soon" state rather than linking to GitHub's 404 page. Renders nothing on phones and tablets.
  */
 export const BridgeDownloadButton: React.FC<BridgeDownloadButtonProps> = ({ subtle = false, size = 'md', style }) => {
@@ -37,7 +37,7 @@ export const BridgeDownloadButton: React.FC<BridgeDownloadButtonProps> = ({ subt
         style={{ ...layoutOnly(style), color: 'var(--ink-disabled)', cursor: 'not-allowed' }}
       >
         <Icon icon={Download} size="sm" />
-        Ergo Desktop Helper for {download.platform} is coming soon
+        Bern Desktop Helper for {download.platform} is coming soon
       </span>
     );
   }
@@ -49,7 +49,7 @@ export const BridgeDownloadButton: React.FC<BridgeDownloadButtonProps> = ({ subt
       style={{ textDecoration: 'none', ...layoutOnly(style) }}
     >
       <Icon icon={Download} size="sm" />
-      Download Ergo Desktop Helper for {download.platform}
+      Download Bern Desktop Helper for {download.platform}
     </a>
   );
 };

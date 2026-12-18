@@ -167,8 +167,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         }
       });
     };
-    window.addEventListener('ergo:focus-task', onFocusTask);
-    return () => window.removeEventListener('ergo:focus-task', onFocusTask);
+    window.addEventListener('bern:focus-task', onFocusTask);
+    return () => window.removeEventListener('bern:focus-task', onFocusTask);
   }, []);
 
   const ctx = useMemo(() => {

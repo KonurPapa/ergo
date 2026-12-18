@@ -29,7 +29,7 @@ export const ExportProjectModal: React.FC<ExportProjectModalProps> = ({ isOpen, 
 
   if (!isOpen || !exportInput) return null;
 
-  const slug = exportInput.folderSlug || 'ergo-project';
+  const slug = exportInput.folderSlug || 'bern-project';
 
   const handleZip = async () => {
     setBusyFormat('zip');

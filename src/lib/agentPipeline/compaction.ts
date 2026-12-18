@@ -1,6 +1,6 @@
 /**
- * Context compaction for Ergo's own API agent loops (Anthropic / OpenAI / Gemini API keys, Ollama) and the thresholds
- * Ergo uses to rotate CLI agents (a worker that nears its threshold writes a handoff note and a fresh process continues).
+ * Context compaction for Bern's own API agent loops (Anthropic / OpenAI / Gemini API keys, Ollama) and the thresholds
+ * Bern uses to rotate CLI agents (a worker that nears its threshold writes a handoff note and a fresh process continues).
  *
  * Two strategies:
  *  - Short context (every provider but Anthropic): "stop, summarize & restart" well before the window. Once the
@@ -26,7 +26,7 @@ export type ConversationShape = 'anthropic' | 'openai' | 'gemini';
 
 /** Automatic compaction triggers once the prompt fills this share of the window (the rest is room for the next turn). */
 const AUTO_WINDOW_SHARE = 0.8;
-/** What Ergo's Ollama loop used as num_ctx before it became configurable. */
+/** What Bern's Ollama loop used as num_ctx before it became configurable. */
 export const DEFAULT_OLLAMA_CONTEXT = 16_384;
 const FALLBACK_WINDOW = 128_000;
 const MIN_MANUAL_TOKENS = 2_000;
@@ -46,7 +46,7 @@ export const DEFAULT_AUTO_COMPACT_TOKENS = 60_000;
  */
 const MIN_WORKING_TOKENS = 40_000;
 /**
- * Lowest trigger Ergo gives Claude Code. Its own start is ~20–35k tokens (system prompt, tools, task), so lower
+ * Lowest trigger Bern gives Claude Code. Its own start is ~20–35k tokens (system prompt, tools, task), so lower
  * triggers thrash (see above); 100k is also the floor of CLAUDE_CODE_AUTO_COMPACT_WINDOW, the documented setting.
  */
 export const MIN_CLAUDE_CODE_COMPACT_TOKENS = 100_000;
@@ -62,7 +62,7 @@ export interface CompactionInput {
   models: readonly CatalogModel[];
   /** Prompt tokens of the conversation's fixed start (its first call): short-context thresholds sit a budget above it. */
   baseTokens?: number;
-  /** An Ergo API loop, or a CLI agent Ergo rotates. */
+  /** An Bern API loop, or a CLI agent Bern rotates. */
   kind?: 'api' | 'cli';
 }
 
@@ -103,7 +103,7 @@ export function compactionThreshold(input: CompactionInput): number | null {
 }
 
 /**
- * Environment that makes Claude Code auto-compact at the user's threshold (it keeps its own compaction; Ergo only
+ * Environment that makes Claude Code auto-compact at the user's threshold (it keeps its own compaction; Bern only
  * moves the trigger). CLAUDE_CODE_AUTO_COMPACT_WINDOW takes 100k–1M and is capped at the model's window; thresholds
  * under MIN_CLAUDE_CODE_COMPACT_TOKENS are raised to it. Empty when the user set no threshold: Claude Code's defaults stand.
  */

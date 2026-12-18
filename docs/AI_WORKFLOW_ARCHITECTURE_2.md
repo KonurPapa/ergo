@@ -1,6 +1,6 @@
-# Ergo AI Step Logic & Workflow Architecture
+# Bern AI Step Logic & Workflow Architecture
 
-This document details the step-by-step logic, data flow, context boundaries, and agent handoffs for both core AI pipelines in Ergo:
+This document details the step-by-step logic, data flow, context boundaries, and agent handoffs for both core AI pipelines in Bern:
 1. **AI Assistant Pipeline** (`runHumanAiAssistant`) — Workspace drafting, task structuring, and context synchronization.
 2. **Agent Execution Pipeline** (`executeTaskWithAi`) — The 3-stage execution engine invoked when running a task.
 
@@ -17,7 +17,7 @@ This document details the step-by-step logic, data flow, context boundaries, and
 ### Flow of logic:
 
 1. vector memory context assembly (zero tokens)
-    - deterministic, zero-token reconnaissance using the local vector database (`ergo-vector-memory`) and local guideline file reader
+    - deterministic, zero-token reconnaissance using the local vector database (`bern-vector-memory`) and local guideline file reader
     - queries local semantic memory for prior knowledge, architectural decisions, and completed task learnings matching the target task
     - checks for project-level guideline files (`AGENTS.md` or `CLAUDE.md`) to establish baseline context
     - detects connected MCP tools and target task subtasks
@@ -82,7 +82,7 @@ This document details the step-by-step logic, data flow, context boundaries, and
         - if blocked by missing credentials, ambiguous specifications, or architectural forks, invokes `ask_human` immediately
         - pauses execution with interactive badges and prompt cards in the UI; resumes execution upon user response without losing cache
     - **Strict Filesystem Boundaries**:
-        - writes strictly constrained to `.ergo` (`~/.ergo`) and explicitly permitted directory roots
+        - writes strictly constrained to `.bern` (`~/.bern`) and explicitly permitted directory roots
         - unauthorized write attempts are blocked and reported with high-signal errors
     - **Accumulation & Completion Rule**:
         - manager is **only finished** with the complete task when it has accumulated all completed pieces of the puzzle and verified that every "Done when" criterion passes cleanly

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Stand-in for Gemini CLI, to check run.ts's control flow without a model: writes a Gemini-style session log under
- * $MOCK_GEMINI_HOME, grows its context each step, answers Ergo's handoff request by writing the note, and after
+ * $MOCK_GEMINI_HOME, grows its context each step, answers Bern's handoff request by writing the note, and after
  * MOCK_STEPS steps (counted across rotations) restores the original sources from $MOCK_SOLUTION and writes the
  * worker's result file. Never touches the real ~/.gemini.
  *
- *   MOCK_GEMINI_HOME=/tmp/x MOCK_SOLUTION=ergo-tests npm run bench:compaction -- --cli-cmd scripts/compaction-bench/mock-cli.mjs --gemini-home /tmp/x
+ *   MOCK_GEMINI_HOME=/tmp/x MOCK_SOLUTION=bern-tests npm run bench:compaction -- --cli-cmd scripts/compaction-bench/mock-cli.mjs --gemini-home /tmp/x
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ const append = (rec) => fs.appendFileSync(logFile, JSON.stringify({ id: String(+
 fs.writeFileSync(logFile, JSON.stringify({ sessionId: String(process.pid), projectHash: 'mock', startTime: new Date().toISOString() }) + '\n');
 append({ type: 'user', content: [{ text: prompt }] });
 
-const resultFile = prompt.match(/\.ergo\/runs\/[^\s"`]+\/worker-1\.md/)?.[0];
+const resultFile = prompt.match(/\.bern\/runs\/[^\s"`]+\/worker-1\.md/)?.[0];
 const stateFile = path.join(process.cwd(), '.mock-state.json');
 const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf-8')) : { steps: 0 };
 const base = 14_000 + Math.ceil(prompt.length / 4);

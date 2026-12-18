@@ -82,7 +82,7 @@ test('computePieceUsageDelta preserves worker costUsd and createSpendCapChecker 
     options: { maxConcurrentAgents: 1, maxVerifierRetries: 0, maxToolRoundsPerAgent: 2, permissionLevel: 'acceptEdits', enableVerifier: true, effortLevel: 'medium' },
     getPermissionLevel: () => 'acceptEdits',
     runId: 'r-cap',
-    runDir: 'projects/p/.ergo/runs/r-cap',
+    runDir: 'projects/p/.bern/runs/r-cap',
     usage: { ...emptyUsage(), costUsd: 0.3 },
     liveUsage: { ...emptyUsage(), calls: 1, costUsd: 0.3 },
     baseUsage: { ...emptyUsage(), calls: 2, costUsd: 0.8 },

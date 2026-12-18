@@ -40,13 +40,13 @@ export const QUESTION_RULES =
   `- Shape (under 60 words, no greeting, no apology, no "let me know"):\n` +
   `  1. First line: the decision you need, as a question.\n` +
   `  2. Where you are: "Done so far: <what works>. Blocked on: <the one thing>."\n` +
-  `  3. 2–4 options, your recommendation first and marked "(recommended)", each with a one-line trade-off. Do not add an "Other" option: Ergo always offers one where the user types their own answer.\n` +
+  `  3. 2–4 options, your recommendation first and marked "(recommended)", each with a one-line trade-off. Do not add an "Other" option: Bern always offers one where the user types their own answer.\n` +
   `  4. What you will do if there is no answer (the default).`;
 
 /** ask_human arguments in the same shape (in-app pipeline). */
 export const ASK_HUMAN_DESCRIPTION =
   `Ask the user a question mid-task. Only when blocked by something no file, command or reasonable default can settle: a credential, a product choice, approval for a destructive step. ` +
   `One question per call. "question": the decision needed, as one short question. ` +
-  `"options": 2–4 choices, recommended first with " (recommended)" appended, each "<choice> — <one-line trade-off>". Do not add an "Other" option: Ergo always offers one for a typed answer. ` +
+  `"options": 2–4 choices, recommended first with " (recommended)" appended, each "<choice> — <one-line trade-off>". Do not add an "Other" option: Bern always offers one for a typed answer. ` +
   `"context": one line "Done so far: <what works>. Blocked on: <the one thing>. Default if unanswered: <what you will do>." ` +
   `No greeting, no apology, under 60 words in all.`;

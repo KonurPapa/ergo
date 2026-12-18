@@ -1,6 +1,6 @@
 /**
  * In-app visual diff viewer (Phase 1): unified & side-by-side color-coded diffs with
- * 1-click per-file discard and full run rollback. Conforms to Ergo's /public/design/ tokens.
+ * 1-click per-file discard and full run rollback. Conforms to Bern's /public/design/ tokens.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -352,8 +352,8 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
   };
 
   const effectiveRoot = payload?.root ?? root;
-  const isWorktreeRoot = Boolean(effectiveRoot && /[\\/]\.ergo[\\/]worktrees[\\/]/.test(effectiveRoot));
-  const worktreeRepoRoot = isWorktreeRoot && effectiveRoot ? effectiveRoot.replace(/[\\/]\.ergo[\\/]worktrees[\\/].*$/, '') : undefined;
+  const isWorktreeRoot = Boolean(effectiveRoot && /[\\/]\.bern[\\/]worktrees[\\/]/.test(effectiveRoot));
+  const worktreeRepoRoot = isWorktreeRoot && effectiveRoot ? effectiveRoot.replace(/[\\/]\.bern[\\/]worktrees[\\/].*$/, '') : undefined;
 
   const handleApplyWorktree = async () => {
     if (!worktreeRepoRoot) return;
@@ -387,10 +387,10 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
   };
 
   const handleOpenCommitModal = () => {
-    const defaultMsg = title ? `ergo: ${title.replace(/^Review changes\s*—?\s*/i, '').trim()}` : `ergo: apply run ${runId}`;
+    const defaultMsg = title ? `bern: ${title.replace(/^Review changes\s*—?\s*/i, '').trim()}` : `bern: apply run ${runId}`;
     setCommitMessage(defaultMsg);
     setPrTitle(defaultMsg);
-    setPrBody(`Automated changes from Ergo run \`${runId}\` (${files.length} file(s) changed).`);
+    setPrBody(`Automated changes from Bern run \`${runId}\` (${files.length} file(s) changed).`);
     setCommitOpen(true);
   };
 
@@ -803,7 +803,7 @@ export const VisualDiffModal: React.FC<VisualDiffModalProps> = ({
               <Input value={commitMessage} onChange={(e) => setCommitMessage(e.target.value)} required />
             </Field>
             <Field label="Branch name (optional)" help="Leave blank to commit on the current branch.">
-              <Input mono placeholder="feat/ergo-update" value={branchName} onChange={(e) => setBranchName(e.target.value)} />
+              <Input mono placeholder="feat/bern-update" value={branchName} onChange={(e) => setBranchName(e.target.value)} />
             </Field>
             <label className="eg-hstack" style={{ gap: 8, cursor: 'pointer', fontSize: 'calc(13px * var(--type-scale))' }}>
               <Switch checked={pushBranch || createPr} disabled={createPr} onChange={(e) => setPushBranch(e.target.checked)} aria-label="Push branch to origin" />

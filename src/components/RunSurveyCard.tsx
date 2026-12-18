@@ -11,20 +11,20 @@ import {
   subscribeCalibration,
 } from '../lib/agentPipeline/calibrationStore';
 
-/** Why Ergo is asking, in one line. */
+/** Why Bern is asking, in one line. */
 function reasonText(reason: SurveyReason, record: RunOutcomeRecord | undefined): string {
   if (reason === 'no_verdict') return "Verifier couldn't confirm this run, so your answer is the only check.";
   if (reason === 'cheaper') {
     const tried = (['manager', 'worker'] as const)
       .map((role) => record?.startModels?.[role] ?? record?.models?.[role])
       .find((s) => s?.calibrated === -1)?.model;
-    return `This run tried a cheaper model${tried ? ` (${tried})` : ''}. Your answer decides whether Ergo keeps using it for tasks like this.`;
+    return `This run tried a cheaper model${tried ? ` (${tried})` : ''}. Your answer decides whether Bern keeps using it for tasks like this.`;
   }
-  return "Ergo hasn't seen enough tasks like this to judge its model choice yet.";
+  return "Bern hasn't seen enough tasks like this to judge its model choice yet.";
 }
 
 /**
- * "How did this task do?" after an Auto run that Ergo can't judge well on its own (calibration.ts surveyReason).
+ * "How did this task do?" after an Auto run that Bern can't judge well on its own (calibration.ts surveyReason).
  * Good / bad goes into the learning table and steers the model choice for similar tasks.
  */
 export const RunSurveyCard: React.FC<{ record: RunOutcomeRecord | undefined; hidden?: boolean }> = ({ record, hidden }) => {
@@ -54,7 +54,7 @@ export const RunSurveyCard: React.FC<{ record: RunOutcomeRecord | undefined; hid
   if (answered) {
     return (
       <div className="run-survey-card is-answered" role="status">
-        <span>Thanks. Ergo will use this when it picks models for tasks like this.</span>
+        <span>Thanks. Bern will use this when it picks models for tasks like this.</span>
       </div>
     );
   }

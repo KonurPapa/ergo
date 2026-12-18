@@ -6,7 +6,7 @@
  * A task is a top-level list item of the active part of the file (before `<!-- ARCHIVE -->`), as the parser reads it
  * (parser.ts parseTaskItemsBlock): numbered (`1.`, or ` 9.` padded in a list of 10+) or bulleted (`-`, `*`, `+`) at
  * column 0. Its block runs on through blank and indented lines. Tasks are found by their hidden anchor
- * (`<!-- ergo:id -->`, taskAnchors.ts), which travels with the block.
+ * (`<!-- bern:id -->`, taskAnchors.ts), which travels with the block.
  *
  * Numbered lists are renumbered after a task leaves or joins them (from the number the list started at), with the
  * nested lines shifted to the new marker's width so they stay nested ("- " is 2 wide, "1. " 3, "10. " 4).

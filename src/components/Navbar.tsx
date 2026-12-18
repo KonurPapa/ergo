@@ -4,20 +4,20 @@ import { ChevronDown, Columns3, Download, FileCode, FolderGit2, FolderMinus, Fol
 import type { ProjectViewSettings } from '../lib/projectView';
 import { Button, IconButton, Icon, Kbd, MenuButton, type MenuItem } from './ui';
 import { MOD } from '../lib/shortcuts';
-import ergoIcon from '../assets/ergo_icon_2.png';
+import bernIcon from '../assets/bern_icon_2.png';
 
 interface NavbarProps {
   projects: ProjectData[];
   activeProject: ProjectData;
   onSelectProject: (proj: ProjectData) => void;
   onNewProject: () => void;
-  /** Takes the open project off Ergo's list (asks first; its files are kept). */
+  /** Takes the open project off Bern's list (asks first; its files are kept). */
   onRemoveProject?: () => void;
   onOpenFolderPicker?: () => void;
   onOpenRawMarkdownModal: () => void;
   onExportProject?: () => void;
   onGitSync?: () => void;
-  /** ⌘K: unified task & command panel (search, select, run, Ask Ergo). */
+  /** ⌘K: unified task & command panel (search, select, run, Ask Bern). */
   onOpenPalette: () => void;
   isDetailOpen: boolean;
   onToggleDetail: () => void;
@@ -117,9 +117,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="eg-topbar">
-      <button type="button" className="eg-brand" onClick={onOpenWelcome} title="Welcome to Ergo: set up and tour">
-        <img src={ergoIcon} alt="" className="eg-brand-logo" aria-hidden="true" />
-        <span className="eg-brand-name eg-hide-sm">Ergo</span>
+      <button type="button" className="eg-brand" onClick={onOpenWelcome} title="Welcome to Bern: set up and tour">
+        <img src={bernIcon} alt="" className="eg-brand-logo" aria-hidden="true" />
+        <span className="eg-brand-name eg-hide-sm">Bern</span>
       </button>
       <span className="eg-crumb-sep">/</span>
       <MenuButton

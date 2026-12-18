@@ -137,7 +137,7 @@ const GROUP_LABEL: Record<PaletteItem['kind'], string> = {
   command: 'Commands'
 };
 const MAX_PER_GROUP = 8;
-const SAVED_PROMPTS_STORAGE_KEY = 'ergo_palette_saved_prompts';
+const SAVED_PROMPTS_STORAGE_KEY = 'bern_palette_saved_prompts';
 const MAX_SAVED_PROMPTS = 12;
 
 function truncatePromptWords(text: string, maxWords = 5): { label: string; truncated: boolean } {
@@ -758,12 +758,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
           <span
             className="dlg-prompter-mcp-pill"
-            title={`Built-in Ergo MCP (${WORKSPACE_MCP_TOOLS.length} workspace tools)${
+            title={`Built-in Bern MCP (${WORKSPACE_MCP_TOOLS.length} workspace tools)${
               connectedExternalCount > 0 ? ` + ${connectedExternalCount} connected MCP server(s)` : ''
             }`}
           >
             <Icon icon={Wrench} size="sm" />
-            Ergo MCP
+            Bern MCP
           </span>
           {turns.length > 0 && (
             <Button
@@ -881,7 +881,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <Banner
               tone="warning"
               title="Connect an AI model to run commands"
-              text="Ergo needs an API key, local Ollama, or a CLI subscription to inspect your project and run actions."
+              text="Bern needs an API key, local Ollama, or a CLI subscription to inspect your project and run actions."
               actions={
                 onOpenAiSettings ? (
                   <Button variant="secondary" size="sm" onClick={onOpenAiSettings}>
@@ -1027,12 +1027,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               aria-label={
                 actionIntent === 'run'
                   ? 'Additional instructions for this run'
-                  : 'Ask Ergo to do anything across your project'
+                  : 'Ask Bern to do anything across your project'
               }
               placeholder={
                 actionIntent === 'run'
                   ? 'Add optional instructions for this run (approach, files to avoid, what to verify)…'
-                  : 'Ask Ergo to do anything — e.g. create tasks in bulk, rewrite #3, generate a skill, or run Backlog…'
+                  : 'Ask Bern to do anything — e.g. create tasks in bulk, rewrite #3, generate a skill, or run Backlog…'
               }
               value={prompt}
               onChange={(e) => {

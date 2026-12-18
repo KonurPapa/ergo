@@ -1,6 +1,6 @@
 # Learned project rules: Mem0 vs in-house (2026-10-26)
 
-Question: should Ergo learn from the user's corrections with Mem0, or with its own memory store?
+Question: should Bern learn from the user's corrections with Mem0, or with its own memory store?
 
 **Answer: use the in-house store.**
 
@@ -20,11 +20,11 @@ Question: should Ergo learn from the user's corrections with Mem0, or with its o
 - **Routes:**
   - `mem0`: Mem0 OSS 3.3.1, out of the box.
   - `mem0custom`: Mem0 with `customInstructions` written for this use case.
-  - `ergo`: one call per follow-up. The call sees the project's whole lesson list (when it has at most 40 lessons) and returns add, update, delete or confirm operations. A zero-token guard turns an add into a confirm when the new lesson is within cosine 0.9 of an existing one.
+  - `bern`: one call per follow-up. The call sees the project's whole lesson list (when it has at most 40 lessons) and returns add, update, delete or confirm operations. A zero-token guard turns an add into a confirm when the new lesson is within cosine 0.9 of an existing one.
 - **Judging:** Sonnet labels each stored memory with the gold rule it states, and whether it is stale or noise (`judge.mjs`). I spot-checked the labels by hand.
 - **Reps:** 2 per route.
 
-Re-run: run `npm i mem0ai@3.3.1 better-sqlite3@12 natural@8 compromise@14` in a scratch folder. Then run `node harness.mjs <ergo|mem0|mem0custom> <rep>` followed by `node judge.mjs`.
+Re-run: run `npm i mem0ai@3.3.1 better-sqlite3@12 natural@8 compromise@14` in a scratch folder. Then run `node harness.mjs <bern|mem0|mem0custom> <rep>` followed by `node judge.mjs`.
 
 ## Results (mean of 2 reps)
 
@@ -32,7 +32,7 @@ Re-run: run `npm i mem0ai@3.3.1 better-sqlite3@12 natural@8 compromise@14` in a 
 
 | Route | Size | Gold rules covered | Stale | Noise | Duplicates | $ per write | Input tokens per write | Seconds per write |
 |---|---|---|---|---|---|---|---|---|
-| ergo | 15 | 14 / 14 | 0 | 0 | 1 | 0.0005 | 1.8k | 3.4 |
+| bern | 15 | 14 / 14 | 0 | 0 | 1 | 0.0005 | 1.8k | 3.4 |
 | mem0 | 48 | 14 / 14 | 8.5 | 14.5 | 14 | 0.0013 | 14.2k | 7.4 |
 | mem0custom | 20.5 | 13 / 14 | 4 | 0 | 4.5 | 0.0011 | 14.2k | 4.8 |
 
@@ -40,10 +40,10 @@ Re-run: run `npm i mem0ai@3.3.1 better-sqlite3@12 natural@8 compromise@14` in a 
 
 | Route / retrieval | Recall | Stale hits | Noise hits | Tokens |
 |---|---|---|---|---|
-| ergo, whole lesson list (11 or 4 rules) | **1.00** | 0 | 0 | ~290 |
-| ergo, every-task rules + top-5 topical, no floor | 0.95 | 0 | 0 | ~218 |
-| ergo, plain similarity top-8 | 0.84 | 0 | 0 | ~218 |
-| ergo, every-task rules + topical with a 0.2 floor | 0.75 | 0 | 0 | ~112 |
+| bern, whole lesson list (11 or 4 rules) | **1.00** | 0 | 0 | ~290 |
+| bern, every-task rules + top-5 topical, no floor | 0.95 | 0 | 0 | ~218 |
+| bern, plain similarity top-8 | 0.84 | 0 | 0 | ~218 |
+| bern, every-task rules + topical with a 0.2 floor | 0.75 | 0 | 0 | ~112 |
 | mem0, threshold off | 0.58 | 0.9 | 2.9 | ~400 |
 | mem0custom, threshold off | 0.69 | 1.1 | 0 | ~220 |
 
@@ -77,8 +77,8 @@ The code in `src/lib/memory/insights.ts` and `memoryStore.ts` (namespace `insigh
 
 | Run | Size | Gold rules covered | Stale | Noise | Recall per task | Rule block | $ per message |
 |---|---|---|---|---|---|---|---|
-| ergoprod-1 | 14 | 14 / 14 | 0 | 0 | 1.00 | ~290 tokens | 0.0005 |
-| ergoprod-2 | 15 | 14 / 14 | 0 | 0 | 1.00 | ~300 tokens | 0.0006 |
+| bernprod-1 | 14 | 14 / 14 | 0 | 0 | 1.00 | ~290 tokens | 0.0005 |
+| bernprod-2 | 15 | 14 / 14 | 0 | 0 | 1.00 | ~300 tokens | 0.0006 |
 
 **A bug this caught.** The first production run showed rules as `[insight:<project>:<id>]`. Haiku echoed those ids without the prefix, so every update and confirm was dropped, and 4 stale rules survived. The prompt now labels rules `R1`, `R2`, … and maps them back to real ids.
 

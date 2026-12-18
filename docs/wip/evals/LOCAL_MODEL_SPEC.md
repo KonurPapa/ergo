@@ -1,8 +1,8 @@
 # Local decision model (Qwen 2.5 Coder 0.5B) + Laya removal — implementation contract
 
 ## Decisions already made (user + measured data — do not redesign)
-- **Laya is removed from Ergo entirely:** code, MCP server entry, onboarding step, UI copy, bridge endpoints.
-- **New local model:** Qwen 2.5 Coder 0.5B Instruct, GGUF **Q4_K_M** (491,400,064 bytes), run by **llama.cpp `llama-server`** (CPU build, 12–20 MB). It is installed per user under Ergo's storage dir:
+- **Laya is removed from Bern entirely:** code, MCP server entry, onboarding step, UI copy, bridge endpoints.
+- **New local model:** Qwen 2.5 Coder 0.5B Instruct, GGUF **Q4_K_M** (491,400,064 bytes), run by **llama.cpp `llama-server`** (CPU build, 12–20 MB). It is installed per user under Bern's storage dir:
   - no system install, no sudo;
   - its own process, bound to **127.0.0.1 only**.
   - Ollama was rejected: its Linux / Windows downloads are 1.4–1.6 GB of GPU libraries.
@@ -40,7 +40,7 @@
 - **Model:** `https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/ebb2015119c907b064c512bf053e945850b5875f/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf`
   - 491400064 bytes; sha256 `1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32` (verified).
   - Pinned to that revision.
-- **Install layout:** `<ergo storage root>/.ergo/local-model/` (same base rule as the memory store: if the root's basename is `.ergo` use `<root>/local-model`):
+- **Install layout:** `<bern storage root>/.bern/local-model/` (same base rule as the memory store: if the root's basename is `.bern` use `<root>/local-model`):
   - `runtime/llama-b11669/…`
   - `models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf`
   - `install.json` (versions, checksums, installedAt)
@@ -95,7 +95,7 @@
 
 ## UI — UI implementer (components + CSS)
 - **`OnboardingModal.tsx`:** replace "STEP 2: Optional Laya Engine Download Screen" (and its state `showLayaTerminal`, `layaInstallDone`, `proceedToLayaStep` naming → `proceedToLocalModelStep`) with **"Local AI model"**:
-  - **Explains:** Qwen 2.5 Coder 0.5B runs privately on this computer for small background decisions and autocomplete; the download is ~510 MB (show exact `sizes` from status), stays in Ergo's folder, and needs no admin rights.
+  - **Explains:** Qwen 2.5 Coder 0.5B runs privately on this computer for small background decisions and autocomplete; the download is ~510 MB (show exact `sizes` from status), stays in Bern's folder, and needs no admin rights.
   - **"Download & install":** calls `installLocalModel()` and polls status every 500 ms. Shows a phase label, a progress bar with MB done / total, and "Cancel". On `ready`, show a success state and set mode `local`.
   - **"Skip — use {tinyCloudModelLabel} instead":** nothing is downloaded; set mode `cloud`; note one line "You can install it later in Settings."
   - **Errors:** a clear message plus "Use {tinyCloudModelLabel} instead". Unsupported platform → the same.
@@ -112,7 +112,7 @@
 - Three implementers work concurrently on DISJOINT files (ownership above). Code against these signatures.
 - No git state changes. Don't npm-install new deps.
 - Type-check both configs and run `npm run build`; the browser bundle must not include node-only code.
-- Never touch the user's real `~/.ergo/local-model` in tests: use a scratch storage root.
+- Never touch the user's real `~/.bern/local-model` in tests: use a scratch storage root.
 - Final report: what changed (file:line ranges), deviations, tests, risks.
 
 ## Prompts (exact; from the evaluation — scratchpad qwen/qeval2.py round 2)

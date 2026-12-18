@@ -1,7 +1,7 @@
 /**
  * Local model — browser client for the bridge's `/api/local-model/*` endpoints.
  *
- * The bridge installs and runs Qwen 2.5 Coder 0.5B (llama.cpp `llama-server`, bound to 127.0.0.1) under Ergo's
+ * The bridge installs and runs Qwen 2.5 Coder 0.5B (llama.cpp `llama-server`, bound to 127.0.0.1) under Bern's
  * storage folder. It makes small background decisions (the shape of a CLI run) and autocompletes task text.
  *
  * Every call fails soft: a missing bridge, a model that isn't installed or a timeout gives `null` /
@@ -143,7 +143,7 @@ export async function getLocalModelStatus(opts: LocalCallOptions = {}): Promise<
   }
 }
 
-/** Hardware specs & recommended local model tier from Ergo Desktop Helper, or null when unreachable. */
+/** Hardware specs & recommended local model tier from Bern Desktop Helper, or null when unreachable. */
 export async function fetchSystemSpecs(opts: LocalCallOptions = {}): Promise<SystemSpecsResponse | null> {
   try {
     const json = await requestJson('/api/system/specs', undefined, opts.timeoutMs ?? STATUS_TIMEOUT_MS, opts.signal);

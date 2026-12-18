@@ -135,7 +135,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         className={`eg-sb-item ${state === 'unreachable' || broken ? 'is-attention' : ''}`}
         onClick={() => setOpenPop(openPop === 'bridge' ? null : 'bridge')}
         aria-expanded={openPop === 'bridge'}
-        title={broken ? "Ergo Desktop Helper can't start agents: click for how to fix it" : state === 'connected' ? `Desktop Helper connected at ${bridgeStatus.bridgeUrl}` : undefined}
+        title={broken ? "Bern Desktop Helper can't start agents: click for how to fix it" : state === 'connected' ? `Desktop Helper connected at ${bridgeStatus.bridgeUrl}` : undefined}
       >
         <StatusDot state={broken ? 'danger' : state === 'connected' ? 'success' : state === 'connecting' ? 'live' : 'warning'} />
         {broken ? (
@@ -186,7 +186,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <StatusDot state={broken ? 'danger' : state === 'connected' ? 'success' : state === 'connecting' ? 'live' : 'warning'} />
             <span className="eg-banner-title" id="eg-bridge-pop-title">
               {broken
-                ? 'Ergo Desktop Helper needs fixing'
+                ? 'Bern Desktop Helper needs fixing'
                 : state === 'connected'
                   ? 'Desktop Helper connected'
                   : state === 'connecting'
@@ -200,13 +200,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <>
               <p className="eg-bridge-pop-text">
                 It's connected but can't start agents on this computer. {explainBridgeError(broken.message)} This is a problem with the
-                Ergo Desktop Helper app, not with your tasks or your AI account.
+                Bern Desktop Helper app, not with your tasks or your AI account.
               </p>
               <BridgeFixSteps status={bridgeStatus} message={broken.message} latest={broken.latest} updateAvailable={broken.updateAvailable} />
             </>
           ) : state === 'connected' ? (
             <p className="eg-bridge-pop-text">
-              Ergo Desktop Helper is the small app on your computer that starts agents and reads your files. It's running at{' '}
+              Bern Desktop Helper is the small app on your computer that starts agents and reads your files. It's running at{' '}
               <code>{bridgeStatus.bridgeUrl}</code>
               {bridgeStatus.bridgeInfo?.version ? ` (version ${bridgeStatus.bridgeInfo.version})` : ''}.
               {health.state === 'update-available' && ` Version ${health.latest} is available: it installs by itself when no agents are running.`}
@@ -214,7 +214,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           ) : (
             <>
               <p className="eg-bridge-pop-text">
-                Ergo Desktop Helper is the small app on your computer that starts agents and reads your files. Ergo is still saving your work;
+                Bern Desktop Helper is the small app on your computer that starts agents and reads your files. Bern is still saving your work;
                 runs are paused until it's back.
               </p>
               {bridgeStatus.error && <p className="eg-bridge-pop-text eg-subtle">{bridgeStatus.error}</p>}
@@ -223,7 +223,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                   <>
                     <li>
                       <span>
-                        Open <strong>Ergo Desktop Helper</strong> on this computer, or install it if you don't have it yet
+                        Open <strong>Bern Desktop Helper</strong> on this computer, or install it if you don't have it yet
                       </span>
                     </li>
                     <li>
@@ -239,7 +239,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                   <>
                     <li>
                       <span>
-                        Start it from a terminal in the Ergo folder: <code>npm run dev</code>
+                        Start it from a terminal in the Bern folder: <code>npm run dev</code>
                       </span>
                     </li>
                     <li>

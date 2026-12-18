@@ -1,7 +1,7 @@
 /**
  * The user's MCP servers — connections, tool permissions (auto-approve), credentials such as auth headers — live on
  * their machine in <storage root>/config/mcp-servers.json (read and written through the bridge), next to the
- * secrets.json that holds their API keys. Ergo's bundled servers ship with the app; the file keeps the user's state for
+ * secrets.json that holds their API keys. Bern's bundled servers ship with the app; the file keeps the user's state for
  * them plus the servers they added.
  */
 import type { MCPServer } from '../types';
@@ -10,8 +10,8 @@ import { INITIAL_MCP_SERVERS, removeRetiredMcpServers } from './demoData';
 
 const MCP_FILE = 'config/mcp-servers.json';
 /** Where servers used to be kept (browser localStorage): moved to MCP_FILE once, then cleared. */
-const LEGACY_SERVERS_KEY = 'ergo_mcp_servers';
-const LEGACY_TOGGLED_PREFIX = 'ergo_mcp_user_toggled_';
+const LEGACY_SERVERS_KEY = 'bern_mcp_servers';
+const LEGACY_TOGGLED_PREFIX = 'bern_mcp_user_toggled_';
 const WRITE_DELAY_MS = 400;
 
 interface McpConfigFile {
@@ -25,7 +25,7 @@ let userToggled = new Set<string>();
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let pending: MCPServer[] | null = null;
 
-/** The saved servers merged over Ergo's bundled ones (bundled tools keep their schemas; the user's flags win). */
+/** The saved servers merged over Bern's bundled ones (bundled tools keep their schemas; the user's flags win). */
 export function mergeSavedMcpServers(savedList: MCPServer[]): MCPServer[] {
   const parsed = removeRetiredMcpServers(savedList);
   if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_MCP_SERVERS;

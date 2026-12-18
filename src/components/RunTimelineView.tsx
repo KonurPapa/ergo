@@ -567,7 +567,7 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
   const unavailableReason = useMemo(() => {
     if (nodes.length === 0) return null;
     if (bridgeCap.connected && !bridgeCap.supported) {
-      return 'Checkpoint diffs and 1-click revert need an updated Ergo Desktop Helper (protocol 10). Restart or update your local helper to enable them.';
+      return 'Checkpoint diffs and 1-click revert need an updated Bern Desktop Helper (protocol 10). Restart or update your local helper to enable them.';
     }
     if (runId && canVisualDiff && gitStateLoaded && !hasGitBaseline && !runActive) {
       if (checkpointReason === 'not-git') {
@@ -881,7 +881,7 @@ export const RunTimelineView: React.FC<RunTimelineViewProps> = ({
                                               icon={Eye}
                                               size="sm"
                                               label="Preview"
-                                              title={`Preview ${f.path} in Ergo`}
+                                              title={`Preview ${f.path} in Bern`}
                                               onClick={() => onPreview(f.path)}
                                             />
                                           )}

@@ -1,5 +1,5 @@
 /**
- * Language-aware structural chunking for Ergo's semantic code index (Bridge side, Node only).
+ * Language-aware structural chunking for Bern's semantic code index (Bridge side, Node only).
  *
  * Splits files along declaration/function/class/heading boundaries rather than fixed 30-line cuts:
  *  - Keeps complete functions/classes (<= 150 lines) together in one searchable chunk.
@@ -47,7 +47,7 @@ const BRACE_LANG_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|java|kt|kts|scala|go|rs|
 
 /**
  * Optionally loads `web-tree-sitter` if a caller supplies compiled language `.wasm` grammars on disk.
- * When grammars are absent, Ergo uses the deterministic zero-WASM structural chunker below.
+ * When grammars are absent, Bern uses the deterministic zero-WASM structural chunker below.
  */
 export async function probeTreeSitterGrammar(wasmPath?: string): Promise<boolean> {
   if (!wasmPath || !fsSync.existsSync(wasmPath)) return false;

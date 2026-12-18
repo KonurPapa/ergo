@@ -82,7 +82,7 @@ export async function runHumanAiAssistant(
     const doneLines = taskLines.filter((l) => /~~.+~~/.test(l));
     const reportMarkdown = `# 📊 Workspace Summary\n\n- **Total Tasks:** ${taskLines.length}\n- **Completed:** ${doneLines.length} (${taskLines.length > 0 ? Math.round((doneLines.length / taskLines.length) * 100) : 0}%)\n- **Remaining:** ${taskLines.length - doneLines.length}\n`;
 
-    console.log('%c[Ergo AI Assistant] ── Workspace Summary Report Generated ──', 'color: #38bdf8; font-weight: bold;');
+    console.log('%c[Bern AI Assistant] ── Workspace Summary Report Generated ──', 'color: #38bdf8; font-weight: bold;');
     console.log(reportMarkdown);
 
     return {
@@ -94,10 +94,10 @@ export async function runHumanAiAssistant(
   // ─── Live 3-Agent Sequential Pipeline (When AI Provider is Connected) ───
   if (aiConfig.provider !== 'none' && aiConfig.provider !== 'mock' && (aiConfig.apiKey || aiConfig.provider === 'ollama')) {
     try {
-      console.log('%c[Ergo AI Assistant] 🚀 Starting 2-Agent Pipeline...', 'color: #6366f1; font-weight: bold;');
+      console.log('%c[Bern AI Assistant] 🚀 Starting 2-Agent Pipeline...', 'color: #6366f1; font-weight: bold;');
 
       // ── Step 1: AI 1 — Context & Relevance Analyzer ──
-      const ai1SystemPrompt = `You are AI 1 (Context & Relevance Analyzer) in Ergo.
+      const ai1SystemPrompt = `You are AI 1 (Context & Relevance Analyzer) in Bern.
 ${skill1Doc ? `\nSKILL INSTRUCTIONS:\n${skill1Doc}\n` : ''}
 
 PROJECT: "${project.name || 'Default Workspace'}" (${project.folderPath})
@@ -120,11 +120,11 @@ ${safeTodoMarkdown}
       const ai1Response = await callAiEngine(userPrompt, ai1SystemPrompt, aiConfig, ai1ModelType, 'text');
       const ai1Analysis = ai1Response.trim() || 'Standalone request. Create new task(s) matching workspace conventions.';
 
-      console.log('%c[Ergo AI Assistant] ── Step 1 / 2: Context & Relevance Analysis (AI 1) ──', 'color: #38bdf8; font-weight: bold;');
+      console.log('%c[Bern AI Assistant] ── Step 1 / 2: Context & Relevance Analysis (AI 1) ──', 'color: #38bdf8; font-weight: bold;');
       console.log(ai1Analysis);
 
       // ── Step 2: AI 2 — TODO.md Task Builder ──
-      const ai2SystemPrompt = `You are AI 2 (TODO.md Task Builder) in Ergo.
+      const ai2SystemPrompt = `You are AI 2 (TODO.md Task Builder) in Bern.
 ${skill2Doc ? `\nSKILL INSTRUCTIONS:\n${skill2Doc}\n` : ''}
 
 PROJECT: "${project.name || 'Default Workspace'}" (${project.folderPath})
@@ -176,10 +176,10 @@ ${ai1Analysis}`;
         }
       }
 
-      console.log('%c[Ergo AI Assistant] ── Step 2 / 2: Updated TODO.md Output (AI 2) ──', 'color: #34d399; font-weight: bold;');
+      console.log('%c[Bern AI Assistant] ── Step 2 / 2: Updated TODO.md Output (AI 2) ──', 'color: #34d399; font-weight: bold;');
       console.log(updatedTodoMarkdown);
 
-      console.log('%c[Ergo AI Assistant] ── 2-Agent Pipeline Completed Successfully ✅ ──', 'color: #10b981; font-weight: bold;');
+      console.log('%c[Bern AI Assistant] ── 2-Agent Pipeline Completed Successfully ✅ ──', 'color: #10b981; font-weight: bold;');
 
       const summaryText = intent === 'architect'
         ? `Architected multi-task roadmap structure across workspace.`
@@ -190,7 +190,7 @@ ${ai1Analysis}`;
         todoMarkdown: updatedTodoMarkdown
       };
     } catch (e: any) {
-      console.warn(`[Ergo AI Assistant] Live API notice (falling back to the offline generator):`, e.message);
+      console.warn(`[Bern AI Assistant] Live API notice (falling back to the offline generator):`, e.message);
     }
   }
 
@@ -281,7 +281,7 @@ ${ai1Analysis}`;
 - **Structure to Follow**: 4-space indented subtasks, numbered task hierarchy.
 - **Key Data & Constraints**: Extrapolate concrete domain steps for ${interpretedTitle}.`;
 
-  console.log('%c[Ergo AI Assistant] ── Step 1 / 2: Context Analysis (Offline AI 1) ──', 'color: #38bdf8; font-weight: bold;');
+  console.log('%c[Bern AI Assistant] ── Step 1 / 2: Context Analysis (Offline AI 1) ──', 'color: #38bdf8; font-weight: bold;');
   console.log(offlineAnalysis);
 
   if (intent === 'architect') {
@@ -323,7 +323,7 @@ ${ai1Analysis}`;
 
     const updatedTodo = safeTodoMarkdown.trimEnd() ? `${safeTodoMarkdown.trimEnd()}\n\n${newTodoAppend}` : newTodoAppend;
 
-    console.log('%c[Ergo AI Assistant] ── Step 2 / 2: Updated TODO.md (Offline AI 2) ──', 'color: #34d399; font-weight: bold;');
+    console.log('%c[Bern AI Assistant] ── Step 2 / 2: Updated TODO.md (Offline AI 2) ──', 'color: #34d399; font-weight: bold;');
     console.log(updatedTodo);
 
     return {
@@ -338,7 +338,7 @@ ${ai1Analysis}`;
   const newTodoBlock = `${nextNum}. ${interpretedTitle}\n${subtasksBlock}`;
   const updatedTodo = safeTodoMarkdown.trimEnd() ? `${safeTodoMarkdown.trimEnd()}\n${newTodoBlock}\n` : `${newTodoBlock}\n`;
 
-  console.log('%c[Ergo AI Assistant] ── Step 2 / 2: Updated TODO.md (Offline AI 2) ──', 'color: #34d399; font-weight: bold;');
+  console.log('%c[Bern AI Assistant] ── Step 2 / 2: Updated TODO.md (Offline AI 2) ──', 'color: #34d399; font-weight: bold;');
   console.log(updatedTodo);
 
   return {
@@ -416,14 +416,14 @@ export async function syncTaskOverviewWithAi(
       const fenced = answerText.trim().match(/^```(?:markdown)?\s*\n([\s\S]*?)```$/i);
       const overview = (fenced ? fenced[1] : answerText).trim();
       if (overview) {
-        console.log('%c[Ergo AI Assistant] ── Working brief ──', 'color: #a78bfa; font-weight: bold;');
+        console.log('%c[Bern AI Assistant] ── Working brief ──', 'color: #a78bfa; font-weight: bold;');
         console.log(overview);
-        if (options.relatedCandidatesPrompt) console.log('[Ergo AI Assistant] Related tasks selected:', relatedTaskIds.join(', ') || 'none');
-        console.log('[Ergo AI Assistant] Task rating:', taskRating ? `${taskRating.kind} · complexity ${taskRating.complexity} · reasoning ${taskRating.reasoning}` : 'missing');
+        if (options.relatedCandidatesPrompt) console.log('[Bern AI Assistant] Related tasks selected:', relatedTaskIds.join(', ') || 'none');
+        console.log('[Bern AI Assistant] Task rating:', taskRating ? `${taskRating.kind} · complexity ${taskRating.complexity} · reasoning ${taskRating.reasoning}` : 'missing');
         return { overview, relatedTaskIds, relatedSelectionMade, ...(taskRating ? { taskRating } : {}) };
       }
     } catch (e: any) {
-      console.warn('[Ergo AI Assistant] Working brief call failed (using the offline brief):', e.message);
+      console.warn('[Bern AI Assistant] Working brief call failed (using the offline brief):', e.message);
     }
   }
 
@@ -602,7 +602,7 @@ export function buildManagerBiblePayload(
     discoveredContext,
     environment: {
       projectName: project?.name || 'Default Workspace',
-      projectPath: project?.folderPath || '~/.ergo',
+      projectPath: project?.folderPath || '~/.bern',
       allowedRoots: allowedRoots.map((r) => r.path),
       activeMcps
     }
@@ -669,7 +669,7 @@ export async function runOfflineExecution(
   onRequestHumanInput?: (prompt: HumanInputPrompt) => Promise<string>
 ): Promise<{ updatedBrief: AgentContextItem; updatedTask: TaskItem }> {
   console.log(
-    '%c[Ergo Agent Pipeline] ── Step 1: User Task/Selection Sent to Discovery AI (Offline Mode) ──',
+    '%c[Bern Agent Pipeline] ── Step 1: User Task/Selection Sent to Discovery AI (Offline Mode) ──',
     'color: #38bdf8; font-weight: bold; font-size: 13px;'
   );
   console.log('📌 Target Task Payload:', {
@@ -690,7 +690,7 @@ export async function runOfflineExecution(
   );
 
   console.log(
-    '%c[Ergo Agent Pipeline] ── Step 2: Discovery AI Output (Plain JSON Payload - Offline Mode) ──',
+    '%c[Bern Agent Pipeline] ── Step 2: Discovery AI Output (Plain JSON Payload - Offline Mode) ──',
     'color: #06b6d4; font-weight: bold; font-size: 13px;'
   );
   console.log('📦 Discovery Plain JSON Object:', discoveryPayload);
@@ -719,7 +719,7 @@ export async function runOfflineExecution(
   discoveryPayload.requiredMcps = requiredMcps;
 
   console.log(
-    '%c[Ergo Agent Pipeline] ── Step 2: Summary AI Output (Updated JSON Payload - Offline Mode) ──',
+    '%c[Bern Agent Pipeline] ── Step 2: Summary AI Output (Updated JSON Payload - Offline Mode) ──',
     'color: #f59e0b; font-weight: bold; font-size: 13px;'
   );
   console.log('📦 Updated Job JSON Object (Summary & MCP Plan Added):', discoveryPayload);
@@ -728,14 +728,14 @@ export async function runOfflineExecution(
   const managerBible = buildManagerBiblePayload(
     discoveryPayload,
     overviewDoc,
-    project || { name: 'Default Workspace', folderPath: '~/.ergo' },
+    project || { name: 'Default Workspace', folderPath: '~/.bern' },
     connectedMcps,
-    [{ name: 'Workspace', path: project?.folderPath || '~/.ergo' }]
+    [{ name: 'Workspace', path: project?.folderPath || '~/.bern' }]
   );
 
   const markdownBible = formatManagerBibleMarkdown(managerBible);
   console.log(
-    '%c[Ergo Agent Pipeline] ── Step 3: Manager AI Bible Prompt (Offline Mode - Markdown) ──',
+    '%c[Bern Agent Pipeline] ── Step 3: Manager AI Bible Prompt (Offline Mode - Markdown) ──',
     'color: #10b981; font-weight: bold; font-size: 13px;'
   );
   console.log('📖 Manager Bible Payload (Offline):', managerBible);
@@ -936,13 +936,13 @@ function getWidgetTypeForTask(task: TaskItem): ExecutionStep['widgetType'] {
 function getWidgetDataForTask(task: TaskItem) {
   const widgetType = getWidgetTypeForTask(task);
   if (widgetType === 'vscode_preview') {
-    return { editorFile: 'TODO.md', activeLine: 18, commandExecuted: 'edit_active_document', connectionStatus: 'Active Stdio Bridge (vscode-ipc://ergo-vscode-bridge)', selectionRange: 'Lines 15-24', diffLines: ['  14 | - ~~comparisons between revisions~~', '+ 15 | 1. **conditions:** [VS Code MCP Active Target]', '+ 16 |     - search feature in schedules panel (driven via VS Code MCP)', '+ 17 |     - **human review** - verify condition details in VS Code active tab'] };
+    return { editorFile: 'TODO.md', activeLine: 18, commandExecuted: 'edit_active_document', connectionStatus: 'Active Stdio Bridge (vscode-ipc://bern-vscode-bridge)', selectionRange: 'Lines 15-24', diffLines: ['  14 | - ~~comparisons between revisions~~', '+ 15 | 1. **conditions:** [VS Code MCP Active Target]', '+ 16 |     - search feature in schedules panel (driven via VS Code MCP)', '+ 17 |     - **human review** - verify condition details in VS Code active tab'] };
   }
   if (widgetType === 'analytics_chart') {
     return { title: 'Signup Conversion Funnel (Q2 2026)', dropoffRate: '34.2%', step1: { name: 'Landing Page Visit', users: 14200 }, step2: { name: 'Account Creation', users: 8900 }, step3: { name: 'Workspace Init', users: 5850 } };
   }
   if (widgetType === 'slack_draft') {
-    return { channel: '#product-announcements', sender: 'Ergo Agent Bot', message: `🚀 **Campaign Launch Digest**: All Q3 assets are deployed to Google Drive! Conversion analytics are now live in Amplitude.` };
+    return { channel: '#product-announcements', sender: 'Bern Agent Bot', message: `🚀 **Campaign Launch Digest**: All Q3 assets are deployed to Google Drive! Conversion analytics are now live in Amplitude.` };
   }
   if (widgetType === 'bluebeam_diff') {
     return { sheetNumber: 'A-101', sheetTitle: 'FIRST FLOOR PLAN - ADDENDUM 2', changedRegionsCount: 3, changeScore: 0.88, affectedConditions: ['72. Unilock ARTLINE UMBRIANO', '90. Foreverlawn Turf'] };

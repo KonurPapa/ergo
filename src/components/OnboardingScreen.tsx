@@ -138,13 +138,13 @@ const STEPS = ['Desktop helper', 'AI account', 'Local model'] as const;
 function installerExpectation(platform?: string): string {
   switch (platform) {
     case 'macOS':
-      return 'Open the downloaded .dmg, drag Ergo Desktop Helper into Applications, then open it once. It runs quietly in your menu bar without opening another window.';
+      return 'Open the downloaded .dmg, drag Bern Desktop Helper into Applications, then open it once. It runs quietly in your menu bar without opening another window.';
     case 'Windows':
-      return 'Run the downloaded .exe installer once. It adds a small Ergo icon to your system tray and starts automatically in the background.';
+      return 'Run the downloaded .exe installer once. It adds a small Bern icon to your system tray and starts automatically in the background.';
     case 'Linux':
-      return 'Make the .AppImage executable (Properties → Permissions → Allow executing) and open it once. Look for the small Ergo icon in your tray.';
+      return 'Make the .AppImage executable (Properties → Permissions → Allow executing) and open it once. Look for the small Bern icon in your tray.';
     default:
-      return 'Install and open Ergo Desktop Helper once. It runs quietly in the background without opening a separate window.';
+      return 'Install and open Bern Desktop Helper once. It runs quietly in the background without opening a separate window.';
   }
 }
 
@@ -255,7 +255,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     }
     setIsCheckingAuth(true);
     try {
-      const isExplicitlyDisconnected = getPref(`ergo_disconnected_${provider}`) === 'true';
+      const isExplicitlyDisconnected = getPref(`bern_disconnected_${provider}`) === 'true';
       const status = await fetchCliAuthStatus(cliName);
       if (isExplicitlyDisconnected) {
         setAuthStatus({
@@ -316,7 +316,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     const res = await bridgeClient.checkConnection(targetUrl);
     setIsTestingBridge(false);
     if (!res.success) {
-      setBridgeConnectError(res.error || 'Ergo couldn’t reach Ergo Desktop Helper on this computer.');
+      setBridgeConnectError(res.error || 'Bern couldn’t reach Bern Desktop Helper on this computer.');
     } else {
       setBridgeConnectError(null);
     }
@@ -329,7 +329,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     }
 
     try {
-      removePref(`ergo_disconnected_${provider}`);
+      removePref(`bern_disconnected_${provider}`);
     } catch { }
 
     setIsConnectingSubscription(true);
@@ -361,7 +361,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         setAuthStatus(refreshed);
 
         if (!refreshed.isInstalled && !res.success) {
-          setLoginError(res.error || `Ergo couldn’t install ${currentProvider.packageName} automatically. You can switch to an API key above.`);
+          setLoginError(res.error || `Bern couldn’t install ${currentProvider.packageName} automatically. You can switch to an API key above.`);
           setIsConnectingSubscription(false);
           return;
         }
@@ -482,7 +482,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         navigateTo(2);
       }
     } catch (err: any) {
-      setKeyValidationError(err.message || 'Ergo couldn’t reach the provider to verify the key.');
+      setKeyValidationError(err.message || 'Bern couldn’t reach the provider to verify the key.');
     } finally {
       setIsValidatingKey(false);
     }
@@ -509,7 +509,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         <header className="eg-onb-top">
           <span className="eg-onb-brand">
             <span className="eg-brand-mark" aria-hidden="true">E</span>
-            Ergo
+            Bern
           </span>
           <button type="button" className="eg-btn eg-btn-ghost" onClick={onClose}>
             Set up later
@@ -520,7 +520,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <div className="eg-onb-eyebrow">Browser mode · Mobile</div>
             <h1 className="eg-onb-title">Start in browser mode</h1>
             <p className="eg-onb-lede">
-              Phones and tablets run Ergo directly in your browser. Desktop Helper and local AI downloads are skipped automatically to protect memory and battery.
+              Phones and tablets run Bern directly in your browser. Desktop Helper and local AI downloads are skipped automatically to protect memory and battery.
             </p>
             <div className="eg-onb-body">
               <div className="eg-onb-spec-card">
@@ -603,7 +603,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     }
   })();
   const appFolder = bridgeStatus.appDir || '';
-  const launchCmd = appFolder ? `cd "${appFolder}" && npm run dev` : `ergo-bridge start --port ${bridgePort}`;
+  const launchCmd = appFolder ? `cd "${appFolder}" && npm run dev` : `bern-bridge start --port ${bridgePort}`;
 
   // Step 2: Hardware specs & local tier helpers
   const specs = localModel.hardware?.specs;
@@ -648,7 +648,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       <header className="eg-onb-top">
         <span className="eg-onb-brand">
           <span className="eg-brand-mark" aria-hidden="true">E</span>
-          Ergo
+          Bern
         </span>
         <button type="button" className="eg-btn eg-btn-ghost" id="skipall" onClick={onClose}>
           Set up later
@@ -687,9 +687,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             {step === 0 && (
               <>
                 <div className="eg-onb-eyebrow">Step 1 of 3</div>
-                <h1 className="eg-onb-title">Connect Ergo Desktop Helper</h1>
+                <h1 className="eg-onb-title">Connect Bern Desktop Helper</h1>
                 <p className="eg-onb-lede">
-                  The Desktop Helper runs in the background on your computer so Ergo can use folders you give it access to.
+                  The Desktop Helper runs in the background on your computer so Bern can use folders you give it access to.
                 </p>
 
                 <div className="eg-onb-body">
@@ -723,7 +723,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     <Banner
                       tone="warning"
                       title="Safari blocks local desktop connections"
-                      text="Safari stops websites from talking to apps running on your Mac, so Ergo Desktop Helper cannot connect from this window. Open this page in Chrome, Edge, or Firefox to use the app."
+                      text="Safari stops websites from talking to apps running on your Mac, so Bern Desktop Helper cannot connect from this window. Open this page in Chrome, Edge, or Firefox to use the app."
                     />
                   )}
 
@@ -755,7 +755,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     <div style={{ flex: 1 }}>
                       {isBridgeOk ? (
                         <>
-                          <div className="eg-onb-status-title">Ergo Desktop Helper is connected</div>
+                          <div className="eg-onb-status-title">Bern Desktop Helper is connected</div>
                           {/* <div className="eg-onb-status-text">
                             Ready on <code>localhost:{bridgePort}</code>
                           </div> */}
@@ -767,7 +767,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         <>
                           <div className="eg-onb-status-title">Click Allow in your browser prompt</div>
                           <div className="eg-onb-status-text">
-                            Ergo Desktop Helper answered. Choose <strong>Allow</strong> when your browser asks to access apps on this device.
+                            Bern Desktop Helper answered. Choose <strong>Allow</strong> when your browser asks to access apps on this device.
                           </div>
                         </>
                       ) : isPermBlocked ? (
@@ -777,7 +777,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         </>
                       ) : (
                         <>
-                          <div className="eg-onb-status-title">Waiting for Ergo Desktop Helper…</div>
+                          <div className="eg-onb-status-title">Waiting for Bern Desktop Helper…</div>
                           <div className="eg-onb-status-text">
                             {bridgeDownload ? (
                               <>
@@ -793,7 +793,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                               </>
                             ) : (
                               <a href={BRIDGE_LAUNCH_URL} style={{ color: 'var(--accent-text)', textDecoration: 'none', fontWeight: 500 }}>
-                                Open Ergo Desktop Helper
+                                Open Bern Desktop Helper
                               </a>
                             )}
                           </div>
@@ -839,7 +839,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       <div className={`eg-onb-guide-step ${activeGuideStep === 2 ? 'is-active' : activeGuideStep > 2 ? 'is-done' : ''}`}>
                         <span className="eg-onb-guide-num">{activeGuideStep > 2 ? '✓' : '2'}</span>
                         <div style={{ flex: 1 }}>
-                          <div className="eg-onb-guide-title">Spot the Ergo icon in your {bridgeDownload?.platform === 'macOS' ? 'menu bar' : 'system tray'}</div>
+                          <div className="eg-onb-guide-title">Spot the Bern icon in your {bridgeDownload?.platform === 'macOS' ? 'menu bar' : 'system tray'}</div>
                           <div className="eg-onb-guide-desc">No separate app window opens. Look for the small square E icon near your clock.</div>
                           <div className="eg-onb-guide-visual" aria-hidden="true">
                             <span>{bridgeDownload?.platform === 'macOS' ? 'Menu bar' : 'System tray'}</span>
@@ -885,14 +885,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       onClick={() => setShowAccessDetails((prev) => !prev)}
                     >
                       {showAccessDetails ? <ChevronDown size={14} strokeWidth={1.75} /> : <ChevronRight size={14} strokeWidth={1.75} />}
-                      What can Ergo Desktop Helper access?
+                      What can Bern Desktop Helper access?
                     </button>
 
                     {showAccessDetails && (
                       <div className="eg-onb-facts">
                         <div>
                           <Folder size={14} strokeWidth={1.75} />
-                          <span>Only folders you explicitly add to a project, plus Ergo settings in <code>~/.ergo</code>.</span>
+                          <span>Only folders you explicitly add to a project, plus Bern settings in <code>~/.bern</code>.</span>
                         </div>
                         <div>
                           <Shield size={14} strokeWidth={1.75} />
@@ -1094,7 +1094,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         <div>
                           <Shield size={14} strokeWidth={1.75} />
                           <span>
-                            Sign in on {currentProvider.name}'s site using your existing subscription — no extra API billing, and Ergo never sees your credentials.
+                            Sign in on {currentProvider.name}'s site using your existing subscription — no extra API billing, and Bern never sees your credentials.
                           </span>
                         </div>
                         {isCheckingAuth && (
@@ -1145,7 +1145,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                                 defaultHeight={220}
                                 minHeight={150}
                                 maxHeight={400}
-                                storageKey="ergo_terminal_height_onboarding"
+                                storageKey="bern_terminal_height_onboarding"
                                 style={{
                                   border: '1px solid var(--line)',
                                   borderRadius: 'var(--radius-md)',
@@ -1204,7 +1204,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   {chosenTier === 0 ? 'Skip local AI helper download' : 'Choose your local AI helper model'}
                 </h1>
                 <p className="eg-onb-lede">
-                  Ergo matched your device specs to a local AI helper, for handling quick background tasks like file-searches or autocomplete. Main task work always stays on your AI account.
+                  Bern matched your device specs to a local AI helper, for handling quick background tasks like file-searches or autocomplete. Main task work always stays on your AI account.
                 </p>
 
                 <div className="eg-onb-body">
@@ -1355,7 +1355,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     <div>
                       <HardDrive size={14} strokeWidth={1.75} />
                       <span>
-                        Saved in <code>~/.ergo/local-model</code> · no admin rights needed · remove anytime in Settings
+                        Saved in <code>~/.bern/local-model</code> · no admin rights needed · remove anytime in Settings
                       </span>
                     </div>
                     {ollamaModels.length > 0 && (
@@ -1500,7 +1500,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       </main>
 
       <footer className="eg-onb-note">
-        Everything stays on this computer, in <code>~/.ergo</code>. You can change any of this later in Settings.
+        Everything stays on this computer, in <code>~/.bern</code>. You can change any of this later in Settings.
       </footer>
     </div>
   );

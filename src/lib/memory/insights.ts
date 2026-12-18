@@ -1,5 +1,5 @@
 /**
- * Learned rules — what the user's feedback on runs teaches Ergo about how they want work done in a project.
+ * Learned rules — what the user's feedback on runs teaches Bern about how they want work done in a project.
  *
  * Write: every message the user sends a run through the prompt box (steeringLog) goes to the small cloud model with the
  * project's current rule list. It answers with changes (add / update / delete / confirm), which the bridge applies to
@@ -61,7 +61,7 @@ export async function applyInsightOps(projectId: string, ops: InsightOp[], sourc
     try {
       l(projectId, result.insights);
     } catch (err) {
-      console.warn('[Ergo rules] listener failed:', err);
+      console.warn('[Bern rules] listener failed:', err);
     }
   }
   return result;
@@ -96,7 +96,7 @@ export function describeProjectRules(insights: ProjectInsight[] | undefined): st
 
 // ─── Distilling feedback into rules ──────────────────────────────────────────
 
-/** The prompt tested in docs/wip/evals/insights (ERGO_SYSTEM), with the run context Ergo has. */
+/** The prompt tested in docs/wip/evals/insights (BERN_SYSTEM), with the run context Bern has. */
 export const DISTILL_SYSTEM = `You maintain a short list of durable lessons about how the user wants work done in ONE software project. An AI agent is working on (or just finished) a task and the user sent the message below. Decide whether it reveals a lasting requirement, convention or preference that should change how FUTURE tasks in this project are done.
 
 Save only what still applies to other tasks: tooling and commands, code conventions, architecture rules, where things live, things never to do, workflow rules (verification, git), product rules (locale, copy style).
@@ -198,7 +198,7 @@ export async function distillFeedback(fb: FeedbackContext, aiConfig: AIProviderC
     const result = await applyInsightOps(fb.projectId, ops, { origin: 'learned', taskId: fb.taskId, taskTitle: fb.taskTitle, ...(fb.runId ? { runId: fb.runId } : {}) });
     return result.changes.length > 0 ? result : null;
   } catch (err) {
-    console.warn('[Ergo rules] Learning from feedback failed:', err instanceof Error ? err.message : err);
+    console.warn('[Bern rules] Learning from feedback failed:', err instanceof Error ? err.message : err);
     return null;
   } finally {
     cancel();
@@ -226,7 +226,7 @@ export function startInsightCapture(opts: {
     const next = prev.then(async () => {
       const result = await distillFeedback(fb, opts.getAiConfig());
       if (!result) return;
-      console.log(`[Ergo rules] Learned from "${message.text.slice(0, 80)}": ${result.changes.map((c) => `${c.kind} "${c.insight.text}"`).join('; ')}`);
+      console.log(`[Bern rules] Learned from "${message.text.slice(0, 80)}": ${result.changes.map((c) => `${c.kind} "${c.insight.text}"`).join('; ')}`);
       opts.onLearned(ctx.projectId, result, message);
     });
     const settled = next.catch(() => {});

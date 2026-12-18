@@ -63,7 +63,7 @@ async function testHtmlDeliverable(
       try {
         const data = event.data;
         if (data && data.sessionId === sessionId) {
-          if (data.type === '__ERGO_SMOKE_ERROR__') {
+          if (data.type === '__BERN_SMOKE_ERROR__') {
             caughtErrors.push({
               file: filePath,
               message: String(data.message || 'Unknown startup error'),
@@ -115,7 +115,7 @@ async function testHtmlDeliverable(
         var msg = (err && err.message) || String(err);
         var stack = (err && err.stack) || '';
         window.parent.postMessage({
-          type: '__ERGO_SMOKE_ERROR__',
+          type: '__BERN_SMOKE_ERROR__',
           sessionId: sessionId,
           message: msg,
           stack: stack
@@ -131,7 +131,7 @@ async function testHtmlDeliverable(
     var msg = e.message || (e.error && e.error.message) || String(e.error || e);
     var stack = e.error && e.error.stack ? e.error.stack : '';
     window.parent.postMessage({
-      type: '__ERGO_SMOKE_ERROR__',
+      type: '__BERN_SMOKE_ERROR__',
       sessionId: sessionId,
       message: msg,
       line: e.lineno,
@@ -145,7 +145,7 @@ async function testHtmlDeliverable(
     var msg = 'Unhandled Promise Rejection: ' + (reason.message || String(reason));
     var stack = reason.stack || '';
     window.parent.postMessage({
-      type: '__ERGO_SMOKE_ERROR__',
+      type: '__BERN_SMOKE_ERROR__',
       sessionId: sessionId,
       message: msg,
       stack: stack
@@ -161,7 +161,7 @@ async function testHtmlDeliverable(
       return String(a);
     }).join(' ');
     window.parent.postMessage({
-      type: '__ERGO_SMOKE_ERROR__',
+      type: '__BERN_SMOKE_ERROR__',
       sessionId: sessionId,
       message: 'console.error: ' + msg
     }, '*');

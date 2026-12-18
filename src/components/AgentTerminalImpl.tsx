@@ -88,7 +88,7 @@ export const AgentTerminalImpl: React.FC<AgentTerminalProps> = ({
       try {
         wsRef.current.send(JSON.stringify(obj));
       } catch (err) {
-        console.warn('[Ergo Terminal] Send error:', err);
+        console.warn('[Bern Terminal] Send error:', err);
       }
     }
   }, []);
@@ -166,7 +166,7 @@ export const AgentTerminalImpl: React.FC<AgentTerminalProps> = ({
             rows,
           }));
         } catch (err) {
-          console.error('[Ergo Terminal] Attach send error:', err);
+          console.error('[Bern Terminal] Attach send error:', err);
         }
         return;
       }
@@ -187,7 +187,7 @@ export const AgentTerminalImpl: React.FC<AgentTerminalProps> = ({
           attachOnly: !mayLaunch,
         }));
       } catch (err) {
-        console.error('[Ergo Terminal] Spawn send error:', err);
+        console.error('[Bern Terminal] Spawn send error:', err);
       }
     });
 
@@ -212,7 +212,7 @@ export const AgentTerminalImpl: React.FC<AgentTerminalProps> = ({
         term.writeln(`\r\n\x1b[2m─── Process exited with code ${msg.code} ───\x1b[0m`);
         onExitRef.current?.(msg.code);
       } else if (msg.type === 'error') {
-        term.writeln(`\r\n\x1b[31m[Ergo PTY error] ${msg.message}\x1b[0m`);
+        term.writeln(`\r\n\x1b[31m[Bern PTY error] ${msg.message}\x1b[0m`);
         onErrorRef.current?.(msg.message);
       }
       // 'prompt' / 'auto-approved' notices are for the Notes view; the raw terminal already shows the prompt itself.
@@ -220,7 +220,7 @@ export const AgentTerminalImpl: React.FC<AgentTerminalProps> = ({
 
     ws.addEventListener('error', () => {
       if (isDisposed) return;
-      term.writeln(`\r\n\x1b[31m[Ergo] Could not connect to PTY backend. Is the dev server running?\x1b[0m`);
+      term.writeln(`\r\n\x1b[31m[Bern] Could not connect to PTY backend. Is the dev server running?\x1b[0m`);
       onErrorRef.current?.('WebSocket connection failed');
     });
 

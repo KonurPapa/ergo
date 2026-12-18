@@ -18,7 +18,7 @@ export function useAutosave(options: UseAutosaveOptions = {}) {
   const { defaultDelaySec = 5, onSaved, onError } = options;
 
   // Delay setting in seconds
-  // Saved in the user's config/settings.json by App (which restores them on load); Ergo's defaults until then.
+  // Saved in the user's config/settings.json by App (which restores them on load); Bern's defaults until then.
   const [delaySec, setDelaySecState] = useState<number>(defaultDelaySec);
   const [isEnabled, setIsEnabledState] = useState<boolean>(true);
 

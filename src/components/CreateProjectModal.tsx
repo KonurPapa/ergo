@@ -27,7 +27,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   isOpen,
   onClose,
   onCreateProject,
-  storageDirectory = '.ergo',
+  storageDirectory = '.bern',
   existingProjects = []
 }) => {
   const [name, setName] = useState('');
@@ -64,7 +64,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     : storageDirectory.startsWith('/')
       ? storageDirectory.replace(/^\/+/, '')
       : storageDirectory;
-  const mountPoint = `${normalizedStorage || '.ergo'}/projects`;
+  const mountPoint = `${normalizedStorage || '.bern'}/projects`;
   const mountPrefix = `${mountPoint}/`;
 
   const displayFolderPath = currentSlug;
@@ -165,7 +165,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         }
       }
     } catch (err: any) {
-      setDuplicateError(`Ergo couldn’t read that folder (${err?.message}).`);
+      setDuplicateError(`Bern couldn’t read that folder (${err?.message}).`);
       setDuplicatedSource(null);
     }
 
@@ -247,7 +247,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         if (!isFolderTouched) setFolderName(createSlug(lanes[0].title));
       }
     } catch (err: any) {
-      setImportError(`Ergo couldn’t read those files (${err?.message || err}).`);
+      setImportError(`Bern couldn’t read those files (${err?.message || err}).`);
     }
   };
 

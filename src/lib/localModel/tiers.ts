@@ -230,9 +230,9 @@ export function detectBrowserDeviceHint(): BrowserDeviceHint {
 
   let reason: string | null = null;
   if (isMobile) {
-    reason = 'Phones and tablets run Ergo in browser mode without installing a desktop helper or local AI download.';
+    reason = 'Phones and tablets run Bern in browser mode without installing a desktop helper or local AI download.';
   } else if (deviceMemoryGb !== null && deviceMemoryGb < 8) {
-    reason = `Browser reports ~${deviceMemoryGb} GB memory; Ergo will skip heavy local downloads by default.`;
+    reason = `Browser reports ~${deviceMemoryGb} GB memory; Bern will skip heavy local downloads by default.`;
   }
 
   return { isMobile, isSafari, deviceMemoryGb, cpuCores, reason };

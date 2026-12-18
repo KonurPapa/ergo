@@ -1,6 +1,6 @@
 /**
- * Ergo design-system primitives (eg- classes in src/styles/ergo.css).
- * Ported from public/design/ergo-design/components/bundle.js; see each component's README there.
+ * Bern design-system primitives (eg- classes in src/styles/bern.css).
+ * Ported from public/design/bern-design/components/bundle.js; see each component's README there.
  */
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';

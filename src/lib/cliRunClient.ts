@@ -1,5 +1,5 @@
 /**
- * Client for the bridge's CLI-agent session API (bridge/plugins.ts, ergo-pty plugin).
+ * Client for the bridge's CLI-agent session API (bridge/plugins.ts, bern-pty plugin).
  *
  * App owns the lifecycle of every agent PTY (manager, workers, verifier): it launches them over REST, and terminal
  * views only attach. The bridge watches each session's rendered screen and signal files and reports
@@ -13,7 +13,7 @@ import type { AgentSessionRole, CliDetectedPrompt, PermissionLevel } from '../ty
 export interface SpawnAgentRequest {
   sessionId: string;
   taskId: string | number;
-  /** Ergo project the run belongs to: scopes the agent's ergo-memory tools and the run notes the bridge ingests. */
+  /** Bern project the run belongs to: scopes the agent's bern-memory tools and the run notes the bridge ingests. */
   projectId?: string;
   runId: string;
   role: AgentSessionRole;
@@ -27,7 +27,7 @@ export interface SpawnAgentRequest {
   spawnId: string;
   cols?: number;
   rows?: number;
-  /** List Ergo's workspace tools on the agent's ergo-memory server (claude, codex; bridge protocol 4). */
+  /** List Bern's workspace tools on the agent's bern-memory server (claude, codex; bridge protocol 4). */
   workspaceTools?: boolean;
   /** Kept with the agent's saved terminal (bridge protocol 7), which is only shown again under a task of this title. */
   taskTitle?: string;
@@ -39,7 +39,7 @@ export interface SpawnAgentResponse {
   sessionId?: string;
   /** cwd the process actually runs in (the bridge falls back when the requested one is missing). */
   cwd?: string;
-  /** Absolute path of `<cwd>/.ergo/runs/<runId>`. */
+  /** Absolute path of `<cwd>/.bern/runs/<runId>`. */
   runDir?: string;
 }
 
@@ -71,7 +71,7 @@ export type CliAgentEvent =
   | ({
       type: 'signal';
       signal: AgentSignalKind;
-      /** Path relative to the session cwd, e.g. ".ergo/runs/<runId>/completion.md". */
+      /** Path relative to the session cwd, e.g. ".bern/runs/<runId>/completion.md". */
       file: string;
       content: string;
       /** File mtime (ms) — together with sessionId + signal it identifies one signal occurrence. */
@@ -79,7 +79,7 @@ export type CliAgentEvent =
       verdict?: 'PASS' | 'FAIL';
     } & CliAgentEventBase)
   | ({ type: 'exit'; code: number } & CliAgentEventBase)
-  /** The agent called one of Ergo's workspace tools (protocol 4): the app that owns the run claims and runs it. */
+  /** The agent called one of Bern's workspace tools (protocol 4): the app that owns the run claims and runs it. */
   | ({ type: 'workspace-call'; callId: string; tool: string; args: Record<string, unknown> } & CliAgentEventBase)
   | ({ type: 'policy'; permissionLevel: PermissionLevel; applied: PolicyApplied; detail?: string; /** Outcome of a switch that was queued behind an open prompt. */ deferred?: boolean } & CliAgentEventBase);
 
@@ -137,7 +137,7 @@ async function postJson<T>(endpoint: string, body: unknown): Promise<T | null> {
     });
     return (await res.json().catch(() => null)) as T | null;
   } catch (err) {
-    console.warn(`[Ergo CLI runs] ${endpoint} failed:`, err);
+    console.warn(`[Bern CLI runs] ${endpoint} failed:`, err);
     return null;
   }
 }
@@ -194,7 +194,7 @@ export async function deleteSavedTerminals(projectId: string, taskIds: Array<str
   await postJson('/api/pty/history/delete', { projectId, taskIds: taskIds.map(String), titles });
 }
 
-/** Claims a relayed workspace-tool call; false when another Ergo window took it (or it timed out). */
+/** Claims a relayed workspace-tool call; false when another Bern window took it (or it timed out). */
 export async function claimWorkspaceCall(callId: string): Promise<boolean> {
   const r = await postJson<{ success: boolean }>('/api/pty/workspace-claim', { callId });
   return Boolean(r?.success);
@@ -212,7 +212,7 @@ export async function sendAgentInput(sessionId: string, data: string): Promise<b
 }
 
 /**
- * Type an Ergo hand-off (worker results, verifier findings) into an agent's terminal. Flagged as a hand-off so the
+ * Type an Bern hand-off (worker results, verifier findings) into an agent's terminal. Flagged as a hand-off so the
  * bridge can refuse it while an approval / question menu is on screen (its digits, letters or Enter would answer
  * it); 'prompt-open' means it was refused for that reason and should be retried once the prompt clears.
  */
@@ -312,7 +312,7 @@ export function subscribeAgentEvents(onEvent: (ev: CliAgentEvent) => void, onRec
         } catch {}
       };
     } catch (err) {
-      console.warn('[Ergo CLI runs] Could not open agent event stream:', err);
+      console.warn('[Bern CLI runs] Could not open agent event stream:', err);
     }
   };
   open();
@@ -374,5 +374,5 @@ export function parseAgentSessionId(sessionId: string): { projectKey: string | n
 
 /** Run-dir path relative to the agent's cwd (what prompts tell the agent to write into). */
 export function runDirRel(runId: string): string {
-  return `.ergo/runs/${runId}`;
+  return `.bern/runs/${runId}`;
 }

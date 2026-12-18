@@ -92,7 +92,7 @@ const MAX_POLL_FAILURES = 3;
 
 /** Used only until the helper reports exact sizes (linux-x64 b13002 runtime + Light 0.5B GGUF). */
 const FALLBACK_SIZES = { runtimeBytes: 23_788_288, modelBytes: 491_400_064 };
-const DEFAULT_INSTALL_DIR = '~/.ergo/local-model';
+const DEFAULT_INSTALL_DIR = '~/.bern/local-model';
 
 const STATES: ReadonlySet<string> = new Set(['not_installed', 'installing', 'installed', 'starting', 'ready', 'error']);
 const PHASES: ReadonlySet<string> = new Set(['runtime', 'model', 'verifying', 'extracting']);
@@ -303,9 +303,9 @@ export function useLocalModelInstall(opts: { enabled: boolean; onInstalled?: () 
     let err: string | null = null;
     try {
       const res: unknown = await installLocalModel(tier);
-      err = actionResultError(res, "Ergo Desktop Helper didn't accept the install request.");
+      err = actionResultError(res, "Bern Desktop Helper didn't accept the install request.");
     } catch (e) {
-      err = errorMessage(e, "Ergo Desktop Helper didn't accept the install request.");
+      err = errorMessage(e, "Bern Desktop Helper didn't accept the install request.");
     }
     const next = await fetchStatus();
     if (!mountedRef.current) return;
@@ -458,8 +458,8 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
     if (unreachable && !status) {
       return (
         <>
-          <Notice tone="warn" title="Can't reach Ergo Desktop Helper">
-            The model is installed through Ergo Desktop Helper on your computer, and it isn't responding right now.
+          <Notice tone="warn" title="Can't reach Bern Desktop Helper">
+            The model is installed through Bern Desktop Helper on your computer, and it isn't responding right now.
             You can connect it in the next step and install the model later from Settings.
           </Notice>
           <div className="lm-actions">
@@ -513,12 +513,12 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
             {mode !== 'local'
               ? 'The model is on this computer and ready to use.'
               : running || status.state === 'starting'
-                ? 'Ergo will use it for background decisions and autocomplete. You can remove it in Settings.'
-                : 'It starts automatically when Ergo needs it. You can remove it in Settings.'}
+                ? 'Bern will use it for background decisions and autocomplete. You can remove it in Settings.'
+                : 'It starts automatically when Bern needs it. You can remove it in Settings.'}
           </Notice>
           {mode !== 'local' && (
             <div className="lm-actions">
-              <span className="lm-inline-note">Ergo is set to use {cloudLabel} for these jobs right now.</span>
+              <span className="lm-inline-note">Bern is set to use {cloudLabel} for these jobs right now.</span>
               <button type="button" className="lm-btn lm-btn-secondary" onClick={onUseLocal}>
                 <Cpu size={14} />
                 <span>Use the local model</span>
@@ -573,7 +573,7 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
           </button>
         </div>
         <p className="lm-footnote">
-          {mode === 'cloud' ? `Ergo uses ${cloudLabel} for now. ` : 'Nothing is downloaded if you skip. '}
+          {mode === 'cloud' ? `Bern uses ${cloudLabel} for now. ` : 'Nothing is downloaded if you skip. '}
           You can install it later in Settings.
         </p>
       </>
@@ -602,7 +602,7 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
 
       <div className="lm-card">
         <p className="lm-lead">
-          Ergo can run <strong>{activeTierSpec.modelName}</strong> privately on this computer for inline autocomplete and
+          Bern can run <strong>{activeTierSpec.modelName}</strong> privately on this computer for inline autocomplete and
           quick pre-run decisions. For full offline task execution without a cloud account, connect a{' '}
           <strong>7B+ Ollama</strong> model (7B for Solo mode, 14B+ for Multi-Agent mode).
         </p>
@@ -620,7 +620,7 @@ export const LocalModelOnboardingStep: React.FC<LocalModelOnboardingStepProps> =
           <li className="lm-fact">
             <HardDrive size={15} className="lm-fact-icon" aria-hidden="true" />
             <div>
-              <div className="lm-fact-title">Stays in Ergo's folder</div>
+              <div className="lm-fact-title">Stays in Bern's folder</div>
               <div className="lm-fact-detail lm-mono" title={installDirOf(status)}>
                 {installDirOf(status)}
               </div>
@@ -726,7 +726,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
   const handleUninstall = async () => {
     const ok = await askConfirm({
       title: 'Remove the local model?',
-      text: `This deletes about ${formatMB(total, 0)} from ${installDirOf(status)}. Ergo will use ${cloudLabel} for these jobs instead. You can install it again anytime.`,
+      text: `This deletes about ${formatMB(total, 0)} from ${installDirOf(status)}. Bern will use ${cloudLabel} for these jobs instead. You can install it again anytime.`,
       confirmLabel: 'Remove model',
       danger: true,
     });
@@ -753,7 +753,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
       return (
         <div className="lm-status-row">
           <span className="lm-status-text">
-            Ergo Desktop Helper isn't responding, so the model can't be checked or installed right now.
+            Bern Desktop Helper isn't responding, so the model can't be checked or installed right now.
           </span>
           <button type="button" className="btn btn-secondary lm-settings-btn" onClick={() => void controller.refresh()}>
             <RefreshCw size={12} />
@@ -766,7 +766,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
       return (
         <div className="lm-status-row">
           <span className="lm-status-text">
-            Not available for this operating system or processor yet. Ergo uses {cloudLabel} instead.
+            Not available for this operating system or processor yet. Bern uses {cloudLabel} instead.
           </span>
         </div>
       );
@@ -810,7 +810,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
       return (
         <>
           <Notice tone="error" title="The local model isn't working">
-            {status.error || 'Something went wrong.'} Ergo uses {cloudLabel} until this is fixed.
+            {status.error || 'Something went wrong.'} Bern uses {cloudLabel} until this is fixed.
           </Notice>
           <div className="lm-actions">
             <button
@@ -839,7 +839,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
     return (
       <div className="lm-status-row">
         <span className="lm-status-text">
-          Not installed · {formatMB(total, 0)} download, stored in Ergo's folder. No admin rights needed.
+          Not installed · {formatMB(total, 0)} download, stored in Bern's folder. No admin rights needed.
         </span>
         <button
           type="button"
@@ -921,9 +921,9 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
           let below: React.ReactNode = null;
           if (!checked) help = 'Checking…';
           else if (!status) {
-            help = "Ergo Desktop Helper isn't responding, so the model can't be checked or installed right now.";
+            help = "Bern Desktop Helper isn't responding, so the model can't be checked or installed right now.";
             action = <Button size="sm" icon={RefreshCw} onClick={() => void controller.refresh()}>Check again</Button>;
-          } else if (unsupported) help = `Not available for this system yet. Ergo uses ${cloudLabel} instead.`;
+          } else if (unsupported) help = `Not available for this system yet. Bern uses ${cloudLabel} instead.`;
           else if (status.state === 'installing') {
             below = <LocalModelProgress status={status} onCancel={() => void handleCancel()} cancelling={busy === 'cancel'} compact />;
           } else if (installed) {
@@ -951,7 +951,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
               <Banner
                 tone="danger"
                 title="The local model isn't working"
-                text={`${status.error || 'Something went wrong.'} Ergo uses ${cloudLabel} until this is fixed.`}
+                text={`${status.error || 'Something went wrong.'} Bern uses ${cloudLabel} until this is fixed.`}
                 actions={
                   <>
                     <Button size="sm" icon={RefreshCw} onClick={() => void controller.install(selectedTier)} disabled={busy !== null}>Try again</Button>
@@ -961,7 +961,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
               />
             );
           } else {
-            help = `Not installed · ${formatMB(chosenSpec.sizeBytes + status.sizes.runtimeBytes, 0)} download, stored in Ergo's folder. No admin rights needed.`;
+            help = `Not installed · ${formatMB(chosenSpec.sizeBytes + status.sizes.runtimeBytes, 0)} download, stored in Bern's folder. No admin rights needed.`;
             action = (
               <Button size="sm" icon={Download} onClick={() => void controller.install(selectedTier)} disabled={busy !== null}>
                 {busy === 'install' ? 'Starting…' : `Install ${chosenSpec.shortLabel}`}
@@ -975,12 +975,12 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
                 {help && <div className="eg-srow-help">{help}</div>}
                 {mode === 'local' && status?.platformSupported && (status.state === 'not_installed' || status.state === 'installing') && (
                   <div className="eg-srow-help">
-                    Set to the local helper, but it isn't installed{status?.state === 'installing' ? ' yet' : ''}. Ergo uses {cloudLabel} until it is.
+                    Set to the local helper, but it isn't installed{status?.state === 'installing' ? ' yet' : ''}. Bern uses {cloudLabel} until it is.
                   </div>
                 )}
                 {below && <div className="eg-settings-sub">{below}</div>}
                 {actionError && status?.state !== 'error' && <div className="eg-srow-help eg-settings-bad" role="alert">{actionError}</div>}
-                {unreachable && status && <div className="eg-srow-help">Lost contact with Ergo Desktop Helper. Showing the last known status.</div>}
+                {unreachable && status && <div className="eg-srow-help">Lost contact with Bern Desktop Helper. Showing the last known status.</div>}
               </div>
               {action}
             </div>
@@ -1032,7 +1032,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
 
       <p className="lm-settings-desc">
         {currentSpec.modelName} runs privately on this computer for quick background decisions and autocomplete. When
-        it's not in use, Ergo sends these jobs to {cloudLabel}.
+        it's not in use, Bern sends these jobs to {cloudLabel}.
       </p>
 
       <div className="lm-segmented" role="radiogroup" aria-label="Model for background decisions and autocomplete">
@@ -1072,7 +1072,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
 
       {mode === 'local' && status?.platformSupported && (status.state === 'not_installed' || status.state === 'installing') && (
         <p className="lm-footnote">
-          Set to use the local model, but it isn't installed{status?.state === 'installing' ? ' yet' : ''}. Ergo uses{' '}
+          Set to use the local model, but it isn't installed{status?.state === 'installing' ? ' yet' : ''}. Bern uses{' '}
           {cloudLabel} until it is.
         </p>
       )}
@@ -1088,7 +1088,7 @@ export const LocalModelSettingsSection: React.FC<LocalModelSettingsSectionProps>
       {unreachable && status && (
         <div className="lm-inline-error is-warn">
           <AlertCircle size={13} aria-hidden="true" />
-          <span>Lost contact with Ergo Desktop Helper. Showing the last known status.</span>
+          <span>Lost contact with Bern Desktop Helper. Showing the last known status.</span>
         </div>
       )}
     </div>

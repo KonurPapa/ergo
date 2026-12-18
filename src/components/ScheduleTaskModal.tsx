@@ -236,8 +236,8 @@ export const ScheduleTaskModal: React.FC<ScheduleTaskModalProps> = ({
         )}
 
         <label className="eg-hstack" style={{ gap: 10, cursor: 'pointer', fontSize: 12, color: 'var(--ink-muted)' }}>
-          <Switch checked={headless} onChange={(e) => setHeadless(e.target.checked)} aria-label="Run headlessly in Ergo Desktop Helper" />
-          <span>Run headlessly via Ergo Desktop Helper (even when browser tab is closed)</span>
+          <Switch checked={headless} onChange={(e) => setHeadless(e.target.checked)} aria-label="Run headlessly in Bern Desktop Helper" />
+          <span>Run headlessly via Bern Desktop Helper (even when browser tab is closed)</span>
         </label>
 
         {headless && (

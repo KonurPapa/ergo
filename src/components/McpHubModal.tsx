@@ -183,7 +183,7 @@ const MCP_EXTERNAL_SETUP_GUIDES: Record<string, McpSetupGuide> = {
   'mcp-slack': {
     title: 'Slack MCP Setup',
     badge: 'Slack Bot & Channels',
-    description: 'Allow Ergo to post project updates, compose message drafts, and read announcements from your Slack workspace.',
+    description: 'Allow Bern to post project updates, compose message drafts, and read announcements from your Slack workspace.',
     docsUrl: 'https://api.slack.com/apps',
     docsLabel: 'Slack App Console ↗',
     defaultEndpoint: 'http://localhost:3001/sse',
@@ -202,14 +202,14 @@ const MCP_EXTERNAL_SETUP_GUIDES: Record<string, McpSetupGuide> = {
   'mcp-notion': {
     title: 'Notion MCP Setup',
     badge: 'Notion Workspace API',
-    description: 'Index Notion pages, sync database tables, and draft roadmap briefs directly from Ergo AI agents.',
+    description: 'Index Notion pages, sync database tables, and draft roadmap briefs directly from Bern AI agents.',
     docsUrl: 'https://www.notion.so/my-integrations',
     docsLabel: 'Notion Integrations ↗',
     defaultEndpoint: 'http://localhost:3002/sse',
     endpointPlaceholder: 'http://localhost:3002/sse or https://mcp.your-domain.com/sse',
     tokenLabel: 'Internal Integration Secret (ntn_... or secret_...)',
     tokenPlaceholder: 'ntn_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-    tokenHelpText: 'Create an integration at notion.so/my-integrations and grant access to pages/databases you want Ergo to reach.',
+    tokenHelpText: 'Create an integration at notion.so/my-integrations and grant access to pages/databases you want Bern to reach.',
     quickRunCommand: 'npx -y @modelcontextprotocol/server-notion',
     setupSteps: [
       'Visit notion.so/my-integrations and click "+ New integration".',
@@ -920,7 +920,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
               <div className="eg-srow-title" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 {folder.name}
                 {opts.working && <Badge>Working folder</Badge>}
-                {folder.isDefault && <Badge>Ergo storage</Badge>}
+                {folder.isDefault && <Badge>Bern storage</Badge>}
               </div>
               <div className="eg-srow-help eg-settings-mono">{folder.path}</div>
               {!folder.isDefault && <CodeIndexLine status={codeIndex.find((c) => samePath(c.root, folder.path))} />}
@@ -983,7 +983,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                     }}
                   />
                 </Field>
-                <Field label="Exclude patterns (.ergoignore)" help="Comma-separated globs in addition to .ergoignore in this folder.">
+                <Field label="Exclude patterns (.bernignore)" help="Comma-separated globs in addition to .bernignore in this folder.">
                   <Input
                     mono
                     defaultValue={(folder.excludePatterns || []).join(', ')}
@@ -1051,7 +1051,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
             <h3 className="eg-sgroup-title">Only {activeProject.name}</h3>
             <p className="eg-settings-groupdesc">
               {projectFolders.length > 0
-                ? "This project's agents use only these folders (and Ergo's storage), and start in the working folder. Folders allowed for every project aren't used."
+                ? "This project's agents use only these folders (and Bern's storage), and start in the working folder. Folders allowed for every project aren't used."
                 : `None yet, so this project uses the folders allowed for every project. Add one for "Only ${activeProject.name}" to keep its agents inside it.`}
             </p>
             {projectFolders.length > 0 && <div className="eg-srows">{projectFolders.map((f, i) => folderRow(f, { project: true, working: i === 0, index: i }))}</div>}
@@ -1268,8 +1268,8 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
         </section>
 
         <section className="eg-sgroup">
-          <h3 className="eg-sgroup-title">Built into Ergo</h3>
-          <p className="eg-settings-groupdesc">Local servers Ergo runs through the bridge: files, fetch and git.</p>
+          <h3 className="eg-sgroup-title">Built into Bern</h3>
+          <p className="eg-settings-groupdesc">Local servers Bern runs through the bridge: files, fetch and git.</p>
           <div className="eg-srows">
             {bundledHarnesses.map((server) => {
               const isConnected = server.status === 'connected';
@@ -1314,7 +1314,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
             />
           </div>
           <p className="eg-settings-groupdesc">
-            The {WORKSPACE_MCP_TOOLS.length} tools Ergo's own agent uses to read and change tasks and runs. They're always on; this list is for reference. Agents can list
+            The {WORKSPACE_MCP_TOOLS.length} tools Bern's own agent uses to read and change tasks and runs. They're always on; this list is for reference. Agents can list
             your integrations' tools but can't change their permissions or remove them.
           </p>
           <div className="eg-srows">
@@ -1459,7 +1459,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                   </div>
                 </div>
                 <a
-                  href="https://github.com/settings/tokens/new?scopes=repo,read:org,user&description=Ergo%20MCP"
+                  href="https://github.com/settings/tokens/new?scopes=repo,read:org,user&description=Bern%20MCP"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-secondary"
@@ -1522,7 +1522,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                   </button>
                 </div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: '0.35rem' }}>
-                  Stored securely in your workspace <code style={{ color: 'var(--accent-amber)' }}>config/secrets.json</code> and never transmitted to Ergo cloud servers.
+                  Stored securely in your workspace <code style={{ color: 'var(--accent-amber)' }}>config/secrets.json</code> and never transmitted to Bern cloud servers.
                 </div>
               </div>
 
@@ -1893,7 +1893,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                       <div style={{ marginBottom: '0.6rem' }}>
                         <strong style={{ color: 'var(--ink)' }}>What is an MCP Server?</strong>
                         <p style={{ margin: '0.2rem 0 0.5rem', color: 'var(--text-dim)' }}>
-                          MCP (Model Context Protocol) is an open standard that allows AI assistants like Ergo to safely talk to external tools (Google Calendar, Slack, Notion, databases) on your behalf.
+                          MCP (Model Context Protocol) is an open standard that allows AI assistants like Bern to safely talk to external tools (Google Calendar, Slack, Notion, databases) on your behalf.
                         </p>
                       </div>
 
@@ -2352,7 +2352,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
           {activeTab === 'harnesses' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {/* <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: '1.5' }}>
-                <strong style={{ color: 'var(--ink)' }}>Open-Source Agent Harnesses:</strong> Ergo bundles standard Node.js MCP servers (<span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>server-filesystem</span>, <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>server-fetch</span>, and <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>mcp-server-git</span>) communicating via synchronous Local Stdio IPC. These operate browser-agnostically with zero database required.
+                <strong style={{ color: 'var(--ink)' }}>Open-Source Agent Harnesses:</strong> Bern bundles standard Node.js MCP servers (<span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>server-filesystem</span>, <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>server-fetch</span>, and <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>mcp-server-git</span>) communicating via synchronous Local Stdio IPC. These operate browser-agnostically with zero database required.
               </div> */}
 
               <div className="mcp-grid">
@@ -2522,15 +2522,15 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
                       <Sparkles size={18} color="var(--ink-subtle)" />
                       <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
-                        Ergo Workspace Actions & Global Skills
+                        Bern Workspace Actions & Global Skills
                       </h3>
                       <span style={{ fontSize: '0.68rem', fontWeight: 600, padding: '0.15rem 0.55rem', borderRadius: '12px', background: 'var(--surface-2)', color: 'var(--ink-muted)', border: '1px solid var(--line-strong)' }}>
                         Global AI Engine
                       </span>
                     </div>
                     <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, maxWidth: '680px', lineHeight: 1.45 }}>
-                      Built-in Ergo MCP tools enable the internal AI agent to interact directly with tasks, swim lanes, and executions.
-                      Global skills define autonomous agent behaviors. They are saved on this computer, in <code style={{ color: 'var(--ink-subtle)' }}>config/workspace-skills.json</code> in your Ergo folder.
+                      Built-in Bern MCP tools enable the internal AI agent to interact directly with tasks, swim lanes, and executions.
+                      Global skills define autonomous agent behaviors. They are saved on this computer, in <code style={{ color: 'var(--ink-subtle)' }}>config/workspace-skills.json</code> in your Bern folder.
                     </p>
                   </div>
 
@@ -2577,7 +2577,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                     }}
                   >
                     <Wrench size={13} color={skillsSubView === 'tools' ? 'var(--ink-subtle)' : 'currentColor'} />
-                    <span>Ergo Workspace MCP Tools ({WORKSPACE_MCP_TOOLS.length})</span>
+                    <span>Bern Workspace MCP Tools ({WORKSPACE_MCP_TOOLS.length})</span>
                   </button>
 
                   <button
@@ -2853,7 +2853,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                       }}
                     >
                       <span>
-                        Skills guide the AI with specialized workflows, rules, and triggers. They are saved on this computer, so every browser you open Ergo in sees the same skills.
+                        Skills guide the AI with specialized workflows, rules, and triggers. They are saved on this computer, so every browser you open Bern in sees the same skills.
                       </span>
                       <button
                         type="button"
@@ -3133,7 +3133,7 @@ export const McpHubModal: React.FC<McpHubModalProps> = ({
                   </h4>
                   <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 0.75rem', lineHeight: 1.5 }}>
                     {projectFolders.length > 0
-                      ? <>This project's agents use only these folders (and Ergo's storage), and start in the first one: its working folder. The folders below aren't used by this project.</>
+                      ? <>This project's agents use only these folders (and Bern's storage), and start in the first one: its working folder. The folders below aren't used by this project.</>
                       : <>None yet: this project uses the folders allowed for every project, below. Give it its own (for example its repo) with "Only {activeProject.name}" above, and its agents stop looking anywhere else.</>}
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>

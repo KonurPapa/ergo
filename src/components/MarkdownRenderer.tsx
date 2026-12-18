@@ -55,7 +55,7 @@ const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
     void (async () => {
       try {
         const mermaid = await loadMermaid();
-        const renderId = `ergo-mmd-${reactId}-${Date.now().toString(36)}`;
+        const renderId = `bern-mmd-${reactId}-${Date.now().toString(36)}`;
         const result = await mermaid.render(renderId, code);
         if (!cancelled) setSvg(result.svg);
       } catch {
@@ -118,7 +118,7 @@ interface MarkdownRendererProps {
 
 /**
  * Rich Markdown Renderer powered by react-markdown and remark-gfm.
- * Translates raw Markdown syntax into stylized UI elements throughout Ergo.
+ * Translates raw Markdown syntax into stylized UI elements throughout Bern.
  */
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
@@ -164,7 +164,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
             const isLocalFile = href && !isExternalWeb && (
               href.startsWith('file://') ||
               href.startsWith('projects/') ||
-              href.startsWith('.ergo/') ||
+              href.startsWith('.bern/') ||
               href.startsWith('~/') ||
               href.startsWith('./') ||
               /\.(ts|tsx|js|jsx|json|py|rs|go|c|cpp|h|css|html|md|toml|yaml|yml|sh|sql)$/i.test(href) ||

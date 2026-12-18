@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createMemoryStore } from '/home/konur/Documents/Ergo/src/lib/memory/memoryStore.ts';
+import { createMemoryStore } from '/home/konur/Documents/Bern/src/lib/memory/memoryStore.ts';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ergo-insights-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bern-insights-'));
 const io = {
   readText: async (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null),
   readBytes: async (f: string) => (fs.existsSync(f) ? new Uint8Array(fs.readFileSync(f)) : null),
@@ -13,7 +13,7 @@ const io = {
   writeAtomicSync: (f: string, d: string | Uint8Array) => fs.writeFileSync(f, d),
 };
 const mk = () =>
-  createMemoryStore({ dir, chunksFile: path.join(dir, 'chunks.json'), vectorsFile: path.join(dir, 'vectors.f32'), modelsDir: path.join(os.homedir(), '.ergo', 'models'), io, log: () => {} });
+  createMemoryStore({ dir, chunksFile: path.join(dir, 'chunks.json'), vectorsFile: path.join(dir, 'vectors.f32'), modelsDir: path.join(os.homedir(), '.bern', 'models'), io, log: () => {} });
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = '') => {

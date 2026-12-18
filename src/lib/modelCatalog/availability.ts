@@ -17,7 +17,7 @@ import { isSubscriptionTarget, resolveCliBinary } from '../agentPipeline/contrac
 import type { CatalogModel, CatalogProvider, ModelCatalog } from './types';
 import { findBuiltinStrength } from '../agentPipeline/autoRouter';
 
-/** Families Ergo knows how to pick models for. CLI families use the CLI's own model names. */
+/** Families Bern knows how to pick models for. CLI families use the CLI's own model names. */
 export type ModelFamily = 'anthropic' | 'openai' | 'gemini' | 'grok' | 'cli-claude' | 'cli-agy' | 'cli-codex';
 
 export type RoleTargetLike = {

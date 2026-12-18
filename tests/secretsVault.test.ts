@@ -20,7 +20,7 @@ import { initBridgeSessionToken, validateBridgeToken } from '../bridge/plugins.t
 const tok = (...parts: string[]) => parts.join('');
 
 test('secretsVault encrypts secrets at rest and round-trips payload', async () => {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-vault-'));
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-vault-'));
   try {
     const fakeAnthropicKey = tok('sk-ant-', 'supersecret-1234567890');
     const fakeGithubToken = tok('ghp_', 'abcdefghijklmnopqrstuvwxyz123456');
@@ -49,7 +49,7 @@ test('secretsVault encrypts secrets at rest and round-trips payload', async () =
 });
 
 test('secretsVault auto-migrates legacy plaintext v1 secrets.json to encrypted v2', async () => {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ergo-vault-mig-'));
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bern-vault-mig-'));
   try {
     const legacyKey = tok('sk-proj-', 'legacykey1234567890123456');
     const slackToken = tok('xoxb-', '123456-789012-abcdef');
@@ -88,7 +88,7 @@ test('secretsVault auto-migrates legacy plaintext v1 secrets.json to encrypted v
 
 test('isBlockedSecretPath blocks credential paths while allowing normal files & env templates', () => {
   assert.equal(isBlockedSecretPath('config/secrets.json'), true);
-  assert.equal(isBlockedSecretPath('/home/user/.ergo/config/secrets.json'), true);
+  assert.equal(isBlockedSecretPath('/home/user/.bern/config/secrets.json'), true);
   assert.equal(isBlockedSecretPath('.vault-key'), true);
   assert.equal(isBlockedSecretPath('.env'), true);
   assert.equal(isBlockedSecretPath('apps/web/.env.local'), true);
@@ -137,7 +137,7 @@ test('redactSecrets masks provider keys, MCP tokens, and PEM blocks', () => {
 
 test('isBlockedSecretPath blocks .bridge-token and commandTouchesBlockedSecretPath catches secret shell reads', () => {
   assert.equal(isBlockedSecretPath('.bridge-token'), true);
-  assert.equal(isBlockedSecretPath('/home/user/.ergo/config/.bridge-token'), true);
+  assert.equal(isBlockedSecretPath('/home/user/.bern/config/.bridge-token'), true);
 
   assert.equal(commandTouchesBlockedSecretPath('cat .env'), true);
   assert.equal(commandTouchesBlockedSecretPath('grep API_KEY config/secrets.json'), true);

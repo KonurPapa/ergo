@@ -80,7 +80,7 @@ export const INITIAL_PROJECTS: ProjectData[] = [
         title: 'Human Workspace',
         filePath: 'projects/default-workspace/TODO.md',
         markdown: `<!-- Project: Default Workspace | Folder: projects/default-workspace -->
-<!-- Linked Context: Local Vector Storage (ergo-vector-memory) -->
+<!-- Linked Context: Local Vector Storage (bern-vector-memory) -->
 
 ## Core Tasks
 
@@ -103,7 +103,7 @@ export const INITIAL_PROJECTS: ProjectData[] = [
 
 export const DEMO_PROJECTS = INITIAL_PROJECTS;
 
-/** Bundled MCP servers that were removed from Ergo (the Laya decision engine); dropped from saved server lists. */
+/** Bundled MCP servers that were removed from Bern (the Laya decision engine); dropped from saved server lists. */
 export const RETIRED_MCP_SERVER_IDS: ReadonlySet<string> = new Set(['mcp-laya']);
 
 /**
@@ -124,7 +124,7 @@ export const INITIAL_MCP_SERVERS: MCPServer[] = [
     category: 'developer',
     status: 'connected',
     transport: 'Local Stdio',
-    endpoint: 'stdio://ergo-mcp-filesystem',
+    endpoint: 'stdio://bern-mcp-filesystem',
     serverType: 'bundled_harness',
     lastSyncedAt: new Date().toISOString(),
     tools: [
@@ -149,7 +149,7 @@ export const INITIAL_MCP_SERVERS: MCPServer[] = [
     category: 'productivity',
     status: 'connected',
     transport: 'Local Stdio',
-    endpoint: 'stdio://ergo-mcp-fetch',
+    endpoint: 'stdio://bern-mcp-fetch',
     serverType: 'bundled_harness',
     lastSyncedAt: new Date().toISOString(),
     tools: [
@@ -165,7 +165,7 @@ export const INITIAL_MCP_SERVERS: MCPServer[] = [
     category: 'developer',
     status: 'connected',
     transport: 'Local Stdio',
-    endpoint: 'stdio://ergo-mcp-git',
+    endpoint: 'stdio://bern-mcp-git',
     serverType: 'bundled_harness',
     lastSyncedAt: new Date().toISOString(),
     tools: [

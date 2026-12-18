@@ -1,6 +1,6 @@
 # Task timeline & follow-ups — locked spec (2026-11-06)
 
-Decisions confirmed by the user. Every UI piece uses existing ergo-design tokens/components (Tabs, Composer, onboarding step bars).
+Decisions confirmed by the user. Every UI piece uses existing bern-design tokens/components (Tabs, Composer, onboarding step bars).
 
 ## Header
 - Keep: the TODO.md section label, the task title (about 15% smaller than now), and one status line (e.g. "Queued 2nd · Medium · Details").

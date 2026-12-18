@@ -111,7 +111,7 @@ export function heuristicTaskRating(task: RatableTask): TaskRating {
 // ─── Tiny model ──────────────────────────────────────────────────────────────
 
 export const RATE_TASK_SYSTEM_PROMPT =
-  'You rate a task from a project to-do list so Ergo can pick AI models for it. ' +
+  'You rate a task from a project to-do list so Bern can pick AI models for it. ' +
   `Reply with JSON {"kind": "coding" | "writing" | "research" | "ops" | "data" | "other", "complexity": 1-5, "reasoning": 1-5}. ${TASK_RATING_SCALES}`;
 
 export function rateTaskUserPrompt(task: RatableTask, overview?: string): string {

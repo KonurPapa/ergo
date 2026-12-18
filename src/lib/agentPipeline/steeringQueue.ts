@@ -176,7 +176,7 @@ export class SteeringQueue {
       try {
         this.onDelivered?.(delivery);
       } catch (err) {
-        console.warn('[Ergo steering] delivery callback failed:', err);
+        console.warn('[Bern steering] delivery callback failed:', err);
       }
     }
     this.notify();

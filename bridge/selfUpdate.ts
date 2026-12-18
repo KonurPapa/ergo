@@ -1,6 +1,6 @@
 /**
  * What the bridge tells the web app about itself (protocol, version, kind, update progress) and how it updates.
- * The Ergo Bridge desktop app registers a host (desktop/src/bridge-process.ts): its version, the updater's state, and
+ * The Bern Bridge desktop app registers a host (desktop/src/bridge-process.ts): its version, the updater's state, and
  * a way to ask its main process to check for an update. A bridge run from a checkout (`npm run dev`, `npm run bridge`)
  * has no host and reports kind 'source'.
  */

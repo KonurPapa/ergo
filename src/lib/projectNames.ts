@@ -3,7 +3,7 @@ import type { ProjectData } from '../types';
 
 /**
  * A project's display name, set in Settings › General. A project's id and folder stay as they are (briefs, task ids
- * and memory are keyed by them); the name is only what Ergo shows.
+ * and memory are keyed by them); the name is only what Bern shows.
  */
 const key = (projectId: string) => `project_name:${projectId}`;
 

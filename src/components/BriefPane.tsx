@@ -1386,7 +1386,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
         minHeight={200}
         maxHeight={800}
         maximizedHeight={680}
-        storageKey={`ergo_terminal_height_${agent.role}`}
+        storageKey={`bern_terminal_height_${agent.role}`}
         headerLeft={
           <div className="agent-terminal-header">
             <AgentRoleBadge role={agent.role} pieceId={agent.pieceId} label={agent.label} size="md" />
@@ -1827,7 +1827,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
             )}
 
             <div className="brief-container" style={{ padding: 0, gap: '0.45rem' }}>
-              {/* "How did this task do?" after an Auto run Ergo can't judge well on its own */}
+              {/* "How did this task do?" after an Auto run Bern can't judge well on its own */}
               <RunSurveyCard record={brief?.lastRunOutcome} hidden={runActive} />
 
               {/* ═══════════════════════════════════════════════════════════
@@ -2107,7 +2107,7 @@ const AiTaskCard: React.FC<AiTaskCardProps> = ({
                                   </span>
                                 </div>
                                 <p style={{ fontSize: '0.8rem', color: 'var(--text-main)', marginBottom: '0.5rem', lineHeight: 1.45 }}>
-                                  Ergo was unable to reach your local Ollama instance at <strong style={{ color: 'var(--accent-cyan)' }}>{pendingOllamaFallback.prompt.url}</strong> after {pendingOllamaFallback.prompt.consecutiveFailures} consecutive attempts. You don't seem to be connected locally.
+                                  Bern was unable to reach your local Ollama instance at <strong style={{ color: 'var(--accent-cyan)' }}>{pendingOllamaFallback.prompt.url}</strong> after {pendingOllamaFallback.prompt.consecutiveFailures} consecutive attempts. You don't seem to be connected locally.
                                 </p>
                                 <div style={{ background: 'rgba(0, 0, 0, 0.4)', padding: '0.55rem 0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255, 255, 255, 0.08)', fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.65rem' }}>
                                   {pendingOllamaFallback.prompt.errorMessage || 'NetworkError: Failed to connect to local Ollama daemon'}

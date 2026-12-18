@@ -1,5 +1,5 @@
 /**
- * Benchmark tasks for context compaction: each is one worker piece on a copy of ergo-tests/ (a ~3.9k-line canvas game)
+ * Benchmark tasks for context compaction: each is one worker piece on a copy of bern-tests/ (a ~3.9k-line canvas game)
  * with planted bugs and/or a feature to build, graded afterwards by hidden tests the worker never sees.
  */
 import fs from 'node:fs';
@@ -390,12 +390,12 @@ export const TASKS: BenchTask[] = [
   },
 ];
 
-/** A fresh copy of ergo-tests/ for one run, with the task's bugs planted and a git baseline for the diff. */
+/** A fresh copy of bern-tests/ for one run, with the task's bugs planted and a git baseline for the diff. */
 export function prepareWorkspace(task: BenchTask, sourceDir: string, dir: string): void {
-  // ergo-tests/ is a symlink: copy the folder it points to, never the link (planting bugs would edit the original).
+  // bern-tests/ is a symlink: copy the folder it points to, never the link (planting bugs would edit the original).
   const source = fs.realpathSync(sourceDir);
   fs.rmSync(dir, { recursive: true, force: true });
-  fs.cpSync(source, dir, { recursive: true, dereference: true, filter: (src) => !/[\\/](node_modules|\.git|\.ergo)([\\/]|$)/.test(src) });
+  fs.cpSync(source, dir, { recursive: true, dereference: true, filter: (src) => !/[\\/](node_modules|\.git|\.bern)([\\/]|$)/.test(src) });
   if (fs.lstatSync(dir).isSymbolicLink() || fs.realpathSync(dir) === source) throw new Error(`bench setup: ${dir} is not a separate copy`);
   task.setup(dir);
 }

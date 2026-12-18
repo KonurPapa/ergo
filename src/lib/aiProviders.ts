@@ -375,7 +375,7 @@ export async function fetchDetectedCliAgents(customCommand?: string): Promise<{ 
     const data = await res.json();
     return { agents: data.agents || [], custom: data.custom || null };
   } catch (err) {
-    console.warn('[Ergo CLI] Failed to detect CLI agents:', err);
+    console.warn('[Bern CLI] Failed to detect CLI agents:', err);
     return { agents: [], custom: null };
   }
 }

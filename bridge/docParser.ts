@@ -1,5 +1,5 @@
 /**
- * Structured document & spreadsheet extraction for Ergo Bridge (Node only).
+ * Structured document & spreadsheet extraction for Bern Bridge (Node only).
  * Supports `.pdf` (via pdf-parse v2), `.docx` (via mammoth), and `.xlsx`/`.xls`/`.csv`/`.tsv` (via xlsx).
  * Enforces `isBlockedSecretPath` on every file read.
  */

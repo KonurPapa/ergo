@@ -221,7 +221,7 @@ export async function runSummary(ctx: PipelineContext, baseline: BaselineContext
         );
         addUsage(usage, result.usage);
         if (result.stopReason === 'error') {
-          console.warn('[Ergo Summary] model call failed, using fallback overview:', result.error);
+          console.warn('[Bern Summary] model call failed, using fallback overview:', result.error);
         }
         parsed = parseJsonLoose(result.text) || undefined;
         throwIfAborted(ctx.signal);
@@ -237,7 +237,7 @@ export async function runSummary(ctx: PipelineContext, baseline: BaselineContext
       }
     } catch (e) {
       if (isAbortError(e)) throw e;
-      console.warn('[Ergo Summary] failed, using fallback overview:', e);
+      console.warn('[Bern Summary] failed, using fallback overview:', e);
     }
   }
   throwIfAborted(ctx.signal);
@@ -361,7 +361,7 @@ export async function runSummary(ctx: PipelineContext, baseline: BaselineContext
 
   addUsage(ctx.usage, usage);
 
-  console.log('%c[Ergo Agent Pipeline] ── Step 2: Summary → Working Brief ──', 'color: #f59e0b; font-weight: bold; font-size: 13px;');
+  console.log('%c[Bern Agent Pipeline] ── Step 2: Summary → Working Brief ──', 'color: #f59e0b; font-weight: bold; font-size: 13px;');
   console.log(overviewDoc.raw);
   console.log(JSON.stringify({ requiredMcps, taskKind, requiresVerifier, verifierReason }, null, 2));
 
